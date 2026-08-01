@@ -1,6 +1,6 @@
 export default {
-  singleQuote: true,
-  semi: false,
-  trailingComma: 'all',
+  singleQuote: false,
+  semi: true,
+  trailingComma: "all",
   printWidth: 100,
-}
+};

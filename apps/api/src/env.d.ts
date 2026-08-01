@@ -5,5 +5,5 @@
  * worker-configuration.d.ts stays authoritative for bindings.
  */
 interface CloudflareBindings {
-  TMDB_API_KEY: string
+  TMDB_API_KEY: string;
 }

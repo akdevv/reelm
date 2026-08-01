@@ -385,81 +385,81 @@ commit.
 `apps/api/src/schema.ts`:
 
 ```ts
-import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
 
-export const items = sqliteTable('items', {
-  id: integer('id').primaryKey(),
-  type: text('type').notNull(),
-  title: text('title').notNull(),
-  year: integer('year'),
-  status: text('status').notNull().default('watched'),
-  liked: integer('liked', { mode: 'boolean' }),
-  score: integer('score'),
-  addedAt: text('added_at').notNull(),
-})
+export const items = sqliteTable("items", {
+  id: integer("id").primaryKey(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  year: integer("year"),
+  status: text("status").notNull().default("watched"),
+  liked: integer("liked", { mode: "boolean" }),
+  score: integer("score"),
+  addedAt: text("added_at").notNull(),
+});
 
 export const itemTags = sqliteTable(
-  'item_tags',
+  "item_tags",
   {
-    itemId: integer('item_id')
+    itemId: integer("item_id")
       .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
-    tag: text('tag').notNull(),
+      .references(() => items.id, { onDelete: "cascade" }),
+    tag: text("tag").notNull(),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.tag] })],
-)
+);
 
 export const unwatchedSeasons = sqliteTable(
-  'unwatched_seasons',
+  "unwatched_seasons",
   {
-    itemId: integer('item_id')
+    itemId: integer("item_id")
       .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
-    seasonNumber: integer('season_number').notNull(),
+      .references(() => items.id, { onDelete: "cascade" }),
+    seasonNumber: integer("season_number").notNull(),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })],
-)
+);
 
 // TMDB's half — no FK to items on purpose, must stay droppable.
-export const meta = sqliteTable('meta', {
-  id: integer('id').primaryKey(),
-  poster: text('poster'),
-  overview: text('overview'),
-  seasons: integer('seasons'),
-  episodes: integer('episodes'),
-  runtime: integer('runtime'),
-})
+export const meta = sqliteTable("meta", {
+  id: integer("id").primaryKey(),
+  poster: text("poster"),
+  overview: text("overview"),
+  seasons: integer("seasons"),
+  episodes: integer("episodes"),
+  runtime: integer("runtime"),
+});
 
 export const metaGenres = sqliteTable(
-  'meta_genres',
+  "meta_genres",
   {
-    itemId: integer('item_id').notNull(),
-    genre: text('genre').notNull(),
+    itemId: integer("item_id").notNull(),
+    genre: text("genre").notNull(),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.genre] })],
-)
+);
 
 export const metaSeasons = sqliteTable(
-  'meta_seasons',
+  "meta_seasons",
   {
-    itemId: integer('item_id').notNull(),
-    seasonNumber: integer('season_number').notNull(),
-    minutes: integer('minutes').notNull(),
+    itemId: integer("item_id").notNull(),
+    seasonNumber: integer("season_number").notNull(),
+    minutes: integer("minutes").notNull(),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })],
-)
+);
 ```
 
 `apps/api/drizzle.config.ts`:
 
 ```ts
-import { defineConfig } from 'drizzle-kit'
+import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
-  schema: './src/schema.ts',
-  out: './drizzle',
-  dialect: 'sqlite',
-})
+  schema: "./src/schema.ts",
+  out: "./drizzle",
+  dialect: "sqlite",
+});
 ```
 
 Generate-only — no `dbCredentials`, no API token. `drizzle-kit` writes numbered `.sql` files
@@ -480,27 +480,27 @@ data.
 `apps/api/src/db.ts`:
 
 ```ts
-import { drizzle } from 'drizzle-orm/d1'
-import * as schema from './schema'
+import { drizzle } from "drizzle-orm/d1";
+import * as schema from "./schema";
 
-export const db = (d1: D1Database) => drizzle(d1, { schema })
+export const db = (d1: D1Database) => drizzle(d1, { schema });
 ```
 
 `apps/api/src/index.ts`:
 
 ```ts
-import { Hono } from 'hono'
-import { db } from './db'
-import { items, meta } from './schema'
+import { Hono } from "hono";
+import { db } from "./db";
+import { items, meta } from "./schema";
 
-type Env = { Bindings: { DB: D1Database; TMDB_API_KEY: string } }
+type Env = { Bindings: { DB: D1Database; TMDB_API_KEY: string } };
 
-const app = new Hono<Env>()
+const app = new Hono<Env>();
 
-app.get('/api/items', async (c) => c.json(await db(c.env.DB).select().from(items).all()))
-app.get('/api/meta', async (c) => c.json(await db(c.env.DB).select().from(meta).all()))
+app.get("/api/items", async (c) => c.json(await db(c.env.DB).select().from(items).all()));
+app.get("/api/meta", async (c) => c.json(await db(c.env.DB).select().from(meta).all()));
 
-export default app
+export default app;
 ```
 
 Flat `/api/items` + `/api/meta` returning whole tables, matching "the whole dataset fits in

@@ -453,8 +453,8 @@ The browser already holds the whole library, and `Intl.Collator` handles article
 accents correctly with no column and nothing to keep in sync:
 
 ```js
-const collator = new Intl.Collator('en', { sensitivity: 'base' })
-items.sort((a, b) => collator.compare(sortKey(a.title), sortKey(b.title)))
+const collator = new Intl.Collator("en", { sensitivity: "base" });
+items.sort((a, b) => collator.compare(sortKey(a.title), sortKey(b.title)));
 ```
 
 Revisit only if sorting ever has to happen in SQL — which means server-side pagination, which
