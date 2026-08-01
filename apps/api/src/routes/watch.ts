@@ -1,21 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import type { WatchInput } from "@reelm/shared";
 
 import { db } from "@/db";
+import { chunked } from "@/lib/chunk";
 import { items, metaSeasons, watches } from "@/schema";
 import { syncStatus } from "@/lib/status";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
-
-/** Untrusted — every field is re-checked below. */
-interface WatchBody {
-  itemId?: number;
-  season?: number | null;
-  episode?: number | null;
-  watchedOn?: string | null;
-  note?: string | null;
-  watched?: boolean;
-}
 
 const num = (v: string | undefined) => (v === undefined || v === "" ? null : Number(v));
 
@@ -24,10 +16,10 @@ const isId = (v: unknown): v is number => typeof v === "number" && Number.isInte
 
 app.get("/", async (c) => c.json(await db(c.env.DB).select().from(watches)));
 
-/** A film or one episode. Repeats are rewatches, so no dedupe. 9.2 */
+/** A film or one episode. Repeats are rewatches, so no dedupe. */
 app.post("/", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const { itemId, season, episode, watchedOn, note } = (body ?? {}) as WatchBody;
+  const { itemId, season, episode, watchedOn, note } = (body ?? {}) as WatchInput;
   if (!isId(itemId)) return c.json({ error: "itemId required" }, 400);
 
   const database = db(c.env.DB);
@@ -49,7 +41,7 @@ app.post("/", async (c) => {
   return c.json(row, 201);
 });
 
-/** Drops every row for the episode, rewatches included. 13.1 */
+/** Drops every row for the episode, rewatches included. */
 app.delete("/", async (c) => {
   const itemId = num(c.req.query("itemId"));
   const season = num(c.req.query("season"));
@@ -72,10 +64,10 @@ app.delete("/", async (c) => {
   return c.json({ deleted: deleted.length });
 });
 
-/** Episode count comes from meta_season. 5 */
+/** Episode count comes from meta_season. */
 app.post("/season", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const { itemId, season, watched = true } = (body ?? {}) as WatchBody;
+  const { itemId, season, watched = true } = (body ?? {}) as WatchInput;
   if (!isId(itemId) || !isId(season)) return c.json({ error: "itemId and season required" }, 400);
 
   const database = db(c.env.DB);
@@ -110,8 +102,9 @@ app.post("/season", async (c) => {
   const missing = Array.from({ length: meta.episodes }, (_, i) => i + 1).filter(
     (episode) => !already.has(episode),
   );
-  if (missing.length)
-    await database.insert(watches).values(missing.map((episode) => ({ itemId, season, episode })));
+  for (const batch of chunked(missing, 3)) {
+    await database.insert(watches).values(batch.map((episode) => ({ itemId, season, episode })));
+  }
 
   await syncStatus(database, itemId);
   return c.json({ marked: missing.length });

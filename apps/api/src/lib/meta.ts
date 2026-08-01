@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 
 import type { DB } from "@/db";
-import { fetchTmdb, parseKey, type Kind, type TmdbPayload } from "@/lib/tmdb";
+import { chunked } from "@/lib/chunk";
+import { fetchTmdb, parseKey, type Kind, type TmdbPayload, type TmdbSeason } from "@/lib/tmdb";
 import { meta, metaGenres, metaKeywords, metaSeasons } from "@/schema";
 
 const APPEND = "?append_to_response=keywords,credits,external_ids";
@@ -12,9 +13,10 @@ function normalize(kind: Kind, d: TmdbPayload) {
     tmdbKey: `${kind}:${d.id}`,
     title: (isMovie ? d.title : d.name) ?? "Untitled",
     originalTitle: (isMovie ? d.original_title : d.original_name) ?? null,
+    overview: d.overview || null,
     releaseDate: (isMovie ? d.release_date : d.first_air_date) || null,
     posterPath: d.poster_path ?? null,
-    // TMDB often leaves episode_run_time empty. Null beats a made-up number.
+    // episode_run_time is often empty; null beats a made-up number.
     runtime: isMovie ? (d.runtime ?? null) : (d.episode_run_time?.[0] ?? null),
     seasons: isMovie ? null : (d.number_of_seasons ?? null),
     episodes: isMovie ? null : (d.number_of_episodes ?? null),
@@ -34,16 +36,30 @@ const genresOf = (d: TmdbPayload) => (d.genres ?? []).map((g) => g.name);
 const keywordsOf = (kind: Kind, d: TmdbPayload) =>
   ((kind === "movie" ? d.keywords?.keywords : d.keywords?.results) ?? []).map((k) => k.name);
 
-const seasonsOf = (d: TmdbPayload) =>
-  (d.seasons ?? []).map((s) => ({
-    season: s.season_number,
-    episodes: s.episode_count ?? 0,
-    // ponytail: real minutes cost one TMDB call per season. Backfill when a
-    // season detail page is opened.
-    minutes: null,
-  }));
+/** Episodes with no runtime fall back to the season median, then the per-episode figure. */
+function seasonTotal(runs: (number | null | undefined)[], episodes: number, perEp: number | null) {
+  const known = runs.filter((t): t is number => !!t).sort((a, b) => a - b);
+  const median = known.length ? known[Math.floor(known.length / 2)] : perEp;
+  if (!median) return null;
+  return runs.length ? runs.reduce<number>((sum, t) => sum + (t || median), 0) : median * episodes;
+}
 
-/** Fetch a title and replace its four meta rows. Called by add, refresh and import. */
+/** One call per season. A 20-season show is 21 subrequests, inside the 50 a request gets. */
+async function seasonsOf(apiKey: string, kind: Kind, id: string, d: TmdbPayload) {
+  if (kind === "movie") return [];
+  const perEp = d.episode_run_time?.[0] ?? null;
+
+  return Promise.all(
+    (d.seasons ?? []).map(async (s) => {
+      const episodes = s.episode_count ?? 0;
+      const detail = await fetchTmdb<TmdbSeason>(apiKey, `/tv/${id}/season/${s.season_number}?`);
+      const runs = (detail?.episodes ?? []).map((e) => e.runtime);
+      return { season: s.season_number, episodes, minutes: seasonTotal(runs, episodes, perEp) };
+    }),
+  );
+}
+
+/** Fetch a title and replace its meta rows. */
 export async function ingestMeta(database: DB, apiKey: string, tmdbKey: string) {
   const parsed = parseKey(tmdbKey);
   if (!parsed) return null;
@@ -55,18 +71,17 @@ export async function ingestMeta(database: DB, apiKey: string, tmdbKey: string) 
   const row = normalize(kind, d);
   const genres = genresOf(d).map((genre) => ({ tmdbKey, genre }));
   const keywords = keywordsOf(kind, d).map((keyword) => ({ tmdbKey, keyword }));
-  const seasons = seasonsOf(d).map((s) => ({ tmdbKey, ...s }));
+  const seasons = (await seasonsOf(apiKey, kind, id, d)).map((s) => ({ tmdbKey, ...s }));
 
-  // Delete-then-insert beats diffing at this size. One batch, so a failure
-  // can't leave meta half-written.
+  // One batch, so a failure can't leave meta half-written.
   await database.batch([
     database.insert(meta).values(row).onConflictDoUpdate({ target: meta.tmdbKey, set: row }),
     database.delete(metaGenres).where(eq(metaGenres.tmdbKey, tmdbKey)),
     database.delete(metaKeywords).where(eq(metaKeywords.tmdbKey, tmdbKey)),
     database.delete(metaSeasons).where(eq(metaSeasons.tmdbKey, tmdbKey)),
-    ...(genres.length ? [database.insert(metaGenres).values(genres)] : []),
-    ...(keywords.length ? [database.insert(metaKeywords).values(keywords)] : []),
-    ...(seasons.length ? [database.insert(metaSeasons).values(seasons)] : []),
+    ...chunked(genres, 2).map((b) => database.insert(metaGenres).values(b)),
+    ...chunked(keywords, 2).map((b) => database.insert(metaKeywords).values(b)),
+    ...chunked(seasons, 4).map((b) => database.insert(metaSeasons).values(b)),
   ]);
 
   return row;

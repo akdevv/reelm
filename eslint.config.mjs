@@ -28,4 +28,11 @@ export default defineConfig([
       globals: globals.serviceworker,
     },
   },
+
+  {
+    // Tests assert against JSON responses that are untyped by design; naming a shape
+    // for every one of them would just restate the assertion above it.
+    files: ["apps/api/test/**/*.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
 ]);

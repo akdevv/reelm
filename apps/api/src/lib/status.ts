@@ -3,10 +3,7 @@ import { and, eq, gt } from "drizzle-orm";
 import type { DB } from "@/db";
 import { items, metaSeasons, watches } from "@/schema";
 
-/**
- * Only the transitions in data-shape.md 5 are automatic. `dropped` is intent, not
- * arithmetic, so it is never inferred — it stays until you mark another episode.
- */
+/** `dropped` is intent, never inferred — it stays until an episode is logged. */
 export async function syncStatus(database: DB, itemId: number) {
   const [item] = await database.select().from(items).where(eq(items.id, itemId));
   if (!item) return;
@@ -20,7 +17,7 @@ export async function syncStatus(database: DB, itemId: number) {
     if (hasWatches) next = "watched";
     else if (item.status === "watched") next = "watchlist";
   } else {
-    // Specials are season 0. Trackable, but they never block completion.
+    // Season 0 is specials: trackable, but never blocks completion.
     const seasons = item.tmdbKey
       ? await database
           .select()

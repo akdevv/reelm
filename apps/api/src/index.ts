@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 
+import data from "@/routes/data";
 import items from "@/routes/items";
 import meta from "@/routes/meta";
+import stats from "@/routes/stats";
 import tmdb from "@/routes/tmdb";
 import watch from "@/routes/watch";
 
@@ -23,5 +25,7 @@ app.route("/api/items", items);
 app.route("/api/watch", watch);
 app.route("/api/meta", meta);
 app.route("/api/tmdb", tmdb);
+app.route("/api/stats", stats);
+app.route("/api", data);
 
 export default app;

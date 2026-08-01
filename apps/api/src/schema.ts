@@ -1,12 +1,10 @@
 import { sql } from "drizzle-orm";
+import { ITEM_TYPES, STATUSES } from "@reelm/shared";
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
-export const ITEM_TYPES = ["film", "show"] as const;
-export const STATUSES = ["watchlist", "watching", "watched", "dropped"] as const;
-
-// Our durable database schema
+// Personal data. Never regenerable.
 export const items = sqliteTable("item", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   tmdbKey: text("tmdb_key").unique(),
@@ -48,11 +46,12 @@ export const watches = sqliteTable(
   (table) => [index("watch_item_season_episode_idx").on(table.itemId, table.season, table.episode)],
 );
 
-// Regenerable TMDB data
+// TMDB data. Safe to drop and refetch.
 export const meta = sqliteTable("meta", {
   tmdbKey: text("tmdb_key").primaryKey(),
   title: text("title").notNull(),
   originalTitle: text("original_title"),
+  overview: text("overview"),
   releaseDate: text("release_date"),
   posterPath: text("poster_path"),
   runtime: integer("runtime"),

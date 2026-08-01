@@ -1,1 +1,170 @@
-// Shared types and utilities will be added here when both apps need them.
+// No drizzle, no hono — the browser bundles this.
+
+export const ITEM_TYPES = ["film", "show"] as const;
+export const STATUSES = ["watchlist", "watching", "watched", "dropped"] as const;
+export const SORTS = ["added", "score", "year", "title"] as const;
+export const LIKED_FILTERS = ["true", "false", "none"] as const;
+
+export type ItemType = (typeof ITEM_TYPES)[number];
+export type Status = (typeof STATUSES)[number];
+export type Sort = (typeof SORTS)[number];
+export type LikedFilter = (typeof LIKED_FILTERS)[number];
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface ApiError {
+  error: string;
+}
+
+// Table rows. src/contract.ts fails the build if these drift from the schema.
+
+export interface Item {
+  id: number;
+  tmdbKey: string | null;
+  type: ItemType;
+  title: string;
+  year: number | null;
+  status: Status;
+  liked: boolean | null;
+  score: number | null;
+  note: string | null;
+  addedAt: string;
+  updatedAt: string;
+}
+
+export interface Meta {
+  tmdbKey: string;
+  title: string;
+  originalTitle: string | null;
+  overview: string | null;
+  releaseDate: string | null;
+  posterPath: string | null;
+  /** Whole film, or one episode of a show. */
+  runtime: number | null;
+  seasons: number | null;
+  episodes: number | null;
+  language: string | null;
+  voteAverage: number | null;
+  director: string | null;
+  imdbId: string | null;
+  tmdbStatus: string | null;
+  refreshedAt: string;
+}
+
+export interface MetaSeason {
+  tmdbKey: string;
+  season: number;
+  episodes: number;
+  minutes: number | null;
+}
+
+export interface Watch {
+  id: number;
+  itemId: number;
+  season: number | null;
+  episode: number | null;
+  watchedOn: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+/** One row of GET /api/items. */
+export interface ItemRow extends Item {
+  posterPath: string | null;
+  runtime: number | null;
+  seasons: number | null;
+  episodes: number | null;
+  tags: string[];
+}
+
+/** GET /api/items/:id. */
+export interface ItemDetail extends Item {
+  meta: Meta | null;
+  tags: string[];
+  genres: string[];
+  keywords: string[];
+  seasons: MetaSeason[];
+  watches: Watch[];
+  minutes: number;
+}
+
+/** POST /api/items, PATCH /api/items/:id. */
+export interface ItemInput {
+  tmdbKey?: string;
+  type?: string;
+  title?: string;
+  year?: number | null;
+  status?: string;
+  score?: number | null;
+  liked?: boolean | null;
+  note?: string | null;
+  tags?: unknown[];
+}
+
+/** POST /api/watch, POST /api/watch/season. */
+export interface WatchInput {
+  itemId?: number;
+  season?: number | null;
+  episode?: number | null;
+  watchedOn?: string | null;
+  note?: string | null;
+  watched?: boolean;
+}
+
+/** GET /api/export?format=json. Round-trips through POST /api/import. */
+export interface ExportFile {
+  exportedAt: string;
+  items: ExportItem[];
+}
+
+/** id and updatedAt are local bookkeeping; an import re-derives them. */
+export interface ExportItem extends Omit<Item, "id" | "updatedAt"> {
+  tags: string[];
+  watches: Pick<Watch, "season" | "episode" | "watchedOn">[];
+}
+
+/** POST /api/import. */
+export interface ImportResult {
+  created: number;
+  updated: number;
+  watches: number;
+  skipped: { title: string; reason: string }[];
+}
+
+/** GET /api/stats. */
+export interface Stats {
+  status: Status | "all";
+  counts: {
+    items: number;
+    films: number;
+    shows: number;
+    episodes: number;
+    rated: number;
+    liked: number;
+    disliked: number;
+  };
+  minutes: { total: number; films: number; shows: number };
+  averageScore: number | null;
+  /** Index 0 is a score of 1. */
+  scoreSpread: number[];
+  genres: { genre: string; minutes: number; count: number; averageScore: number | null }[];
+  decades: { decade: number; count: number }[];
+  topRated: { id: number; title: string; year: number | null; score: number }[];
+  topByMinutes: { id: number; title: string; minutes: number }[];
+}
+
+/** One row of GET /api/tmdb/search. Drops into POST /api/items unchanged. */
+export interface SearchResult {
+  tmdbKey: string;
+  type: ItemType;
+  title: string;
+  year: number | null;
+  posterPath: string | null;
+  voteAverage: number | null;
+}

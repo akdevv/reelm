@@ -11,6 +11,7 @@ export interface TmdbPayload {
   name?: string;
   original_title?: string;
   original_name?: string;
+  overview?: string;
   release_date?: string;
   first_air_date?: string;
   poster_path?: string | null;
@@ -45,9 +46,14 @@ export interface TmdbSearchPage {
   results?: TmdbSearchResult[];
 }
 
+/** GET /tv/:id/season/:n — the only place per-episode runtimes exist. */
+export interface TmdbSeason {
+  episodes?: { runtime?: number | null }[];
+}
+
 export type Kind = "movie" | "tv";
 
-/** Ours is film | show, TMDB's is movie | tv. data-shape.md 9.3 */
+/** Ours is film | show, TMDB's is movie | tv. */
 export const TYPE = { movie: "film", tv: "show" } as const;
 
 /** "movie:550" -> ["movie", "550"] */
@@ -67,7 +73,7 @@ export async function fetchTmdb<T = TmdbPayload>(apiKey: string, path: string) {
   return (await res.json()) as T;
 }
 
-/** Edge-cached passthrough, never stored. `shape` trims before caching. data-shape.md 6 */
+/** Edge-cached passthrough, never stored. `shape` trims before caching. */
 export async function proxy<T = TmdbPayload>(
   c: ctx,
   path: string,

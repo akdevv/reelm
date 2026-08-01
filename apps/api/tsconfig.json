@@ -11,5 +11,8 @@
     "paths": {
       "@/*": ["./src/*"]
     }
-  }
+  },
+  // Worker code only. Keeping @types/node out is what makes fs/path/process
+  // fail to compile here. Tests have their own project.
+  "include": ["src", "worker-configuration.d.ts", "drizzle.config.ts"]
 }

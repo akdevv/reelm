@@ -1,0 +1,71 @@
+{
+ "id": 550,
+ "title": "Fight Club",
+ "original_title": "Fight Club",
+ "overview": "A ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy. Their concept catches on, with underground \"fight clubs\" forming in every town, until an eccentric gets in the way and ignites an out-of-control spiral toward oblivion.",
+ "release_date": "1999-10-15",
+ "poster_path": "/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg",
+ "runtime": 139,
+ "original_language": "en",
+ "vote_average": 8.438,
+ "status": "Released",
+ "imdb_id": "tt0137523",
+ "genres": [
+  {
+   "id": 18,
+   "name": "Drama"
+  },
+  {
+   "id": 53,
+   "name": "Thriller"
+  }
+ ],
+ "keywords": {
+  "keywords": [
+   {
+    "id": 851,
+    "name": "dual identity"
+   },
+   {
+    "id": 3927,
+    "name": "rage and hate"
+   },
+   {
+    "id": 818,
+    "name": "based on novel or book"
+   },
+   {
+    "id": 1541,
+    "name": "nihilism"
+   },
+   {
+    "id": 1721,
+    "name": "fight"
+   },
+   {
+    "id": 825,
+    "name": "support group"
+   }
+  ]
+ },
+ "credits": {
+  "crew": [
+   {
+    "adult": false,
+    "gender": 2,
+    "id": 7467,
+    "known_for_department": "Directing",
+    "name": "David Fincher",
+    "original_name": "David Fincher",
+    "popularity": 3.0371,
+    "profile_path": "/tpEczFclQZeKAiCeKZZ0adRvtfz.jpg",
+    "credit_id": "631f0289568463007bbe28a5",
+    "department": "Directing",
+    "job": "Director"
+   }
+  ]
+ },
+ "external_ids": {
+  "imdb_id": "tt0137523"
+ }
+}

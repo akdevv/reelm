@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-
+import type { SearchResult } from "@reelm/shared";
 import { TYPE, proxy, ttl, type TmdbSearchPage } from "@/lib/tmdb";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
@@ -8,7 +8,7 @@ const APPEND = "?append_to_response=credits,videos,external_ids";
 const numeric = (s: string) => /^\d+$/.test(s);
 
 /** Shaped for the add dialog — drops into POST /api/items unchanged. */
-const toResults = (d: TmdbSearchPage) =>
+const toResults = (d: TmdbSearchPage): SearchResult[] =>
   (d.results ?? [])
     .filter((r) => r.media_type === "movie" || r.media_type === "tv")
     .map((r) => {
