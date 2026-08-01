@@ -1,19 +1,27 @@
 import { Hono } from 'hono'
-import { drizzle } from 'drizzle-orm/d1'
-import { items, meta } from './schema'
+
+import items from '@/routes/items'
+import meta from '@/routes/meta'
+import tmdb from '@/routes/tmdb'
+import watch from '@/routes/watch'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
-app.get('/', async (c) => {
-  return c.json({ message: 'Welcome to the Reelm API' })
+app.get('/', (c) =>
+  c.json({
+    name: 'reelm',
+    description: 'A personal film and TV archive.',
+  }),
+)
+
+app.get('/health', async (c) => {
+  await c.env.DB.prepare('SELECT 1').first()
+  return c.json({ status: 'ok' })
 })
 
-app.get('/api/items', async (c) => {
-  return c.json(await drizzle(c.env.DB).select().from(items))
-})
-
-app.get('/api/meta', async (c) => {
-  return c.json(await drizzle(c.env.DB).select().from(meta))
-})
+app.route('/api/items', items)
+app.route('/api/watch', watch)
+app.route('/api/meta', meta)
+app.route('/api/tmdb', tmdb)
 
 export default app
