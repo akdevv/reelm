@@ -1,0 +1,15 @@
+{
+  "name": "reelm",
+  "version": "1.0.0",
+  "description": "A personal movie archive.",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "pnpm --filter @reelm/web build"
+  },
+  "keywords": [],
+  "author": "akdevv",
+  "license": "ISC",
+  "packageManager": "pnpm@10.27.0"
+}
