@@ -1,0 +1,13 @@
+{
+  // Separate from the Worker project so vitest's Node-side config can't pull
+  // @types/node into it.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/vitest-pool-workers/types"],
+    "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["../src/*"]
+    }
+  },
+  "include": ["./**/*.ts", "../worker-configuration.d.ts"]
+}

@@ -1,0 +1,105 @@
+{
+ "id": 1399,
+ "name": "Game of Thrones",
+ "original_name": "Game of Thrones",
+ "overview": "Seven noble families fight for control of the mythical land of Westeros. Friction between the houses leads to full-scale war. All while a very ancient evil awakens in the farthest north. Amidst the war, a neglected military order of misfits, the Night's Watch, is all that stands between the realms of men and icy horrors beyond.",
+ "first_air_date": "2011-04-17",
+ "poster_path": "/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+ "episode_run_time": [],
+ "number_of_seasons": 8,
+ "number_of_episodes": 73,
+ "original_language": "en",
+ "vote_average": 8.468,
+ "status": "Ended",
+ "genres": [
+  {
+   "id": 10765,
+   "name": "Sci-Fi & Fantasy"
+  },
+  {
+   "id": 18,
+   "name": "Drama"
+  },
+  {
+   "id": 10759,
+   "name": "Action & Adventure"
+  }
+ ],
+ "created_by": [
+  {
+   "name": "David Benioff"
+  },
+  {
+   "name": "D. B. Weiss"
+  }
+ ],
+ "keywords": {
+  "results": [
+   {
+    "name": "based on novel or book",
+    "id": 818
+   },
+   {
+    "name": "kingdom",
+    "id": 4152
+   },
+   {
+    "name": "dragon",
+    "id": 12554
+   },
+   {
+    "name": "king",
+    "id": 13084
+   },
+   {
+    "name": "intrigue",
+    "id": 34038
+   },
+   {
+    "name": "fantasy world",
+    "id": 170362
+   }
+  ]
+ },
+ "external_ids": {
+  "imdb_id": "tt0944947"
+ },
+ "seasons": [
+  {
+   "season_number": 0,
+   "episode_count": 300
+  },
+  {
+   "season_number": 1,
+   "episode_count": 10
+  },
+  {
+   "season_number": 2,
+   "episode_count": 10
+  },
+  {
+   "season_number": 3,
+   "episode_count": 10
+  },
+  {
+   "season_number": 4,
+   "episode_count": 10
+  },
+  {
+   "season_number": 5,
+   "episode_count": 10
+  },
+  {
+   "season_number": 6,
+   "episode_count": 10
+  },
+  {
+   "season_number": 7,
+   "episode_count": 7
+  },
+  {
+   "season_number": 8,
+   "episode_count": 6
+  }
+ ]
+}

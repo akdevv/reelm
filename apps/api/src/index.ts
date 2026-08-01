@@ -1,19 +1,31 @@
-import { Hono } from 'hono'
-import { drizzle } from 'drizzle-orm/d1'
-import { items, meta } from './schema'
+import { Hono } from "hono";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>()
+import data from "@/routes/data";
+import items from "@/routes/items";
+import meta from "@/routes/meta";
+import stats from "@/routes/stats";
+import tmdb from "@/routes/tmdb";
+import watch from "@/routes/watch";
 
-app.get('/', async (c) => {
-  return c.json({ message: 'Welcome to the Reelm API' })
-})
+const app = new Hono<{ Bindings: CloudflareBindings }>();
 
-app.get('/api/items', async (c) => {
-  return c.json(await drizzle(c.env.DB).select().from(items))
-})
+app.get("/", (c) =>
+  c.json({
+    name: "reelm",
+    description: "A personal film and TV archive.",
+  }),
+);
 
-app.get('/api/meta', async (c) => {
-  return c.json(await drizzle(c.env.DB).select().from(meta))
-})
+app.get("/health", async (c) => {
+  await c.env.DB.prepare("SELECT 1").first();
+  return c.json({ status: "ok" });
+});
 
-export default app
+app.route("/api/items", items);
+app.route("/api/watch", watch);
+app.route("/api/meta", meta);
+app.route("/api/tmdb", tmdb);
+app.route("/api/stats", stats);
+app.route("/api", data);
+
+export default app;
