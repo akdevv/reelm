@@ -1,15 +1,15 @@
-import { Hono } from "hono";
+import { Hono } from 'hono'
 
-const app = new Hono();
+const app = new Hono()
 
-app.get("/", (c) => {
-  return c.text("Hello Hono!");
-});
+app.get('/', (c) => {
+  return c.text('Hello Hono!')
+})
 
-app.get("/api/testing", (c) => {
+app.get('/api/testing', (c) => {
   return c.json({
-    message: "Hellow from the backend!",
-  });
-});
+    message: 'Hellow from the backend!',
+  })
+})
 
-export default app;
+export default app

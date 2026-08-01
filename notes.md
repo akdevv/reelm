@@ -19,22 +19,22 @@ To claim:
 | GitHub  | `github.com/akdevv/reelm` — rename `movies-archive`, don't start fresh (GitHub redirects the old URL and v1's history is worth keeping) |
 | npm     | `@akdevv/reelm` scope — sidesteps whether bare `reelm` is taken                                                                         |
 | X       | `@reelm`; fallbacks `@reelmapp`, `@reelmhq` if squatted                                                                                 |
-| Domains | **now required, not later** — see Auth below. `reelm.app` or `reelm.watch`                                                             |
+| Domains | **now required, not later** — see Auth below. `reelm.app` or `reelm.watch`                                                              |
 
 Logo hook: the double-e. Two reels, two sprocket holes, two circles out of the letterforms.
 Amber accent and Instrument Serif carry over from v1 unchanged.
 
 ## Stack (v2)
 
-|           |                                                                  |
-| --------- | ---------------------------------------------------------------- |
-| Frontend  | Vite + React + TypeScript (SPA, no meta-framework)               |
-| Backend   | Hono on **Cloudflare Workers**                                   |
-| DB        | **Cloudflare D1** (managed SQLite)                               |
-| Queries   | Drizzle ORM — migrations + types inferred from schema            |
-| Hosting   | One Worker serves both the API and the built SPA                 |
-| Auth      | Cloudflare Access sits in front — zero app code                  |
-| Workspace | pnpm workspaces                                                  |
+|           |                                                       |
+| --------- | ----------------------------------------------------- |
+| Frontend  | Vite + React + TypeScript (SPA, no meta-framework)    |
+| Backend   | Hono on **Cloudflare Workers**                        |
+| DB        | **Cloudflare D1** (managed SQLite)                    |
+| Queries   | Drizzle ORM — migrations + types inferred from schema |
+| Hosting   | One Worker serves both the API and the built SPA      |
+| Auth      | Cloudflare Access sits in front — zero app code       |
+| Workspace | pnpm workspaces                                       |
 
 Ruled out, with reasons:
 
@@ -364,7 +364,7 @@ commit.
   // and unknown paths return index.html so client-side routes deep-link.
   "assets": {
     "directory": "../web/dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
   },
 
   "d1_databases": [
@@ -372,11 +372,11 @@ commit.
       "binding": "DB",
       "database_name": "reelm",
       "database_id": "PASTE_FROM_wrangler_d1_create",
-      "migrations_dir": "drizzle"
-    }
+      "migrations_dir": "drizzle",
+    },
   ],
 
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 }
 ```
 
@@ -385,61 +385,81 @@ commit.
 `apps/api/src/schema.ts`:
 
 ```ts
-import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
 
-export const items = sqliteTable("items", {
-  id: integer("id").primaryKey(),
-  type: text("type").notNull(),
-  title: text("title").notNull(),
-  year: integer("year"),
-  status: text("status").notNull().default("watched"),
-  liked: integer("liked", { mode: "boolean" }),
-  score: integer("score"),
-  addedAt: text("added_at").notNull(),
-});
+export const items = sqliteTable('items', {
+  id: integer('id').primaryKey(),
+  type: text('type').notNull(),
+  title: text('title').notNull(),
+  year: integer('year'),
+  status: text('status').notNull().default('watched'),
+  liked: integer('liked', { mode: 'boolean' }),
+  score: integer('score'),
+  addedAt: text('added_at').notNull(),
+})
 
-export const itemTags = sqliteTable("item_tags", {
-  itemId: integer("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
-  tag: text("tag").notNull(),
-}, (t) => [primaryKey({ columns: [t.itemId, t.tag] })]);
+export const itemTags = sqliteTable(
+  'item_tags',
+  {
+    itemId: integer('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    tag: text('tag').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.tag] })],
+)
 
-export const unwatchedSeasons = sqliteTable("unwatched_seasons", {
-  itemId: integer("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
-  seasonNumber: integer("season_number").notNull(),
-}, (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })]);
+export const unwatchedSeasons = sqliteTable(
+  'unwatched_seasons',
+  {
+    itemId: integer('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    seasonNumber: integer('season_number').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })],
+)
 
 // TMDB's half — no FK to items on purpose, must stay droppable.
-export const meta = sqliteTable("meta", {
-  id: integer("id").primaryKey(),
-  poster: text("poster"),
-  overview: text("overview"),
-  seasons: integer("seasons"),
-  episodes: integer("episodes"),
-  runtime: integer("runtime"),
-});
+export const meta = sqliteTable('meta', {
+  id: integer('id').primaryKey(),
+  poster: text('poster'),
+  overview: text('overview'),
+  seasons: integer('seasons'),
+  episodes: integer('episodes'),
+  runtime: integer('runtime'),
+})
 
-export const metaGenres = sqliteTable("meta_genres", {
-  itemId: integer("item_id").notNull(),
-  genre: text("genre").notNull(),
-}, (t) => [primaryKey({ columns: [t.itemId, t.genre] })]);
+export const metaGenres = sqliteTable(
+  'meta_genres',
+  {
+    itemId: integer('item_id').notNull(),
+    genre: text('genre').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.genre] })],
+)
 
-export const metaSeasons = sqliteTable("meta_seasons", {
-  itemId: integer("item_id").notNull(),
-  seasonNumber: integer("season_number").notNull(),
-  minutes: integer("minutes").notNull(),
-}, (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })]);
+export const metaSeasons = sqliteTable(
+  'meta_seasons',
+  {
+    itemId: integer('item_id').notNull(),
+    seasonNumber: integer('season_number').notNull(),
+    minutes: integer('minutes').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.seasonNumber] })],
+)
 ```
 
 `apps/api/drizzle.config.ts`:
 
 ```ts
-import { defineConfig } from "drizzle-kit";
+import { defineConfig } from 'drizzle-kit'
 
 export default defineConfig({
-  schema: "./src/schema.ts",
-  out: "./drizzle",
-  dialect: "sqlite",
-});
+  schema: './src/schema.ts',
+  out: './drizzle',
+  dialect: 'sqlite',
+})
 ```
 
 Generate-only — no `dbCredentials`, no API token. `drizzle-kit` writes numbered `.sql` files
@@ -460,27 +480,27 @@ data.
 `apps/api/src/db.ts`:
 
 ```ts
-import { drizzle } from "drizzle-orm/d1";
-import * as schema from "./schema";
+import { drizzle } from 'drizzle-orm/d1'
+import * as schema from './schema'
 
-export const db = (d1: D1Database) => drizzle(d1, { schema });
+export const db = (d1: D1Database) => drizzle(d1, { schema })
 ```
 
 `apps/api/src/index.ts`:
 
 ```ts
-import { Hono } from "hono";
-import { db } from "./db";
-import { items, meta } from "./schema";
+import { Hono } from 'hono'
+import { db } from './db'
+import { items, meta } from './schema'
 
-type Env = { Bindings: { DB: D1Database; TMDB_API_KEY: string } };
+type Env = { Bindings: { DB: D1Database; TMDB_API_KEY: string } }
 
-const app = new Hono<Env>();
+const app = new Hono<Env>()
 
-app.get("/api/items", async (c) => c.json(await db(c.env.DB).select().from(items).all()));
-app.get("/api/meta", async (c) => c.json(await db(c.env.DB).select().from(meta).all()));
+app.get('/api/items', async (c) => c.json(await db(c.env.DB).select().from(items).all()))
+app.get('/api/meta', async (c) => c.json(await db(c.env.DB).select().from(meta).all()))
 
-export default app;
+export default app
 ```
 
 Flat `/api/items` + `/api/meta` returning whole tables, matching "the whole dataset fits in
@@ -648,7 +668,7 @@ Useful, but it's the vendor's copy of your data — it is not a backup on its ow
 
 ## Decisions already made
 
-- **Single user.** No accounts, no auth *in the app* — Access handles it at the edge. The seam
+- **Single user.** No accounts, no auth _in the app_ — Access handles it at the edge. The seam
   for multi-user still exists (all data access funnels through a few functions, and TMDB meta
   is shared across users anyway) so deferring stays cheap. Don't build scaffolding for it.
 - **Self-hostable, public repo.** Needs: LICENSE (MIT), setup-from-clone README (someone else
