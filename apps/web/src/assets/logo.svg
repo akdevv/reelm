@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 55" fill="none">
+  <!-- Reelm mark, V1 Solid: a torn ticket stub. Body is 89x55 (phi), notch and
+       corner radii equal. Knocked out with a mask so it stays one colour. -->
+  <mask id="stub" maskUnits="userSpaceOnUse" x="0" y="0" width="89" height="55">
+    <rect width="89" height="55" rx="5" fill="#fff" />
+    <g fill="#000">
+      <circle cx="0" cy="13.75" r="5" />
+      <circle cx="0" cy="27.5" r="5" />
+      <circle cx="0" cy="41.25" r="5" />
+      <circle cx="89" cy="13.75" r="5" />
+      <circle cx="89" cy="27.5" r="5" />
+      <circle cx="89" cy="41.25" r="5" />
+    </g>
+    <path
+      d="M32 25.1 41.9 35 57.9 19"
+      fill="none"
+      stroke="#000"
+      stroke-width="7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </mask>
+  <rect width="89" height="55" rx="5" fill="currentColor" mask="url(#stub)" />
+</svg>

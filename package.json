@@ -11,7 +11,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "test": "pnpm --filter @reelm/api test"
+    "test": "pnpm -r --if-present test"
   },
   "keywords": [],
   "author": "akdevv",

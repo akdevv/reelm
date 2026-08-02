@@ -1,27 +1,24 @@
-import { useState, useEffect } from "react";
+import { Route, Routes } from "react-router";
 
-function App() {
-  const [msg, setMsg] = useState("");
+import Home from "@/pages/home";
+import Archive from "@/pages/archive";
+import Stats from "@/pages/stats";
+import NotFound from "@/pages/not-found";
+import Navbar from "@/components/navbar";
 
-  useEffect(() => {
-    fetch("/api/testing")
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error("Backend error");
-        }
-
-        return res.json() as Promise<{ message: string }>;
-      })
-      .then((data) => setMsg(data.message))
-      .catch((err) => setMsg(err.message));
-  }, []);
-
+export default function App() {
   return (
-    <main>
-      <h1>This is a demo page.</h1>
-      <p>This is backend msg: {msg}</p>
-    </main>
+    <div className="mx-auto max-w-350 px-4 pt-6 pb-20 sm:px-7">
+      <Navbar />
+
+      <main>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/archive" element={<Archive />} />
+          <Route path="/stats" element={<Stats />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+    </div>
   );
 }
-
-export default App;
