@@ -11,7 +11,6 @@ const LINKS = [
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   [
-    // Preserve a 40px touch target on narrow screens.
     "rounded-sm py-3 text-[13px] outline-none transition-colors duration-150 ease-out sm:py-2",
     "focus-visible:ring-2 focus-visible:ring-accent/50",
     isActive ? "text-accent-text" : "text-ink-2 hover:text-ink",
@@ -19,8 +18,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 
 export default function Navbar() {
   return (
-    /* Cover the sticky offset so content does not show through. */
-    <header className="sticky top-6 z-50 mb-12 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:px-5 before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-canvas before:content-['']">
+    <header className="mb-5 flex h-14 sm:mb-12 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:px-5">
       <NavLink
         to="/"
         className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"

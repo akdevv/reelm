@@ -1,8 +1,7 @@
-import { Children, cloneElement, isValidElement } from "react";
-import type { ComponentProps } from "react";
+import { Children, cloneElement, isValidElement, type ComponentProps } from "react";
 
 const BASE =
-  "inline-flex flex-none items-center justify-center gap-2 rounded-sm text-[13px] whitespace-nowrap outline-none transition-[color,background-color,border-color,filter,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
+  "inline-flex flex-none cursor-pointer items-center justify-center gap-2 rounded-sm text-[13px] whitespace-nowrap outline-none transition-[color,background-color,border-color,filter,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
 
 const VARIANTS = {
   primary: "bg-accent text-accent-ink hover:brightness-110",
@@ -19,7 +18,7 @@ const SIZES = {
   icon: "size-9",
 } as const;
 
-type Props = ComponentProps<"button"> & {
+type ButtonProps = ComponentProps<"button"> & {
   variant?: keyof typeof VARIANTS;
   size?: keyof typeof SIZES;
   asChild?: boolean;
@@ -35,10 +34,9 @@ export function Button({
   type = "button",
   children,
   ...rest
-}: Props) {
+}: ButtonProps) {
   const classes = cx(BASE, VARIANTS[variant], SIZES[size], className);
 
-  // An <a> inside a <button> is invalid, so the child becomes the button.
   if (asChild) {
     const child = Children.only(children);
     if (!isValidElement<{ className?: string }>(child)) return null;
