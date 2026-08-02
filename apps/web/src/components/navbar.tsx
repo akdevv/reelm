@@ -19,8 +19,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 
 export default function Navbar() {
   return (
-    /* Cover the sticky offset so content does not show through. */
-    <header className="sticky top-6 z-50 mb-12 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:px-5 before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-canvas before:content-['']">
+    <header className="mb-12 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:px-5">
       <NavLink
         to="/"
         className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"

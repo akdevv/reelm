@@ -1,0 +1,77 @@
+import { useState } from "react";
+import type { ItemDetail, Status } from "@reelm/shared";
+
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+
+export interface Draft {
+  status: Status;
+  liked: boolean | null;
+  score: number | null;
+  tags: string[];
+}
+
+/**
+ * Loads one item and holds the edits as a patch on top of it, so what gets PATCHed
+ * is exactly what changed and an untouched field can never overwrite itself. Seasons
+ * are the exception: they are a server-side bulk write, so they save as you toggle
+ * and `reload` pulls the item (and the status the server derived) back down.
+ */
+export function useItemDraft(id: number) {
+  const [stamp, setStamp] = useState(0);
+  const [patch, setPatch] = useState<Partial<Draft>>({});
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  const { data, error, loading } = useApi((signal) => api.items.get(id, signal), [id, stamp]);
+
+  const draft: Draft | null = data && {
+    status: patch.status ?? data.status,
+    liked: patch.liked !== undefined ? patch.liked : data.liked,
+    score: patch.score !== undefined ? patch.score : data.score,
+    tags: patch.tags ?? data.tags,
+  };
+
+  const edit = (change: Partial<Draft>) => setPatch((previous) => ({ ...previous, ...change }));
+
+  /** Runs a write, keeping the dialog honest about failures instead of closing on one. */
+  const run = async (write: () => Promise<unknown>, after: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(null);
+    try {
+      await write();
+      after();
+    } catch (cause) {
+      setFailed(cause instanceof Error ? cause.message : "that didn't save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    detail: data as ItemDetail | null,
+    draft,
+    loading,
+    error: failed ?? error,
+    busy,
+    dirty: Object.keys(patch).length > 0,
+    edit,
+    run,
+    /**
+     * Pull the item back down after a season write. Unsaved verdict, score and tags
+     * survive it; only status is dropped, because the server just re-derived that one
+     * from the watch rows and its answer beats a stale edit.
+     */
+    reload: () => {
+      setPatch((previous) => {
+        const kept = { ...previous };
+        delete kept.status;
+        return kept;
+      });
+      setStamp((n) => n + 1);
+    },
+    save: (done: () => void) => run(() => api.items.update(id, patch), done),
+    remove: (done: () => void) => run(() => api.items.remove(id), done),
+  };
+}

@@ -146,3 +146,6 @@ vite.config.ts.timestamp-*
 .wrangler/
 .dev.vars
 *.local
+
+# TODO: Delete the reference folder later.
+apps/web/src/ref/
