@@ -17,9 +17,10 @@ type MediaGridProps = {
   onRetry: () => void;
 };
 
-type FooterProps = Pick<MediaGridProps, "total" | "loading" | "error" | "sentinel" | "onRetry"> & {
-  loaded: number;
-};
+type FooterProps = Pick<
+  MediaGridProps,
+  "items" | "total" | "loading" | "error" | "sentinel" | "onRetry"
+>;
 
 const MUTED = "font-mono text-[11px] text-ink-3 tabular-nums";
 
@@ -42,25 +43,75 @@ function ItemsView({ items, view }: Pick<MediaGridProps, "items" | "view">) {
   );
 }
 
-function FooterLine({ children }: { children: ReactNode }) {
+/**
+ * Whatever the bottom of the list has to say, in the one object that says it.
+ *
+ * Fully round, so it reads as a stop among a page of square-cornered cards, and quiet
+ * enough to be the last thing on the page without becoming the loudest. Every state
+ * wears it — the count, the progress, the failure — because they are the same sentence
+ * in different moods, and three different shapes made the foot of the page flicker
+ * between them as the rows came in.
+ */
+function Pill({ children }: { children: ReactNode }) {
   return (
-    <div className="flex w-full items-center gap-4">
-      <span aria-hidden="true" className="h-px flex-1 bg-line-soft" />
-      <span className="flex flex-none items-center whitespace-nowrap">{children}</span>
-      <span aria-hidden="true" className="h-px flex-1 bg-line-soft" />
-    </div>
-  );
-}
-
-function Count({ value, unit }: { value: ReactNode; unit: string }) {
-  return (
-    <span className="flex items-baseline gap-1.5">
-      <span className={`${MUTED} text-[12px]`}>{value}</span>
-      <span className="text-[10px] tracking-[0.09em] text-ink-3 uppercase">{unit}</span>
+    <span className="inline-flex flex-none animate-[rise_500ms_var(--ease-out)_backwards] items-center gap-2.5 rounded-full border border-line-soft bg-surface/60 py-2 pr-4 pl-4">
+      {children}
     </span>
   );
 }
 
+/** The 4px full stop between two halves of the pill's sentence. */
+function Dot() {
+  return <span aria-hidden="true" className="size-1 flex-none rounded-full bg-line" />;
+}
+
+function FooterLine({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex w-full items-center gap-4">
+      {/* Strongest where they meet the pill and gone by the margins — a flat hairline
+          running wall to wall is a divider between two things, and there is nothing
+          under this one. */}
+      <span aria-hidden="true" className="h-px flex-1 bg-linear-to-r from-transparent to-line" />
+      {children}
+      <span aria-hidden="true" className="h-px flex-1 bg-linear-to-l from-transparent to-line" />
+    </div>
+  );
+}
+
+const SAID = "text-[12.5px] tracking-[-0.01em] whitespace-nowrap text-ink-2";
+
+function EndOfList({ total }: Pick<MediaGridProps, "total">) {
+  return (
+    <Pill>
+      <span className={SAID}>That’s all</span>
+      <Dot />
+      <span className={MUTED}>
+        {total.toLocaleString()} {total === 1 ? "title" : "titles"}
+      </span>
+    </Pill>
+  );
+}
+
+/** Paused part-way: the sentinel is below the fold and the next page has not been asked for. */
+function Partial({ loaded, total }: { loaded: number; total: number }) {
+  return (
+    <Pill>
+      <span className={SAID}>More below</span>
+      <Dot />
+      <span className={MUTED}>
+        {loaded.toLocaleString()}
+        <span className="px-1 text-ink-3/50">/</span>
+        {total.toLocaleString()}
+      </span>
+    </Pill>
+  );
+}
+
+/**
+ * Loading and failure keep their own shapes. The pill is for a list that has stopped —
+ * a spinner in it read as a state that had settled, and a failure needs a box that can
+ * hold a real retry button rather than a word in a sentence.
+ */
 function LoadFailed({ message, onRetry }: { message: string | null; onRetry: () => void }) {
   return (
     <div
@@ -84,7 +135,8 @@ function LoadFailed({ message, onRetry }: { message: string | null; onRetry: () 
   );
 }
 
-function Footer({ loaded, total, loading, error, sentinel, onRetry }: FooterProps) {
+function Footer({ items, total, loading, error, sentinel, onRetry }: FooterProps) {
+  const loaded = items.length;
   const state = error ? "failed" : loading ? "loading" : loaded >= total ? "done" : "partial";
 
   return (
@@ -95,23 +147,9 @@ function Footer({ loaded, total, loading, error, sentinel, onRetry }: FooterProp
     >
       <FooterLine>
         {state === "failed" && <LoadFailed message={error} onRetry={onRetry} />}
-
         {state === "loading" && <Loader size={16} text="loading more" />}
-
-        {state === "done" && <Count value={total} unit={total === 1 ? "title" : "titles"} />}
-
-        {state === "partial" && (
-          <Count
-            value={
-              <>
-                {loaded}
-                <span className="px-1 text-ink-3/50">/</span>
-                {total}
-              </>
-            }
-            unit="loaded"
-          />
-        )}
+        {state === "partial" && <Partial loaded={loaded} total={total} />}
+        {state === "done" && <EndOfList total={total} />}
       </FooterLine>
     </div>
   );
@@ -130,7 +168,7 @@ export default function MediaGrid({
     <>
       <ItemsView items={items} view={view} />
       <Footer
-        loaded={items.length}
+        items={items}
         total={total}
         loading={loading}
         error={error}

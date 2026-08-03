@@ -9,10 +9,19 @@ type Theme = "light" | "dark";
 const current = (): Theme =>
   document.documentElement.dataset.theme === "light" ? "light" : "dark";
 
-const icon = (shown: boolean) =>
+/**
+ * Both faces used to leave and arrive turning the same way, which reads as one icon
+ * being swapped for another. Mirrored, the pair reads as a single dial: the sun sets
+ * clockwise and the moon rises into its place, and the direction reverses when you
+ * switch back. Neither ever goes to scale(0) — a light that shrinks to nothing pops.
+ */
+const icon = (shown: boolean, sun: boolean) =>
   [
     "col-start-1 row-start-1 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
-    shown ? "scale-100 rotate-0 opacity-100" : "scale-75 -rotate-90 opacity-0",
+    // The button's own hover tips whichever face is up, the way the wordmark's logo does.
+    shown
+      ? `scale-100 rotate-0 opacity-100 ${sun ? "group-hover:rotate-[18deg]" : "group-hover:-rotate-[14deg]"}`
+      : `scale-75 opacity-0 ${sun ? "-rotate-90" : "rotate-90"}`,
   ].join(" ");
 
 export default function ThemeToggle() {
@@ -61,10 +70,14 @@ export default function ThemeToggle() {
       onClick={flip}
       aria-label={`Switch to ${dark ? "light" : "dark"} mode`}
       title={`Switch to ${dark ? "light" : "dark"} mode`}
-      className="-mr-1.5 ml-auto grid size-9 flex-none place-items-center rounded-sm sm:-mr-2 sm:size-8 text-ink-2 outline-none transition-[color,background-color,transform] duration-150 ease-out hover:bg-raised/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.92] motion-reduce:transition-none"
+      // A chip, not a bare glyph: the same hairline-and-raised object the film page hangs
+      // off its headings, squared off to hold one icon. The inset ring is the tab pill's
+      // — a light edge along the top is what keeps a small surface from reading as a hole
+      // punched in the bar it sits on.
+      className="group ml-auto grid size-9 flex-none cursor-pointer place-items-center rounded-[7px] border border-line-soft bg-raised/60 text-ink-2 inset-ring-1 inset-ring-ink/6 outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-line hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.94] motion-reduce:transition-none sm:size-8"
     >
-      <LuSun className={icon(!dark)} size={15} />
-      <LuMoon className={icon(dark)} size={15} />
+      <LuSun className={icon(!dark, true)} size={15} />
+      <LuMoon className={icon(dark, false)} size={15} />
     </button>
   );
 }

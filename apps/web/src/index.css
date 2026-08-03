@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant light ([data-theme="light"] &);
+
 @theme {
   --font-display: "Instrument Serif", Georgia, serif;
   --font-wordmark: "Yuyu", "Instrument Serif", cursive;
@@ -10,7 +12,7 @@
   --radius-lg: 20px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS sheet curve */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --color-canvas: #0b0b0b;
   --color-surface: #141414;
   --color-raised: #1d1d1d;
@@ -20,8 +22,8 @@
   --color-ink-2: #a9a9a9;
   --color-ink-3: #757575;
   --color-accent: #ff6a1f;
-  --color-accent-ink: #140702; /* text on an accent fill */
-  --color-accent-text: #ff8340; /* accent as text on canvas/surface */
+  --color-accent-ink: #140702;
+  --color-accent-text: #ff8340;
   --color-accent-wash: rgba(255, 106, 31, 0.12);
   --color-danger: #ff5347;
   --color-media-fill: rgba(0, 0, 0, 0.35);
@@ -43,14 +45,12 @@
   --color-ink: #121212;
   --color-ink-2: #5c5c5a;
   --color-ink-3: #86868a;
-  --color-accent: #c93c0c; /* darkened so accent-ink clears AA on the fill */
+  --color-accent: #c93c0c;
   --color-accent-ink: #fff6f2;
   --color-accent-text: #c03f10;
   --color-accent-wash: rgba(232, 80, 26, 0.1);
   --color-danger: #b3382c;
 
-  /* Bright glass here: on paper the surrounding card is light, so a dark chip on the
-     darkened poster would be the only heavy mass on the page. */
   --color-media-fill: rgba(255, 255, 255, 0.85);
   --color-media-ink: #121212;
   --color-media-accent: #b8380c;
@@ -65,12 +65,88 @@
     color-scheme: dark;
   }
 
+  /* Clip full-bleed hero overflow without breaking sticky elements. */
+  html {
+    overflow-x: clip;
+  }
+
   body {
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-ui);
     letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Three plates over the flat canvas, all fixed and inert.
+
+     The light is two-point, the way a scene actually gets lit: a warm key off the top
+     left, the colour the accent would cast if it were a lamp in the room, and a cool
+     fill opposite it. One glow alone reads as a gradient someone added; a warm and a
+     cool leaning against each other read as a room. A third, low and wide, keeps the
+     middle of a long page from going flat between them.
+
+     Fixed rather than scrolling, because light does not move when you turn a page. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(
+        880px 460px at 8% -10%,
+        color-mix(in oklab, var(--color-accent) 11%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        760px 520px at 96% 8%,
+        color-mix(in oklab, oklch(0.62 0.14 258) 9%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        1100px 620px at 42% 108%,
+        color-mix(in oklab, var(--color-accent) 5%, transparent),
+        transparent 72%
+      );
+  }
+
+  /* Grain. Flat dark surfaces band badly on a wide gamut and read as digital nothing;
+     a little noise gives the eye something to hold and hides the banding at the same
+     time — and it is what stops three soft gradients looking like a screensaver. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.032;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* On paper the same three have to be barely there: colour laid over white tints the
+     whole sheet, where over black it only lifts it. Grain reads far heavier too. */
+  [data-theme="light"] body::before {
+    background:
+      radial-gradient(
+        880px 460px at 8% -10%,
+        color-mix(in oklab, var(--color-accent) 7%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        760px 520px at 96% 8%,
+        color-mix(in oklab, oklch(0.62 0.14 258) 6%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        1100px 620px at 42% 108%,
+        color-mix(in oklab, var(--color-accent) 4%, transparent),
+        transparent 72%
+      );
+  }
+
+  [data-theme="light"] body::after {
+    opacity: 0.02;
   }
 
   ::selection {
@@ -83,6 +159,79 @@
   from {
     opacity: 0;
     translate: 0 6px;
+  }
+}
+
+/* A bar drawing itself from its own left edge, and a column growing off its baseline —
+   the two ways a quantity arrives on the stats page. Transform-only, so both stay on
+   the compositor however many of them are on screen. */
+@keyframes wipe {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes tall {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* The headline figure arriving. A number that fades in reads as a value that changed;
+   this one is being reported for the first time, so it wipes up off its own baseline —
+   the same gesture the columns make, at the size of a title. */
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.14em);
+  }
+}
+
+/* Giving a verdict happens once per title, so it is allowed to be enjoyable — the rule
+   against animating frequent actions is what buys the budget for a rare one.
+
+   The thumb swings from its resting tilt through an overshoot and settles: a gesture,
+   not a state change. Up and down are mirrored so the two read as opposite answers
+   rather than one control with two labels. */
+@keyframes thumb-up {
+  0% {
+    transform: rotate(-12deg) scale(1);
+  }
+  40% {
+    transform: rotate(8deg) scale(1.32) translateY(-3px);
+  }
+  65% {
+    transform: rotate(-4deg) scale(1.04) translateY(1px);
+  }
+  100% {
+    transform: rotate(0deg) scale(1.1) translateY(0);
+  }
+}
+
+@keyframes thumb-down {
+  0% {
+    transform: rotate(12deg) scale(1);
+  }
+  40% {
+    transform: rotate(-8deg) scale(1.32) translateY(3px);
+  }
+  65% {
+    transform: rotate(4deg) scale(1.04) translateY(-1px);
+  }
+  100% {
+    transform: rotate(0deg) scale(1.1) translateY(0);
+  }
+}
+
+/* One ring off the thumb, gone before you have finished reading the word beside it. */
+@keyframes verdict-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
   }
 }
 
@@ -103,6 +252,21 @@
   }
   50% {
     transform: rotate(5deg);
+  }
+}
+
+/* The last of a transmission, coming apart on a loop */
+@keyframes signal-drop {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  72%,
+  86% {
+    opacity: 0.16;
+  }
+  100% {
+    opacity: 1;
   }
 }
 

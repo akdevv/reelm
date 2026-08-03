@@ -5,11 +5,13 @@ const EDITABLE_ELEMENTS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
 type SearchProps = {
   onChange: (query: string) => void;
+  /** A ?q= arriving on the URL. Read once — after that the field owns its own text. */
+  initial?: string;
   delay?: number;
 };
 
-export default function Search({ onChange, delay = 250 }: SearchProps) {
-  const [typed, setTyped] = useState("");
+export default function Search({ onChange, initial = "", delay = 250 }: SearchProps) {
+  const [typed, setTyped] = useState(initial);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 

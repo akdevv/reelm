@@ -4,17 +4,10 @@ import type { ItemDetail, Status } from "@reelm/shared";
 
 import { LuDownload, LuThumbsDown, LuThumbsUp, LuX } from "react-icons/lu";
 
-import { itemFacts } from "@/components/archive/item-facts";
+import { itemFacts, STATUS_LABELS } from "@/components/archive/item-facts";
 import Poster from "@/components/archive/poster";
 import { Button } from "@/components/ui/button";
 import { posterUrl } from "@/lib/api";
-
-const STATUS_LABELS: Record<Status, string> = {
-  watchlist: "Watchlist",
-  watching: "Watching",
-  watched: "Watched",
-  dropped: "Dropped",
-};
 
 export function Label({ children }: { children: ReactNode }) {
   return <div className="font-mono text-[11px] text-ink-3">{children}</div>;

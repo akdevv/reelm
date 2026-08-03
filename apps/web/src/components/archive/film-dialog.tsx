@@ -9,6 +9,7 @@ import {
   TagBox,
   Verdict,
 } from "@/components/archive/item-fields";
+import { STATUSES_FOR } from "@/components/archive/item-facts";
 import { useItemDraft } from "@/components/archive/use-item-draft";
 import { api } from "@/lib/api";
 
@@ -67,7 +68,7 @@ export default function FilmDialog({
             <Section label="Status" className="pb-0">
               <StatusSeg
                 value={draft.status}
-                options={["watchlist", "watched", "dropped"]}
+                options={STATUSES_FOR("film")}
                 onChange={(status) => edit({ status })}
               />
             </Section>

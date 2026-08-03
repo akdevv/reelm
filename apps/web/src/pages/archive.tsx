@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import {
   AddTitleDialog,
@@ -11,6 +11,8 @@ import {
   itemPath,
   MediaGrid,
   NoMatchesState,
+  paramsFromQuery,
+  queryFromParams,
   readView,
   useArchiveItems,
   type ArchiveQuery,
@@ -18,7 +20,10 @@ import {
 } from "@/components/archive";
 
 export default function Archive() {
-  const [query, setQuery] = useState<ArchiveQuery>(EMPTY_QUERY);
+  // The address bar holds the filters, so a shelf of the archive can be linked to —
+  // "?status=watching" off the front page, or anything you bookmark yourself.
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState<ArchiveQuery>(() => queryFromParams(params));
   const [view, setView] = useState<View>(readView);
   const [adding, setAdding] = useState(false);
   const [toolbarKey, setToolbarKey] = useState(0);
@@ -36,8 +41,14 @@ export default function Archive() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /** Replace, never push: narrowing a list is not a place you want Back to walk through. */
+  const apply = (next: ArchiveQuery) => {
+    setQuery(next);
+    setParams(paramsFromQuery(next), { replace: true });
+  };
+
   const clearAll = () => {
-    setQuery(EMPTY_QUERY);
+    apply(EMPTY_QUERY);
     setToolbarKey((n) => n + 1);
   };
 
@@ -51,10 +62,11 @@ export default function Archive() {
 
       <Toolbar
         key={toolbarKey}
+        initial={query}
         total={total}
         view={view}
         onView={setView}
-        onChange={setQuery}
+        onChange={apply}
         onAdd={() => setAdding(true)}
         onImported={reload}
       />

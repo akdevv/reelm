@@ -34,6 +34,21 @@ export function useItemDraft(id: number) {
 
   const edit = (change: Partial<Draft>) => setPatch((previous) => ({ ...previous, ...change }));
 
+  /**
+   * Whether the draft actually differs from what the server holds — not whether a field
+   * was touched. Pressing "Watched" when the title is already watched writes a key into
+   * the patch and lit Save up for a save that would change nothing, which is a promise
+   * of unsaved work where there is none.
+   */
+  const dirty =
+    !!data &&
+    !!draft &&
+    (draft.status !== data.status ||
+      draft.liked !== data.liked ||
+      draft.score !== data.score ||
+      draft.tags.length !== data.tags.length ||
+      draft.tags.some((tag, index) => tag !== data.tags[index]));
+
   /** Runs a write, keeping the dialog honest about failures instead of closing on one. */
   const run = async (write: () => Promise<unknown>, after: () => void) => {
     if (busy) return;
@@ -55,8 +70,10 @@ export function useItemDraft(id: number) {
     loading,
     error: failed ?? error,
     busy,
-    dirty: Object.keys(patch).length > 0,
+    dirty,
     edit,
+    /** Throw the edits away and go back to what the server last said. */
+    reset: () => setPatch({}),
     run,
     /**
      * Pull the item back down after a season write. Unsaved verdict, score and tags

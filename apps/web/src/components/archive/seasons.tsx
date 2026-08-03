@@ -50,15 +50,53 @@ export default function Seasons({
       }
     }, onWritten);
 
+  const count = (
+    <span className="font-mono text-[11px] text-ink-3">
+      <span className="text-ink-2">{complete.length}</span> of {runs.length}
+    </span>
+  );
+
+  const pills = (
+    // Content-width pills, tinted rather than filled — the solid accent stays the score's.
+    <div className="flex flex-wrap gap-1.5">
+      {seasons.map((season) => {
+        const on = watched(season.season, season.episodes);
+        return (
+          <button
+            key={season.season}
+            type="button"
+            disabled={busy}
+            aria-pressed={on}
+            aria-label={`Season ${season.season}, ${season.episodes} episodes${on ? ", watched" : ""}`}
+            title={`${season.episodes} episode${season.episodes === 1 ? "" : "s"}`}
+            onClick={() => mark(season.season, !on)}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-[5px] border px-2.5 font-mono text-[11px] whitespace-nowrap outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.96] disabled:opacity-60 max-sm:h-9 max-sm:px-3 max-sm:text-[12px] ${
+              on
+                ? "border-accent/45 bg-accent-wash text-accent-text"
+                : "border-line-soft bg-raised text-ink-3 hover:border-line hover:text-ink-2"
+            }`}
+          >
+            {/* The tick sits in a fixed slot, so toggling never reflows the row. */}
+            <LuCheck
+              size={11}
+              strokeWidth={3}
+              aria-hidden="true"
+              className={`transition-opacity duration-150 ease-out ${on ? "opacity-100" : "opacity-0"}`}
+            />
+            {season.season === 0 ? "Specials" : `S${season.season}`}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <Section
       label="Seasons watched"
       className="pb-0"
       aside={
         <>
-          <Label>
-            <span className="text-ink-2">{complete.length}</span> of {runs.length}
-          </Label>
+          <Label>{count}</Label>
           {unseen.length > 0 && (
             <button
               type="button"
@@ -72,37 +110,7 @@ export default function Seasons({
         </>
       }
     >
-      {/* Content-width pills, tinted rather than filled — the solid accent stays the score's. */}
-      <div className="flex flex-wrap gap-1.5">
-        {seasons.map((season) => {
-          const on = watched(season.season, season.episodes);
-          return (
-            <button
-              key={season.season}
-              type="button"
-              disabled={busy}
-              aria-pressed={on}
-              aria-label={`Season ${season.season}, ${season.episodes} episodes${on ? ", watched" : ""}`}
-              title={`${season.episodes} episode${season.episodes === 1 ? "" : "s"}`}
-              onClick={() => mark(season.season, !on)}
-              className={`inline-flex h-7.5 items-center gap-1.5 rounded-[7px] border px-2.5 font-mono text-[12px] outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.94] disabled:opacity-60 max-sm:h-10 max-sm:px-3.5 max-sm:text-[13px] ${
-                on
-                  ? "border-accent/40 bg-accent-wash text-accent-text"
-                  : "border-line-soft bg-canvas text-ink-3 hover:border-line hover:text-ink-2"
-              }`}
-            >
-              {/* The tick sits in a fixed slot, so toggling never reflows the row. */}
-              <LuCheck
-                size={11}
-                strokeWidth={3}
-                aria-hidden="true"
-                className={`transition-opacity duration-150 ease-out ${on ? "opacity-100" : "opacity-0"}`}
-              />
-              {season.season === 0 ? "Specials" : `S${season.season}`}
-            </button>
-          );
-        })}
-      </div>
+      {pills}
     </Section>
   );
 }

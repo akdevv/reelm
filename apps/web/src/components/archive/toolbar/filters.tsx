@@ -16,11 +16,12 @@ import {
   LuTv,
   LuUpload,
 } from "react-icons/lu";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ITEM_TYPES, SORTS, type Sort } from "@reelm/shared";
 
 import { api } from "@/lib/api";
+import Tabs from "@/components/ui/tabs";
 import {
   type Filters as FilterState,
   type View,
@@ -45,12 +46,6 @@ const PANEL =
 const ON = "border-accent/35 bg-accent-wash text-accent-text";
 const OFF = "border-line-soft text-ink-2 hover:border-line hover:bg-raised/40 hover:text-ink";
 
-type FilterOption<T extends string> = {
-  value: T;
-  label: ReactNode;
-  title?: string;
-};
-
 type SelectProps = {
   label: string;
   icon: ReactNode;
@@ -58,15 +53,6 @@ type SelectProps = {
   onChange: (value: string) => void;
   on: boolean;
   children: ReactNode;
-};
-
-type SegProps<T extends string> = {
-  label: string;
-  value: T;
-  options: FilterOption<T>[];
-  onChange: (value: T) => void;
-  accent?: boolean;
-  fill?: boolean | "mobile";
 };
 
 type ControlsProps = {
@@ -149,72 +135,12 @@ function Select({ label, icon, value, onChange, on, children }: SelectProps) {
   );
 }
 
-function Seg<T extends string>({ label, value, options, onChange, accent, fill }: SegProps<T>) {
-  const groupRef = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const active = groupRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!active) return setPill(null);
-
-    const measure = () => setPill({ left: active.offsetLeft, width: active.offsetWidth });
-    measure();
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(active);
-    return () => observer.disconnect();
-  }, [value, options.length]);
-
-  return (
-    <div
-      ref={groupRef}
-      role="group"
-      aria-label={label}
-      className={`relative flex items-stretch rounded-sm border border-line-soft bg-surface p-0.5 lg:h-8 ${
-        fill === "mobile"
-          ? "h-10 w-full lg:h-8 lg:w-auto lg:flex-none"
-          : fill
-            ? "h-10 w-full"
-            : "h-9 flex-none"
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        style={pill ? { transform: `translateX(${pill.left}px)`, width: pill.width } : undefined}
-        className={`pointer-events-none absolute inset-y-0.5 left-0 rounded-[6px] bg-raised shadow-[0_1px_2px_rgba(0,0,0,0.22)] inset-ring-1 inset-ring-ink/6 transition-[transform,width] duration-200 ease-out motion-reduce:transition-none ${
-          pill ? "" : "opacity-0"
-        }`}
-      />
-
-      {options.map((option) => {
-        const on = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            title={option.title}
-            aria-pressed={on}
-            onClick={() => onChange(option.value)}
-            className={[
-              fill === "mobile" ? "flex-1 lg:flex-none" : fill ? "flex-1" : "",
-              "relative inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] px-2.5 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap outline-none transition-[color,transform] duration-150 ease-out focus-visible:inset-ring-2 focus-visible:inset-ring-line active:scale-[0.97] motion-reduce:transition-none",
-              on ? (accent ? "text-accent-text" : "text-ink") : "text-ink-3 hover:text-ink-2",
-            ].join(" ")}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function Controls({ value, onChange, genres, tags, labelled }: ControlsProps) {
   const fields: { label: string; node: ReactNode }[] = [
     {
       label: "Format",
       node: (
-        <Seg
+        <Tabs
           fill={labelled}
           label="Format"
           value={value.type}
@@ -223,16 +149,13 @@ function Controls({ value, onChange, genres, tags, labelled }: ControlsProps) {
             { value: "" as const, label: "All" },
             ...ITEM_TYPES.map((type) => ({
               value: type,
-              label: (
-                <>
-                  {type === "film" ? (
-                    <LuFilm size={13} strokeWidth={2.2} />
-                  ) : (
-                    <LuTv size={13} strokeWidth={2.2} />
-                  )}
-                  {type === "film" ? "Films" : "Shows"}
-                </>
-              ),
+              label: type === "film" ? "Films" : "Shows",
+              icon:
+                type === "film" ? (
+                  <LuFilm size={13} strokeWidth={2.2} />
+                ) : (
+                  <LuTv size={13} strokeWidth={2.2} />
+                ),
             })),
           ]}
         />
@@ -371,7 +294,7 @@ export default function Filters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Seg
+      <Tabs
         accent
         fill="mobile"
         label="Watch status"
@@ -381,21 +304,13 @@ export default function Filters({
           { value: "" as const, label: "All" },
           {
             value: "watched" as const,
-            label: (
-              <>
-                <LuCheck size={13} strokeWidth={2.2} />
-                Watched
-              </>
-            ),
+            label: "Watched",
+            icon: <LuCheck size={13} strokeWidth={2.2} />,
           },
           {
             value: "watchlist" as const,
-            label: (
-              <>
-                <LuBookmark size={13} strokeWidth={2.2} />
-                Watchlist
-              </>
-            ),
+            label: "Watchlist",
+            icon: <LuBookmark size={13} strokeWidth={2.2} />,
           },
         ]}
       />
@@ -478,7 +393,7 @@ export default function Filters({
         </div>
 
         <div className="ml-auto flex items-center gap-2 lg:contents">
-          <Seg
+          <Tabs
             label="View"
             value={view}
             onChange={chooseView}

@@ -10,6 +10,7 @@ import {
   Verdict,
 } from "@/components/archive/item-fields";
 import Seasons from "@/components/archive/seasons";
+import { STATUSES_FOR } from "@/components/archive/item-facts";
 import { useItemDraft } from "@/components/archive/use-item-draft";
 import { api } from "@/lib/api";
 
@@ -73,7 +74,7 @@ export default function ShowDialog({
             <Section label="Status" className="pb-0">
               <StatusSeg
                 value={draft.status}
-                options={["watchlist", "watching", "watched", "dropped"]}
+                options={STATUSES_FOR("show")}
                 onChange={(status) => edit({ status })}
               />
             </Section>

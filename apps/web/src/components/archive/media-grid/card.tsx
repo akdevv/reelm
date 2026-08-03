@@ -20,20 +20,28 @@ const formatLength = (item: ItemRow) => {
 type CardProps = {
   item: ItemRow;
   index?: number;
+  /**
+   * The same card at shelf size. The home page's rails want this object — a poster you
+   * can read your own verdict off — not a second, thinner one that drifts from it; only
+   * the type and the badges come down, and every other decision is shared.
+   */
+  compact?: boolean;
+  /** Width and flex behaviour belong to whatever is laying the cards out. */
+  className?: string;
 };
 
 /** A real link, so cmd-click, middle-click and "open in new tab" all do what they promise. */
-export default function Card({ item, index = 0 }: CardProps) {
+export default function Card({ item, index = 0, compact = false, className = "" }: CardProps) {
   const length = formatLength(item);
 
   return (
     <li
-      className="animate-[rise_260ms_var(--ease-out)_backwards]"
+      className={`animate-[rise_260ms_var(--ease-out)_backwards] ${className}`}
       style={{ animationDelay: `${Math.min(index, 8) * 18}ms` }}
     >
       <Link
         to={itemPath(item)}
-        className="group flex w-full flex-col gap-2.5 text-left outline-none transition-transform duration-100 ease-out active:scale-[0.985]"
+        className={`group flex w-full flex-col text-left outline-none transition-transform duration-100 ease-out active:scale-[0.985] ${compact ? "gap-2" : "gap-2.5"}`}
       >
         <Poster
           path={item.posterPath}
@@ -50,20 +58,33 @@ export default function Card({ item, index = 0 }: CardProps) {
             <span
               role="img"
               aria-label="On your watchlist"
-              className="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-sm bg-media-fill text-media-accent ring-1 ring-media-ink/12 backdrop-blur-md ring-inset"
+              className={`absolute grid place-items-center rounded-sm bg-media-fill text-media-accent ring-1 ring-media-ink/12 backdrop-blur-md ring-inset ${
+                compact ? "top-1.5 right-1.5 size-6" : "top-2.5 right-2.5 size-7"
+              }`}
             >
-              <LuBookmark size={12} fill="currentColor" strokeWidth={1.6} aria-hidden="true" />
+              <LuBookmark
+                size={compact ? 11 : 12}
+                fill="currentColor"
+                strokeWidth={1.6}
+                aria-hidden="true"
+              />
             </span>
           )}
 
           {(item.liked !== null || item.score !== null) && (
-            <span className="absolute right-2.5 bottom-2.5 flex h-7 items-center gap-2 rounded-sm bg-media-fill pr-2.5 pl-2 ring-1 ring-media-ink/12 backdrop-blur-md ring-inset">
+            <span
+              className={`absolute flex items-center rounded-sm bg-media-fill ring-1 ring-media-ink/12 backdrop-blur-md ring-inset ${
+                compact
+                  ? "right-1.5 bottom-1.5 h-6 gap-1.5 pr-2 pl-1.5"
+                  : "right-2.5 bottom-2.5 h-7 gap-2 pr-2.5 pl-2"
+              }`}
+            >
               {item.liked !== null &&
                 (item.liked ? (
                   <LuThumbsUp
                     role="img"
                     aria-label="Liked"
-                    size={13}
+                    size={compact ? 12 : 13}
                     strokeWidth={2.2}
                     className="flex-none text-media-accent"
                   />
@@ -71,7 +92,7 @@ export default function Card({ item, index = 0 }: CardProps) {
                   <LuThumbsDown
                     role="img"
                     aria-label="Didn't like it"
-                    size={13}
+                    size={compact ? 12 : 13}
                     strokeWidth={2.2}
                     className="flex-none text-media-danger"
                   />
@@ -85,7 +106,9 @@ export default function Card({ item, index = 0 }: CardProps) {
                 <span
                   role="img"
                   aria-label={`Rated ${item.score} out of 10`}
-                  className="font-mono text-[12px] leading-none font-semibold tracking-[-0.01em] tabular-nums text-media-ink"
+                  className={`font-mono leading-none font-semibold tracking-[-0.01em] tabular-nums text-media-ink ${
+                    compact ? "text-[11px]" : "text-[12px]"
+                  }`}
                 >
                   {item.score}
                   <span className="text-media-ink/60">/10</span>
@@ -96,11 +119,19 @@ export default function Card({ item, index = 0 }: CardProps) {
         </Poster>
 
         <span className="block">
-          <span className="line-clamp-2 text-[13.5px] leading-[1.35] font-medium tracking-[-0.014em] wrap-break-word text-ink-2 transition-colors duration-300 ease-soft group-hover:text-ink">
+          <span
+            className={`line-clamp-2 leading-[1.35] font-medium tracking-[-0.014em] wrap-break-word text-ink-2 transition-colors duration-300 ease-soft group-hover:text-ink ${
+              compact ? "text-[12.5px]" : "text-[13.5px]"
+            }`}
+          >
             {item.title}
           </span>
 
-          <span className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] leading-none">
+          <span
+            className={`mt-1.5 flex items-center gap-1.5 font-mono leading-none ${
+              compact ? "text-[10.5px]" : "text-[11px]"
+            }`}
+          >
             <span className="flex-none tabular-nums text-ink-2">{item.year ?? "—"}</span>
 
             {length && (

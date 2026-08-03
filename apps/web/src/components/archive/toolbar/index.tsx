@@ -15,6 +15,8 @@ import { useApi } from "@/lib/use-api";
 const unique = (values: string[]) => [...new Set(values)].sort();
 
 type ToolbarProps = {
+  /** Where the filters start — the address bar, on a deep link. Read once, at mount. */
+  initial?: ArchiveQuery;
   total: number;
   view: View;
   onView: (view: View) => void;
@@ -24,6 +26,7 @@ type ToolbarProps = {
 };
 
 export default function Toolbar({
+  initial = EMPTY_QUERY,
   total,
   view,
   onView,
@@ -31,7 +34,7 @@ export default function Toolbar({
   onAdd,
   onImported,
 }: ToolbarProps) {
-  const [query, setQuery] = useState<ArchiveQuery>(EMPTY_QUERY);
+  const [query, setQuery] = useState<ArchiveQuery>(initial);
   const queryRef = useRef(query);
 
   const genres = useApi((signal) => api.meta.genres(signal), []);
@@ -47,7 +50,7 @@ export default function Toolbar({
   return (
     <search className="relative -mx-4 mt-6 mb-6 block px-4 pt-3 pb-3 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-line sm:-mx-7 sm:mt-8 sm:px-7 sm:after:inset-x-7">
       <div className="mb-2.5 flex items-center gap-2 sm:mb-3 sm:gap-3">
-        <Search onChange={(q) => updateQuery({ q })} />
+        <Search initial={initial.q} onChange={(q) => updateQuery({ q })} />
         <Button size="lg" onClick={onAdd} className="gap-2 pr-3.5 pl-4 font-medium sm:pl-5">
           <LuPlus size={16} strokeWidth={2} aria-hidden="true" className="-ml-0.5" />
           Add title
