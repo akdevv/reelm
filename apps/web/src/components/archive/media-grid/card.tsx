@@ -1,20 +1,16 @@
 import { Link } from "react-router";
 import type { ItemRow } from "@reelm/shared";
 import { LuBookmark, LuThumbsDown, LuThumbsUp } from "react-icons/lu";
-import { itemPath } from "@/components/archive/item-path";
-import Poster from "@/components/archive/poster";
-
-const formatRuntime = (minutes: number) =>
-  minutes >= 60
-    ? `${Math.floor(minutes / 60)}h ${minutes % 60 ? `${minutes % 60}m` : ""}`.trim()
-    : `${minutes}m`;
+import { itemPath } from "@/lib/paths";
+import Poster from "@/components/common/poster";
+import { runtime } from "@/lib/item";
 
 const formatLength = (item: ItemRow) => {
   if (item.type === "show") {
     if (item.seasons) return `${item.seasons} season${item.seasons === 1 ? "" : "s"}`;
     return item.episodes ? `${item.episodes} episodes` : null;
   }
-  return item.runtime ? formatRuntime(item.runtime) : null;
+  return item.runtime ? runtime(item.runtime) : null;
 };
 
 type CardProps = {

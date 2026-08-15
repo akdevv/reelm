@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { LuX } from "react-icons/lu";
 
 type DialogProps = {
   open: boolean;
@@ -100,5 +101,69 @@ export default function Dialog({
 
       {children}
     </dialog>
+  );
+}
+
+/** The dialog's own close control — a real button, not a floating glyph. */
+export const DIALOG_CLOSE =
+  "grid size-8 cursor-pointer place-items-center rounded-[7px] border border-line-soft/70 bg-canvas/55 text-ink-3 outline-none backdrop-blur-md transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-line hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.94] disabled:cursor-default disabled:opacity-50";
+
+/** The same chip, floated over artwork where the dialog has no header rule to sit in. */
+export const DIALOG_CLOSE_FLOATING = `absolute top-4 right-4 z-10 max-sm:top-7 ${DIALOG_CLOSE}`;
+
+export function DialogClose({
+  label = "Close",
+  floating,
+  disabled,
+  onClick,
+}: {
+  label?: string;
+  floating?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={floating ? DIALOG_CLOSE_FLOATING : DIALOG_CLOSE}
+    >
+      <LuX size={15} strokeWidth={2.2} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * A real title bar: what the dialog is on the left, the way out on the right, a rule
+ * under both. A heading needs a line of its own — the close chip stops being a glyph
+ * parked in a corner once it has that line to sit in.
+ */
+export function DialogHeader({
+  title,
+  busy,
+  onClose,
+}: {
+  title: string;
+  busy?: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line-soft/70 px-5 py-3 max-sm:px-4">
+      <h2 className="min-w-0 truncate text-[14px] font-medium tracking-[-0.01em] text-ink [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] light:[text-shadow:none]">
+        {title}
+      </h2>
+      <DialogClose disabled={busy} onClick={onClose} />
+    </div>
+  );
+}
+
+/** Where the commit lives. Ruled off, and never scrolls with the body above it. */
+export function DialogFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative flex flex-none items-center justify-end gap-2 border-t border-line-soft px-4 py-3">
+      {children}
+    </div>
   );
 }

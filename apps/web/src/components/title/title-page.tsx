@@ -1,0 +1,164 @@
+import type { ItemType } from "@reelm/shared";
+import { useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { LuRotateCw, LuTriangleAlert } from "react-icons/lu";
+
+import ConfirmDialog from "@/components/common/confirm-dialog";
+import StateShell, { Badge } from "@/components/common/state-shell";
+import Cast from "@/components/title/cast";
+import Crew from "@/components/title/crew";
+import Details from "@/components/title/details";
+import TitleHero from "@/components/title/hero";
+import MyTake from "@/components/title/my-take";
+import PageSkeleton from "@/components/title/page-skeleton";
+import Seasons from "@/components/title/seasons";
+import Synopsis from "@/components/title/synopsis";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { STATUSES_FOR } from "@/lib/item";
+import { titlePath } from "@/lib/paths";
+import { filmTmdbId, showTmdbId } from "@/lib/tmdb";
+import { useApi } from "@/lib/use-api";
+import { useItemDraft } from "@/lib/use-item-draft";
+
+/**
+ * A title's own page. A film is one sitting: where it stands, what you made of it, what
+ * you filed it under. A show is all of that plus the one question a film never asks — how
+ * far in are you — so it is the same page with one section wedged in where it belongs.
+ *
+ * They were two files for a while, and being 92% the same they drifted: one skeleton grew
+ * a hard-coded pixel height the other had already replaced with a scale unit.
+ */
+export default function TitlePage({ kind }: { kind: ItemType }) {
+  const { id } = useParams();
+  const itemId = Number(id);
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const isShow = kind === "show";
+
+  const { detail, draft, loading, error, busy, dirty, edit, reset, run, reload, save, remove } =
+    useItemDraft(itemId);
+
+  // The archive answers first and TMDB fills in behind it, so the page never waits on the
+  // slower of the two. No key (a manual entry) means no second call at all.
+  const tmdbId = isShow ? showTmdbId(detail?.tmdbKey) : filmTmdbId(detail?.tmdbKey);
+  const { data: tmdb, loading: tmdbLoading } = useApi(
+    (signal) =>
+      !tmdbId
+        ? Promise.resolve(null)
+        : isShow
+          ? api.tmdb.show(tmdbId, signal)
+          : api.tmdb.film(tmdbId, signal),
+    [tmdbId, isShow],
+  );
+
+  // The URL only knows a number; the server knows which kind it is. The server wins.
+  if (detail && detail.type !== kind) {
+    return <Navigate to={titlePath(detail.type, itemId)} replace />;
+  }
+
+  /** Imported rows carry a tmdbKey and nothing else; this fills the rest in. */
+  const refresh = () => {
+    if (detail?.tmdbKey) run(() => api.meta.refresh(detail.tmdbKey!), reload);
+  };
+
+  return (
+    <section className="mx-auto max-w-6xl">
+      <title>
+        {detail ? `${detail.title} | Reelm.` : isShow ? "Show | Reelm." : "Film | Reelm."}
+      </title>
+
+      {!detail || !draft ? (
+        loading ? (
+          <PageSkeleton sections={isShow ? 4 : 3} />
+        ) : (
+          <StateShell
+            art={
+              <Badge
+                icon={<LuTriangleAlert size={20} strokeWidth={1.8} className="text-danger" />}
+              />
+            }
+            title="Couldn't load this title"
+            hint={error ?? "It may have been removed from your archive."}
+          >
+            <Button variant="secondary" onClick={reload}>
+              <LuRotateCw size={14} aria-hidden="true" />
+              Try again
+            </Button>
+          </StateShell>
+        )
+      ) : (
+        <article className="animate-[rise_260ms_var(--ease-out)_backwards]">
+          <TitleHero
+            detail={detail}
+            tmdb={tmdb}
+            loading={tmdbLoading}
+            busy={busy}
+            onRefresh={refresh}
+            onEdit={() => setEditing(true)}
+            onRemove={() => setConfirming(true)}
+          />
+
+          <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px] max-sm:mt-8">
+            {/* The main column reads in the order you'd tell someone about the title: what
+                it's about, what you made of it, then who made it. Yours sits second
+                because it answers the synopsis, and how far in you are is part of your
+                take, so it follows directly rather than sitting down with the credits. */}
+            <div className="flex min-w-0 flex-col gap-10 max-sm:gap-8">
+              <Synopsis detail={detail} tmdb={tmdb} loading={tmdbLoading} />
+
+              <MyTake
+                title={detail.title}
+                posterPath={detail.meta?.posterPath ?? null}
+                draft={draft}
+                saved={{
+                  status: detail.status,
+                  liked: detail.liked,
+                  score: detail.score,
+                  tags: detail.tags,
+                }}
+                statuses={STATUSES_FOR(kind)}
+                busy={busy}
+                dirty={dirty}
+                error={error}
+                editing={editing}
+                onEditing={setEditing}
+                edit={edit}
+                reset={reset}
+                onSave={() => save()}
+              />
+
+              {/* Seasons commit on the toggle rather than on Save — the server re-derives
+                  the item's status from them, which is why this reloads after. */}
+              {isShow && <Seasons detail={detail} busy={busy} run={run} onWritten={reload} />}
+
+              <Cast tmdb={tmdb} loading={tmdbLoading} />
+              <Crew tmdb={tmdb} loading={tmdbLoading} />
+            </div>
+
+            {/* The spec sheet keeps to the rail and follows you down the page — reference
+                you glance at, not prose you read. It carries its own header, so it starts
+                level with the first section beside it. */}
+            <aside className="lg:sticky lg:top-22 lg:order-last lg:self-start">
+              <Details detail={detail} tmdb={tmdb} loading={tmdbLoading} />
+            </aside>
+          </div>
+
+          {/* Removing a title is not part of editing your take, so it does not live in that
+              dialog — it is a page-level action with a page-level confirmation. */}
+          <ConfirmDialog
+            open={confirming}
+            busy={busy}
+            title={`Remove ${detail.title}?`}
+            body="It leaves your archive for good, along with your status, score and tags."
+            confirmLabel="Remove"
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => remove(() => navigate("/archive"))}
+          />
+        </article>
+      )}
+    </section>
+  );
+}
