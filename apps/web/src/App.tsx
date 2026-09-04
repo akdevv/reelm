@@ -6,8 +6,8 @@ import FilmPage from "@/pages/film";
 import ShowPage from "@/pages/show";
 import Stats from "@/pages/stats";
 import NotFound from "@/pages/not-found";
-import Navbar from "@/components/navbar";
-import { titlePath } from "@/components/archive/item-path";
+import { Navbar } from "@/components/layout";
+import { titlePath } from "@/lib/paths";
 
 export default function App() {
   return (

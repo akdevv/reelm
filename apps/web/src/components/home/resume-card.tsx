@@ -1,10 +1,10 @@
 import type { ItemRow } from "@reelm/shared";
 import { Link } from "react-router";
 
-import { runtime } from "@/components/archive/item-facts";
-import { itemPath } from "@/components/archive/item-path";
-import Poster from "@/components/archive/poster";
-import { Bone } from "@/components/film/skeletons";
+import { runtime } from "@/lib/item";
+import { itemPath } from "@/lib/paths";
+import Poster from "@/components/common/poster";
+import Skeleton from "@/components/ui/skeleton";
 
 /**
  * What you are part-way through, laid out as cards rather than a poster shelf.
@@ -24,10 +24,10 @@ export default function ResumeCards({ items, loading }: { items: ItemRow[]; load
             aria-hidden="true"
             className="flex items-center gap-3.5 rounded-md border border-line-soft p-3"
           >
-            <Bone className="aspect-2/3 w-12 flex-none rounded-sm" />
+            <Skeleton className="aspect-2/3 w-12 flex-none rounded-sm" />
             <div className="min-w-0 flex-1">
-              <Bone className="h-3 w-2/3" />
-              <Bone className="mt-2 h-2.5 w-20" />
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="mt-2 h-2.5 w-20" />
             </div>
           </div>
         ))}

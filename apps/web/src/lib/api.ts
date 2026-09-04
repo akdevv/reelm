@@ -17,7 +17,7 @@ import type {
   Watch,
   WatchInput,
 } from "@reelm/shared";
-import type { TmdbFilm, TmdbSeason, TmdbTitle } from "@/lib/tmdb";
+import type { TmdbSeason, TmdbTitle } from "@/lib/tmdb";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -132,7 +132,7 @@ export const api = {
   tmdb: {
     search: (q: string, page = 1, signal?: AbortSignal) =>
       request<SearchResult[]>("/tmdb/search", { query: { q, page }, signal }),
-    film: (id: string, signal?: AbortSignal) => request<TmdbFilm>(`/tmdb/movie/${id}`, { signal }),
+    film: (id: string, signal?: AbortSignal) => request<TmdbTitle>(`/tmdb/movie/${id}`, { signal }),
     show: (id: string, signal?: AbortSignal) => request<TmdbTitle>(`/tmdb/tv/${id}`, { signal }),
     season: (id: string, season: number, signal?: AbortSignal) =>
       request<TmdbSeason>(`/tmdb/tv/${id}/season/${season}`, { signal }),

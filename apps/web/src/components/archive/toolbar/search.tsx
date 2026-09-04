@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LuSearch, LuX } from "react-icons/lu";
 
+import Kbd from "@/components/ui/kbd";
+
 const EDITABLE_ELEMENTS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
 type SearchProps = {
@@ -80,9 +82,9 @@ export default function Search({ onChange, initial = "", delay = 250 }: SearchPr
           <LuX size={15} strokeWidth={2.2} aria-hidden="true" />
         </button>
       ) : (
-        <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-[5px] border border-line-soft px-1.5 py-0.5 font-mono text-[11px] text-ink-3 transition-opacity duration-150 ease-out group-focus-within:opacity-0 sm:block">
+        <Kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 border border-line-soft text-ink-3 transition-opacity duration-150 ease-out group-focus-within:opacity-0 sm:inline-flex">
           /
-        </kbd>
+        </Kbd>
       )}
     </div>
   );

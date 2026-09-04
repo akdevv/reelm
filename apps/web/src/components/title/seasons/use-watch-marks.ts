@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import type { ItemDetail, MetaSeason } from "@reelm/shared";
+
+import { api } from "@/lib/api";
+
+const key = (season: number, episode: number) => `${season}:${episode}`;
+
+/**
+ * Which episodes are ticked, and what happens when you tick one.
+ *
+ * Ticking is a write plus a reload of the whole item, which is far too slow to be the
+ * thing that moves a checkbox. The click paints from `pending` and the reload confirms it;
+ * when fresh watches arrive the optimistic marks are dropped, because by then the server
+ * is the better answer.
+ */
+export function useWatchMarks({
+  detail,
+  run,
+  onWritten,
+}: {
+  detail: ItemDetail;
+  run: (write: () => Promise<unknown>, after: () => void) => void;
+  onWritten: () => void;
+}) {
+  const [pending, setPending] = useState<Map<string, boolean>>(new Map());
+  useEffect(() => setPending(new Map()), [detail.watches]);
+
+  // Distinct episodes per season: a rewatch is one episode, not two.
+  const seen = new Set<string>();
+  for (const watch of detail.watches ?? []) {
+    if (watch.season !== null && watch.episode !== null) seen.add(key(watch.season, watch.episode));
+  }
+
+  const isOn = (season: number, episode: number) =>
+    pending.get(key(season, episode)) ?? seen.has(key(season, episode));
+
+  const doneIn = (season: number, episodes: number) => {
+    let count = 0;
+    for (let episode = 1; episode <= episodes; episode++) if (isOn(season, episode)) count++;
+    return count;
+  };
+
+  /** Paint every episode of a season at once, then let the bulk endpoint catch up. */
+  const markSeason = (season: number, episodes: number, next: boolean) => {
+    setPending((current) => {
+      const draft = new Map(current);
+      for (let episode = 1; episode <= episodes; episode++) draft.set(key(season, episode), next);
+      return draft;
+    });
+    run(() => api.watch.season({ itemId: detail.id, season, watched: next }), onWritten);
+  };
+
+  const markEpisode = (season: number, episode: number, next: boolean) => {
+    setPending((current) => new Map(current).set(key(season, episode), next));
+    run(
+      () =>
+        next
+          ? api.watch.add({ itemId: detail.id, season, episode })
+          : api.watch.remove({ itemId: detail.id, season, episode }),
+      onWritten,
+    );
+  };
+
+  // ponytail: one call per season, no bulk-of-bulk endpoint. Fine at TV-sized numbers.
+  const markAll = (seasons: MetaSeason[]) => {
+    setPending((current) => {
+      const draft = new Map(current);
+      for (const season of seasons) {
+        for (let episode = 1; episode <= season.episodes; episode++) {
+          draft.set(key(season.season, episode), true);
+        }
+      }
+      return draft;
+    });
+    run(async () => {
+      for (const season of seasons) {
+        await api.watch.season({ itemId: detail.id, season: season.season, watched: true });
+      }
+    }, onWritten);
+  };
+
+  return { isOn, doneIn, markSeason, markEpisode, markAll };
+}

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { LuPlus } from "react-icons/lu";
-import Filters from "@/components/archive/toolbar/filters";
+import FilterBar from "@/components/archive/toolbar/filter-bar";
 import Search from "@/components/archive/toolbar/search";
 import {
   EMPTY_FILTERS,
@@ -60,7 +60,7 @@ export default function Toolbar({
         </Button>
       </div>
 
-      <Filters
+      <FilterBar
         value={query}
         onChange={updateQuery}
         onClear={() => updateQuery(EMPTY_FILTERS)}

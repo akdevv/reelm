@@ -1,7 +1,7 @@
 import type { ItemRow } from "@reelm/shared";
 
 import Card from "@/components/archive/media-grid/card";
-import { Bone } from "@/components/film/skeletons";
+import Skeleton from "@/components/ui/skeleton";
 import ScrollRail from "@/components/home/scroll-rail";
 
 /**
@@ -25,9 +25,9 @@ export default function PosterRail({
       <ul aria-hidden="true" className="flex gap-4 overflow-hidden">
         {Array.from({ length: count }, (_, index) => (
           <li key={index} className="w-32 flex-none max-sm:w-26">
-            <Bone className="aspect-2/3 w-full rounded-sm" />
-            <Bone className="mt-2.5 h-3 w-4/5" />
-            <Bone className="mt-2 h-2.5 w-2/5" />
+            <Skeleton className="aspect-2/3 w-full rounded-sm" />
+            <Skeleton className="mt-2.5 h-3 w-4/5" />
+            <Skeleton className="mt-2 h-2.5 w-2/5" />
           </li>
         ))}
       </ul>

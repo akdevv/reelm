@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { LuArrowRight, LuShuffle } from "react-icons/lu";
 
-import { runtime } from "@/components/archive/item-facts";
-import { itemPath } from "@/components/archive/item-path";
-import Poster from "@/components/archive/poster";
-import { PosterWash } from "@/components/common/take-fields";
+import { runtime } from "@/lib/item";
+import { itemPath } from "@/lib/paths";
+import Poster from "@/components/common/poster";
+import PosterWash from "@/components/common/poster-wash";
 import { Button } from "@/components/ui/button";
 
 /**

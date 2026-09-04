@@ -54,9 +54,6 @@ export interface TmdbTitle {
   external_ids?: { imdb_id?: string | null };
 }
 
-/** The name the film page reads better under. Same object. */
-export type TmdbFilm = TmdbTitle;
-
 /** GET /api/tmdb/tv/:id/season/:n — the only place episode names and air dates live. */
 export interface TmdbSeason {
   season_number?: number;
@@ -146,7 +143,7 @@ export const backdropSrcSet = (path: string | null | undefined) =>
     : undefined;
 
 /** An official YouTube trailer if there is one, the first YouTube clip if there isn't. */
-export function trailerUrl(film: TmdbFilm | null) {
+export function trailerUrl(film: TmdbTitle | null) {
   const videos = (film?.videos?.results ?? []).filter((video) => video.site === "YouTube");
   const trailer =
     videos.find((video) => video.type === "Trailer" && video.official) ??

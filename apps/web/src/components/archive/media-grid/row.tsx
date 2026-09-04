@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import type { ItemRow } from "@reelm/shared";
 import { LuBookmark, LuCircleDashed, LuFilm, LuThumbsDown, LuThumbsUp, LuTv } from "react-icons/lu";
 
-import { itemPath } from "@/components/archive/item-path";
+import { itemPath } from "@/lib/paths";
 
 const MAX_VISIBLE_TAGS = 2;
 

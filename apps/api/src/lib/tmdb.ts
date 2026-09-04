@@ -63,7 +63,17 @@ export function parseKey(key: string): [Kind, string] | null {
 }
 
 export async function fetchTmdb<T = TmdbPayload>(apiKey: string, path: string) {
-  const res = await fetch(`${BASE_URL}${path}&api_key=${apiKey}`);
+  let res: Response;
+  try {
+    // Without this a hung connection (a blocked or hijacked DNS answer for
+    // api.themoviedb.org, say) never settles and the page spins forever.
+    res = await fetch(`${BASE_URL}${path}&api_key=${apiKey}`, {
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch (cause) {
+    console.error(`tmdb unreachable for ${path.split("?")[0]}`, cause);
+    return null;
+  }
   if (!res.ok) {
     console.error(`tmdb ${res.status} for ${path.split("?")[0]}`);
     return null;
