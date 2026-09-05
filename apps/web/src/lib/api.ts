@@ -1,5 +1,8 @@
 import type {
   ApiError,
+  FeedEntry,
+  FriendLists,
+  FriendState,
   PublicUser,
   Item,
   ItemDetail,
@@ -15,6 +18,8 @@ import type {
   Sort,
   Stats,
   Status,
+  UserCard,
+  UserProfile,
   Watch,
   WatchInput,
 } from "@reelm/shared";
@@ -86,6 +91,8 @@ export type ItemQuery = {
   genre?: string;
   q?: string;
   sort?: Sort;
+  /** Whose archive to read. Yours when absent; a friend's handle opens theirs. */
+  user?: string;
 };
 
 export const api = {
@@ -100,9 +107,10 @@ export const api = {
   items: {
     list: (query?: ItemQuery, signal?: AbortSignal) =>
       request<Page<ItemRow>>("/items", { query, signal }),
-    get: (id: number, signal?: AbortSignal) => request<ItemDetail>(`/items/${id}`, { signal }),
-    tags: (signal?: AbortSignal) =>
-      request<{ itemId: number; tag: string }[]>("/items/tags", { signal }),
+    get: (id: number, signal?: AbortSignal, user?: string) =>
+      request<ItemDetail>(`/items/${id}`, { query: { user }, signal }),
+    tags: (signal?: AbortSignal, user?: string) =>
+      request<{ itemId: number; tag: string }[]>("/items/tags", { query: { user }, signal }),
     create: (input: ItemInput) => request<Item>("/items", { method: "POST", body: input }),
     update: (id: number, input: ItemInput) =>
       request<Item>(`/items/${id}`, { method: "PATCH", body: input }),
@@ -123,12 +131,34 @@ export const api = {
 
   users: {
     get: (handle: string, signal?: AbortSignal) =>
-      request<PublicUser>(`/users/${encodeURIComponent(handle)}`, { signal }),
+      request<UserProfile>(`/users/${encodeURIComponent(handle)}`, { signal }),
+    /** Handles, by substring. Empty query, empty list — the server doesn't guess. */
+    search: (q: string, signal?: AbortSignal) =>
+      request<UserCard[]>("/users", { query: { q }, signal }),
+  },
+
+  friends: {
+    list: (signal?: AbortSignal) => request<FriendLists>("/friends", { signal }),
+    /** What your friends have filed lately. Empty until somebody accepts. */
+    feed: (limit?: number, signal?: AbortSignal) =>
+      request<FeedEntry[]>("/friends/feed", { query: { limit }, signal }),
+    add: (handle: string) =>
+      request<{ state: FriendState }>(`/friends/${encodeURIComponent(handle)}`, { method: "POST" }),
+    respond: (handle: string, status: "accepted" | "declined") =>
+      request<{ state: FriendState }>(`/friends/${encodeURIComponent(handle)}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    /** Unfriend, or take back a request you sent. */
+    remove: (handle: string) =>
+      request<{ state: FriendState }>(`/friends/${encodeURIComponent(handle)}`, {
+        method: "DELETE",
+      }),
   },
 
   // The route understands "all" as well as a single status, and defaults to "watched".
-  stats: (status?: Status | "all" | "", signal?: AbortSignal) =>
-    request<Stats>("/stats", { query: { status }, signal }),
+  stats: (status?: Status | "all" | "", signal?: AbortSignal, user?: string) =>
+    request<Stats>("/stats", { query: { status, user }, signal }),
 
   meta: {
     list: (signal?: AbortSignal) => request<Meta[]>("/meta", { signal }),

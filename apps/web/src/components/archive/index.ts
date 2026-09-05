@@ -16,3 +16,4 @@ export { default as GridSkeleton } from "./media-grid/skeleton";
 export { default as EmptyState } from "./states/empty";
 export { default as ErrorState } from "./states/error";
 export { default as NoMatchesState } from "./states/no-matches";
+export { default as Search } from "./toolbar/search";
