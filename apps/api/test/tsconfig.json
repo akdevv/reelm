@@ -9,5 +9,7 @@
       "@/*": ["../src/*"]
     }
   },
-  "include": ["./**/*.ts", "../worker-configuration.d.ts"]
+  // env.d.ts declares the secrets cf-typegen can't see; it is imported by nobody,
+  // so it has to be named or this project compiles src without it.
+  "include": ["./**/*.ts", "../worker-configuration.d.ts", "../src/env.d.ts"]
 }
