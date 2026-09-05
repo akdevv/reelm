@@ -33,7 +33,7 @@ Amber accent and Instrument Serif carry over from v1 unchanged.
 | DB        | **Cloudflare D1** (managed SQLite)                    |
 | Queries   | Drizzle ORM — migrations + types inferred from schema |
 | Hosting   | One Worker serves both the API and the built SPA      |
-| Auth      | Cloudflare Access sits in front — zero app code       |
+| Auth      | GitHub OAuth in the Worker, sessions in D1            |
 | Workspace | pnpm workspaces                                       |
 
 Ruled out, with reasons:
@@ -601,51 +601,44 @@ annoying — it's one command.
 
 ---
 
-## Auth — Cloudflare Access
+## Auth — GitHub OAuth
 
-The one requirement: hosted, reachable from anywhere, **only me**.
+**Superseded the Cloudflare Access plan.** Access is a login wall, not an account system:
+signup is an invite added by hand in the dashboard, capped at 50 users, and it needs a
+domain before it protects anything. That is a dead end for friends, who have to be able to
+sign themselves up — so auth moved into the app.
 
-Access is a login wall that runs at Cloudflare's edge, in front of the Worker. A request
-without a valid session never reaches the app. Free for up to 50 users. The app writes zero
-auth code and stores zero sessions.
+The Worker owns it, in `src/routes/auth.ts` and `src/lib/session.ts`:
 
-**Prerequisite: a domain on Cloudflare.** Access applications need a hostname in a zone you
-control — it cannot protect a bare `*.workers.dev` URL. So `reelm.app` (or whatever's
-available) moves from "later" to "before this is safe to leave running". ~$10/yr.
+```
+GET  /api/auth/github    random state -> HttpOnly state cookie -> 302 to github authorize
+GET  /api/auth/callback  state cookie === state param (CSRF) -> exchange code -> GET /user
+                         -> upsert user by github_id -> session -> sid cookie -> 302 /
+GET  /api/auth/me        current user, or null
+POST /api/auth/logout    delete the session row, clear the cookie
+```
 
-Setup:
+Decisions worth keeping:
 
-1. Add the domain to Cloudflare (change nameservers at the registrar).
-2. In `wrangler.jsonc`, add a route so the Worker answers on it:
-   ```jsonc
-   "routes": [{ "pattern": "reelm.app", "custom_domain": true }]
-   ```
-   then `pnpm deploy`.
-3. Cloudflare dashboard → Zero Trust → Access → Applications → **Add an application** →
-   Self-hosted.
-4. Application domain: `reelm.app`.
-5. Policy: Action **Allow**, Include → **Emails** → `akdevv@protonmail.com`.
-6. Identity provider: One-time PIN works with no setup (emails you a code). Google/GitHub
-   login is nicer if you want it.
+- **The cookie holds a random 32-byte token; the table holds its SHA-256.** A dump of
+  `session` is otherwise a set of live, replayable cookies.
+- **`HttpOnly; SameSite=Lax; Path=/`, 30 days,** and `Secure` only over https so Safari
+  does not drop it on localhost.
+- **Rolling expiry** inside the last 7 days, so a session in daily use never runs out —
+  and expired rows for that user are swept on their next sign-in, since nothing else runs.
+- **`read:user` only.** GitHub hides email by default and nothing here needs it, so
+  `user.email` is nullable and there is no second call to `/user/emails`.
+- **Handle is seeded from the GitHub login**, lowercased and suffixed on collision. It is
+  ours once issued: it is in URLs, and later in friend requests.
+- Everything under `/api/*` except `/api/auth/*` requires a session, unknown routes
+  included — a stranger should not be able to probe which endpoints exist. The TMDB proxy
+  is behind it too; it spends our API key.
 
-Now the site prompts for your email, mails a code, and sets a session cookie. Everyone else
-gets a Cloudflare login page and nothing else, forever.
-
-Two things to know:
-
-- **Access guards the browser and the API identically.** `curl https://reelm.app/api/items`
-  will get the login page, not JSON. For scripts, create an Access **service token** and send
-  the `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers.
-- **The `workers.dev` URL stays open.** It's a second, unprotected door to the same Worker.
-  Turn it off once the custom domain works — `"workers_dev": false` in `wrangler.jsonc`, then
-  redeploy. Easy to forget; it's the whole point of doing this.
-
-Interim, before the domain: the `workers.dev` URL is public. Either don't put real data on it
-yet, or add a temporary shared-secret check in the Worker (long random token in an
-`HttpOnly; Secure; SameSite=Strict` cookie, constant-time compare, token in
-`wrangler secret`). Delete that code once Access is live — two auth systems is one too many.
-
----
+Setup: an OAuth App at github.com/settings/applications/new with callback
+`http://localhost:5173/api/auth/callback`, then `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET` in `apps/api/.dev.vars`. Production wants a **second** OAuth App
+for its own callback, with the secrets set through `wrangler secret put` — a dev secret
+sitting on a laptop should not be able to mint production sessions.
 
 ## Backups
 
@@ -668,9 +661,12 @@ Useful, but it's the vendor's copy of your data — it is not a backup on its ow
 
 ## Decisions already made
 
-- **Single user.** No accounts, no auth _in the app_ — Access handles it at the edge. The seam
-  for multi-user still exists (all data access funnels through a few functions, and TMDB meta
-  is shared across users anyway) so deferring stays cheap. Don't build scaffolding for it.
+- **Multi-user, as of the auth branch.** Every personal row hangs off `user`, and reads take
+  their owner from one helper (`src/lib/owner.ts`) so "someone else's archive, if they are a
+  friend" is a change in one function. `meta*` stays global — TMDB data belongs to nobody, so
+  a second account costs no extra API calls.
+- **Friends are not built yet.** The seam is the `ownerId` helper and `GET /api/users/:handle`;
+  everything else about them is still open.
 - **Self-hostable, public repo.** Needs: LICENSE (MIT), setup-from-clone README (someone else
   runs `wrangler d1 create` and gets their own `database_id`), screenshot.
 - **Data lives outside the repo.** Free now — it's in D1. The rule that still needs enforcing:
