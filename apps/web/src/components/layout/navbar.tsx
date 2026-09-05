@@ -1,7 +1,15 @@
-import { NavLink } from "react-router";
+import { NavLink, useNavigate } from "react-router";
+import { LuLogOut, LuUser } from "react-icons/lu";
+import { SiGithub } from "react-icons/si";
 
 import Logo from "@/components/layout/logo";
 import ThemeToggle from "@/components/layout/theme-toggle";
+import Popover from "@/components/ui/popover";
+import { Button, MenuItem } from "@/components/ui";
+import { api } from "@/lib/api";
+import { initials } from "@/lib/initials";
+import { profilePath } from "@/lib/paths";
+import { useSession } from "@/lib/use-session";
 
 const LINKS = [
   { to: "/", label: "Home", end: true },
@@ -32,6 +40,9 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
   ].join(" ");
 
 export default function Navbar() {
+  const { user, loading, signOut } = useSession();
+  const navigate = useNavigate();
+
   return (
     <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
       <NavLink
@@ -39,24 +50,100 @@ export default function Navbar() {
         className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <Logo className="h-4.75 w-7.75 flex-none text-accent transition-transform duration-200 ease-out group-hover:rotate-[-4deg] motion-reduce:transition-none" />
-        <span className="hidden font-wordmark text-[25px] leading-none text-ink transition-opacity duration-150 ease-out group-hover:opacity-80 sm:inline">
+        <span
+          className={`font-wordmark text-[25px] leading-none text-ink transition-opacity duration-150 ease-out group-hover:opacity-80 sm:inline ${
+            // Signed in, the links need the room on a phone; signed out, nothing else
+            // is in the bar and hiding the name leaves a stray glyph in a wide rule.
+            user ? "hidden" : "inline"
+          }`}
+        >
           Reelm<span className="text-accent-text">.</span>
         </span>
       </NavLink>
 
-      <span aria-hidden="true" className="mx-5 hidden h-6 w-px flex-none bg-line-soft sm:block" />
+      {user && (
+        <>
+          <span
+            aria-hidden="true"
+            className="mx-5 hidden h-6 w-px flex-none bg-line-soft sm:block"
+          />
 
-      {/* The negative margin pays back the links' own padding, so the row still starts
-          where it did against the divider. */}
-      <nav className="ml-1.5 flex items-center gap-0.5 sm:-ml-2.5">
-        {LINKS.map(({ to, label, end }) => (
-          <NavLink key={to} to={to} end={end} className={navLink}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+          {/* The negative margin pays back the links' own padding, so the row still starts
+              where it did against the divider. */}
+          <nav className="ml-1.5 flex items-center gap-0.5 sm:-ml-2.5">
+            {LINKS.map(({ to, label, end }) => (
+              <NavLink key={to} to={to} end={end} className={navLink}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </>
+      )}
 
       <ThemeToggle />
+
+      {/* Nothing while the session is still unknown: a Sign in button that turns into an
+          avatar a moment later reads as the bar changing its mind. */}
+      {!loading &&
+        (user ? (
+          <Popover
+            label="Your account"
+            trigger={<Avatar user={user} />}
+            triggerClassName="ml-2 flex-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="w-52 p-1.5"
+          >
+            <p className="truncate px-2 pt-1 pb-2 text-[13px] text-ink">
+              {user.name ?? user.handle}
+              <span className="block truncate font-mono text-[11px] text-ink-3">
+                @{user.handle}
+              </span>
+            </p>
+
+            <hr className="mx-1 mb-1.5 border-line-soft" />
+
+            {/* navigate, not href: a menu row shouldn't reload the app to move one route. */}
+            <MenuItem
+              icon={<LuUser size={14} />}
+              onClick={() => void navigate(profilePath(user.handle))}
+            >
+              Profile
+            </MenuItem>
+
+            <MenuItem icon={<LuLogOut size={14} />} onClick={() => void signOut()}>
+              Log out
+            </MenuItem>
+          </Popover>
+        ) : (
+          <Button asChild size="sm" className="ml-2">
+            <a href={api.auth.githubUrl}>
+              <SiGithub size={14} aria-hidden="true" />
+              Sign in
+            </a>
+          </Button>
+        ))}
     </header>
+  );
+}
+
+/** GitHub's picture, or the two letters that stand in when it fails to load. */
+function Avatar({
+  user,
+}: {
+  user: { handle: string; name: string | null; avatarUrl: string | null };
+}) {
+  const label = user.name ?? user.handle;
+
+  return user.avatarUrl ? (
+    <img
+      src={user.avatarUrl}
+      alt=""
+      width={32}
+      height={32}
+      className="size-8 rounded-full border border-line-soft object-cover transition-[border-color] duration-150 ease-out group-open:border-line hover:border-line"
+    />
+  ) : (
+    <span className="grid size-8 place-items-center rounded-full border border-line-soft bg-raised text-[11px] font-medium text-ink-2 transition-colors duration-150 ease-out group-open:border-line group-open:text-ink hover:border-line hover:text-ink">
+      {initials(label)}
+    </span>
   );
 }
