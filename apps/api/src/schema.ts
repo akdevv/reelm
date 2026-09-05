@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { ITEM_TYPES, STATUSES } from "@reelm/shared";
+import { FRIEND_STATUSES, ITEM_TYPES, STATUSES } from "@reelm/shared";
 import {
+  check,
   index,
   integer,
   primaryKey,
@@ -37,6 +38,42 @@ export const sessions = sqliteTable(
     createdAt: text("created_at").notNull().default(now),
   },
   (table) => [index("session_user_idx").on(table.userId)],
+);
+
+/**
+ * One row per pair, not one per direction: a friendship is a single fact, and two rows
+ * can disagree — D1 has no transaction to keep them honest. The pair is stored ordered,
+ * `userA` always the lower id, so (3,7) and (7,3) are the same row and the primary key
+ * rejects a duplicate or a crossing request on its own.
+ *
+ * `requestedBy` is the whole direction: pending + you sent it is outgoing, pending +
+ * they sent it is incoming.
+ */
+export const friendships = sqliteTable(
+  "friendship",
+  {
+    userA: integer("user_a")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    userB: integer("user_b")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status", { enum: FRIEND_STATUSES }).notNull().default("pending"),
+    requestedBy: integer("requested_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull().default(now),
+    /** When it was accepted or declined. Null while it is still pending. */
+    respondedAt: text("responded_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userA, table.userB] }),
+    // The ordering is what makes the pair unique. Enforced here so a bad insert can't
+    // quietly create the mirror row.
+    check("friendship_ordered_pair", sql`${table.userA} < ${table.userB}`),
+    // The primary key already covers userA; the other side needs its own.
+    index("friendship_user_b_idx").on(table.userB),
+  ],
 );
 
 // Personal data. Never regenerable.
