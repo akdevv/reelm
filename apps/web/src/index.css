@@ -162,6 +162,25 @@
   }
 }
 
+/* The signed-out poster wall, running slowly past. Half the strip, because each column
+   holds its list twice — so the loop point is the same frame it started on. */
+@keyframes drift {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+/* How a floating surface arrives: up a little, and from just under full size — the same
+   gesture the dialog makes when it opens. Never from scale(0); nothing real appears out
+   of nothing. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.985;
+    translate: 0 8px;
+  }
+}
+
 /* A bar drawing itself from its own left edge, and a column growing off its baseline —
    the two ways a quantity arrives on the stats page. Transform-only, so both stay on
    the compositor however many of them are on screen. */
