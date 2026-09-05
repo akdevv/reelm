@@ -6,8 +6,14 @@ import type { PublicUser, User } from "@reelm/shared";
 import { db, type DB } from "@/db";
 import { sessions, users } from "@/schema";
 
-/** Every route runs behind `session`, so `user` is always set — null when signed out. */
-export type App = { Bindings: CloudflareBindings; Variables: { user: User | null } };
+/**
+ * Every route runs behind `session`, so `user` is always set — null when signed out.
+ * `owner` is whose archive the request reads, resolved by `archiveOwner`.
+ */
+export type App = {
+  Bindings: CloudflareBindings;
+  Variables: { user: User | null; owner?: number };
+};
 
 const COOKIE = "sid";
 const DAYS = 30;

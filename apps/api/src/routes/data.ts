@@ -11,7 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { db, type DB } from "@/db";
-import { ownerId, viewer } from "@/lib/owner";
+import { viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
 import { chunked } from "@/lib/chunk";
 import { parseCsv, toCsv } from "@/lib/csv";
@@ -86,7 +86,11 @@ app.get("/export", async (c) => {
   if (format !== "json" && format !== "csv")
     return c.json({ error: "format must be json|csv" }, 400);
 
-  const { rows, tagsOf, watchesOf, genresOf, seasonsOf } = await loadAll(db(c.env.DB), ownerId(c));
+  // Your own archive only, friend or not: an export is a copy taken away, not a read.
+  const { rows, tagsOf, watchesOf, genresOf, seasonsOf } = await loadAll(
+    db(c.env.DB),
+    viewer(c).id,
+  );
   const filename = `reelm-${new Date().toISOString().slice(0, 10)}.${format}`;
 
   if (format === "json") {
