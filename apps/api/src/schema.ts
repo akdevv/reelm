@@ -1,23 +1,69 @@
 import { sql } from "drizzle-orm";
 import { ITEM_TYPES, STATUSES } from "@reelm/shared";
-import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  unique,
+} from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
-// Personal data. Never regenerable.
-export const items = sqliteTable("item", {
+// Accounts. Personal data hangs off these.
+export const users = sqliteTable("user", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  tmdbKey: text("tmdb_key").unique(),
-  type: text("type", { enum: ITEM_TYPES }).notNull(),
-  title: text("title").notNull(),
-  year: integer("year"),
-  status: text("status", { enum: STATUSES }).notNull().default("watched"),
-  liked: integer("liked", { mode: "boolean" }),
-  score: integer("score"),
-  note: text("note"),
-  addedAt: text("added_at").notNull().default(now),
-  updatedAt: text("updated_at").notNull().default(now),
+  githubId: text("github_id").notNull().unique(),
+  /** Seeded from the GitHub login. What a profile URL and, later, a friend search reads. */
+  handle: text("handle").notNull().unique(),
+  name: text("name"),
+  /** GitHub hides it by default, so this is often null. Nothing depends on it. */
+  email: text("email"),
+  avatarUrl: text("avatar_url"),
+  createdAt: text("created_at").notNull().default(now),
 });
+
+/** Opaque id in the cookie, the row is the truth — so a logout can revoke it. */
+export const sessions = sqliteTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (table) => [index("session_user_idx").on(table.userId)],
+);
+
+// Personal data. Never regenerable.
+export const items = sqliteTable(
+  "item",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tmdbKey: text("tmdb_key"),
+    type: text("type", { enum: ITEM_TYPES }).notNull(),
+    title: text("title").notNull(),
+    year: integer("year"),
+    status: text("status", { enum: STATUSES }).notNull().default("watched"),
+    liked: integer("liked", { mode: "boolean" }),
+    score: integer("score"),
+    note: text("note"),
+    addedAt: text("added_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (table) => [
+    // Per user, not global: two people must be able to archive the same film.
+    unique("item_user_tmdb_key_unq").on(table.userId, table.tmdbKey),
+    index("item_user_added_idx").on(table.userId, table.addedAt),
+  ],
+);
 
 export const itemTags = sqliteTable(
   "item_tag",

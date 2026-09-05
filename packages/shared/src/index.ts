@@ -24,8 +24,22 @@ export interface ApiError {
 
 // Table rows. src/contract.ts fails the build if these drift from the schema.
 
+export interface User {
+  id: number;
+  githubId: string;
+  handle: string;
+  name: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+/** What the API hands the browser about a person — never githubId, never email. */
+export type PublicUser = Pick<User, "id" | "handle" | "name" | "avatarUrl" | "createdAt">;
+
 export interface Item {
   id: number;
+  userId: number;
   tmdbKey: string | null;
   type: ItemType;
   title: string;
@@ -123,8 +137,8 @@ export interface ExportFile {
   items: ExportItem[];
 }
 
-/** id and updatedAt are local bookkeeping; an import re-derives them. */
-export interface ExportItem extends Omit<Item, "id" | "updatedAt"> {
+/** id, userId and updatedAt are local bookkeeping; an import re-derives them. */
+export interface ExportItem extends Omit<Item, "id" | "userId" | "updatedAt"> {
   tags: string[];
   watches: Pick<Watch, "season" | "episode" | "watchedOn">[];
 }
