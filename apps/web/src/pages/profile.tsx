@@ -1,0 +1,190 @@
+import { Link, useParams } from "react-router";
+import { SiGithub } from "react-icons/si";
+import { LuDownload, LuLogOut, LuTriangleAlert } from "react-icons/lu";
+
+import StateShell, { Badge } from "@/components/common/state-shell";
+import FactRow from "@/components/common/fact-row";
+import TotalsRail from "@/components/home/totals-rail";
+import { Button } from "@/components/ui/button";
+import Section from "@/components/ui/section";
+import Skeleton from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
+import { initials } from "@/lib/initials";
+import { useApi } from "@/lib/use-api";
+import { useSession } from "@/lib/use-session";
+
+/** "September 2026" — a join date is a season, not a timestamp. */
+const joined = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+/**
+ * Who someone is, what their archive adds up to, and — on your own page — the account
+ * controls that live nowhere else.
+ *
+ * Deliberately thin for now. Favourites, taste and friends are the interesting half and
+ * they need a design pass, not more sections stacked on this one.
+ */
+export default function Profile() {
+  const { handle = "" } = useParams();
+  const { user: me, signOut } = useSession();
+
+  const profile = useApi((signal) => api.users.get(handle, signal), [handle]);
+  const stats = useApi((signal) => api.stats("all", signal), [handle]);
+
+  if (profile.error) {
+    return (
+      <StateShell
+        art={
+          <Badge icon={<LuTriangleAlert size={20} strokeWidth={1.8} className="text-danger" />} />
+        }
+        title="Nobody here"
+        hint={`Nothing lives at @${handle}. The handle may have changed, or it was never yours to open.`}
+      >
+        <Button asChild variant="secondary">
+          <Link to="/">Go home</Link>
+        </Button>
+      </StateShell>
+    );
+  }
+
+  const person = profile.data;
+  const mine = !!person && me?.id === person.id;
+  const bare = !stats.loading && (stats.data?.counts.items ?? 0) === 0;
+
+  return (
+    <section className="mx-auto max-w-3xl">
+      <title>{person ? `${person.name ?? person.handle} | Reelm.` : "Profile | Reelm."}</title>
+
+      <header className="flex items-center gap-5 max-sm:gap-4">
+        {profile.loading ? (
+          <Skeleton className="size-20 flex-none rounded-full max-sm:size-16" />
+        ) : person?.avatarUrl ? (
+          <img
+            src={person.avatarUrl}
+            alt=""
+            width={80}
+            height={80}
+            className="size-20 flex-none rounded-full object-cover shadow-card ring-1 ring-ink/10 max-sm:size-16"
+          />
+        ) : (
+          <span className="grid size-20 flex-none place-items-center rounded-full bg-raised font-display text-[26px] text-ink-2 shadow-card ring-1 ring-ink/10 max-sm:size-16">
+            {initials(person?.name ?? handle)}
+          </span>
+        )}
+
+        <div className="min-w-0">
+          {profile.loading ? (
+            <>
+              <Skeleton className="h-9 w-52" />
+              <Skeleton className="mt-3 h-3 w-40" />
+            </>
+          ) : (
+            <>
+              <h1 className="truncate font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
+                {person?.name ?? handle}
+                <span className="text-accent-text">.</span>
+              </h1>
+
+              {person && (
+                <FactRow
+                  className="mt-3.5 font-mono text-[12px] text-ink-3"
+                  dotClassName="text-ink-3/35"
+                  facts={[
+                    <span key="handle" className="text-ink">
+                      @{person.handle}
+                    </span>,
+                    <span key="joined">since {joined(person.createdAt)}</span>,
+                    mine ? <span key="you">this is you</span> : null,
+                  ]}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </header>
+
+      {bare ? (
+        <p className="mt-10 max-w-[46ch] text-[14px] leading-relaxed text-ink-2">
+          Nothing archived yet.{" "}
+          {mine && (
+            <Link
+              to="/archive"
+              className="text-accent-text underline decoration-line decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-accent"
+            >
+              Add the first title
+            </Link>
+          )}
+        </p>
+      ) : (
+        <div className="mt-9 max-sm:mt-8">
+          <TotalsRail stats={stats.data} loading={stats.loading} />
+        </div>
+      )}
+
+      {mine && (
+        <div className="mt-10 max-sm:mt-8">
+          <Account handle={person?.handle ?? handle} onSignOut={signOut} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The account block, on your own page only.
+ *
+ * These four had no home: the handle is only visible here, the GitHub connection nowhere at
+ * all, export was buried in the archive toolbar's overflow menu, and signing out lived in a
+ * dropdown you had to know about.
+ */
+function Account({ handle, onSignOut }: { handle: string; onSignOut: () => Promise<void> }) {
+  return (
+    <Section title="Account" icon={<SiGithub size={13} />}>
+      <dl className="border-t border-line-soft">
+        <Row label="Handle">
+          <span className="font-mono text-[12.5px] text-ink">@{handle}</span>
+        </Row>
+
+        <Row label="Signed in with">
+          <span className="flex items-center gap-2 text-[13px] text-ink-2">
+            <SiGithub size={13} aria-hidden="true" className="text-ink-3" />
+            GitHub
+          </span>
+        </Row>
+
+        <Row label="Your data">
+          <span className="flex items-center gap-4">
+            {(["json", "csv"] as const).map((format) => (
+              <a
+                key={format}
+                href={api.data.exportUrl(format)}
+                download
+                className="flex items-center gap-1.5 font-mono text-[11.5px] text-ink-2 underline decoration-line decoration-1 underline-offset-4 outline-none transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink-3 focus-visible:text-ink focus-visible:decoration-accent"
+              >
+                <LuDownload size={12} aria-hidden="true" />
+                {format}
+              </a>
+            ))}
+          </span>
+        </Row>
+
+        <Row label="Session">
+          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => void onSignOut()}>
+            <LuLogOut size={13} aria-hidden="true" />
+            Log out
+          </Button>
+        </Row>
+      </dl>
+    </Section>
+  );
+}
+
+/** Ruled rows, the way every other list of facts in this app is set. */
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-4 border-b border-line-soft py-3.5 max-sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <dt className="font-mono text-[10.5px] tracking-[0.09em] text-ink-3 uppercase">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}

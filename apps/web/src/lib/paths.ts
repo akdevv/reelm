@@ -11,3 +11,6 @@ export const titlePath = (type: ItemType | string, id: number) =>
   `/archive/${type === "show" ? "show" : "film"}/${id}`;
 
 export const itemPath = (item: Pick<ItemRow, "id" | "type">) => titlePath(item.type, item.id);
+
+/** A person's page. One place decides it, so the navbar and a profile link agree. */
+export const profilePath = (handle: string) => `/u/${handle}`;
