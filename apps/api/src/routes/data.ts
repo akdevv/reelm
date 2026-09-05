@@ -7,16 +7,18 @@ import {
   type ItemType,
   type Status,
 } from "@reelm/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { db, type DB } from "@/db";
+import { ownerId, viewer } from "@/lib/owner";
+import type { App } from "@/lib/session";
 import { chunked } from "@/lib/chunk";
 import { parseCsv, toCsv } from "@/lib/csv";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { itemTags, items, meta, metaGenres, metaSeasons, watches } from "@/schema";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<App>();
 
 const CSV_COLUMNS = [
   "tmdbKey",
@@ -43,15 +45,29 @@ const groupBy = <T, K>(rows: T[], key: (row: T) => K) => {
   return out;
 };
 
-/** Everything, in five reads rather than a join per item. */
-async function loadAll(database: DB) {
+/** One archive, in five reads rather than a join per item. */
+async function loadAll(database: DB, userId: number) {
   const [rows, tags, logged, genres, seasons] = await Promise.all([
     database
       .select({ item: items, meta })
       .from(items)
-      .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey)),
-    database.select().from(itemTags),
-    database.select().from(watches),
+      .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
+      .where(eq(items.userId, userId)),
+    database
+      .select({ itemId: itemTags.itemId, tag: itemTags.tag })
+      .from(itemTags)
+      .innerJoin(items, eq(itemTags.itemId, items.id))
+      .where(eq(items.userId, userId)),
+    database
+      .select({
+        itemId: watches.itemId,
+        season: watches.season,
+        episode: watches.episode,
+        watchedOn: watches.watchedOn,
+      })
+      .from(watches)
+      .innerJoin(items, eq(watches.itemId, items.id))
+      .where(eq(items.userId, userId)),
     database.select().from(metaGenres),
     database.select().from(metaSeasons),
   ]);
@@ -70,7 +86,7 @@ app.get("/export", async (c) => {
   if (format !== "json" && format !== "csv")
     return c.json({ error: "format must be json|csv" }, 400);
 
-  const { rows, tagsOf, watchesOf, genresOf, seasonsOf } = await loadAll(db(c.env.DB));
+  const { rows, tagsOf, watchesOf, genresOf, seasonsOf } = await loadAll(db(c.env.DB), ownerId(c));
   const filename = `reelm-${new Date().toISOString().slice(0, 10)}.${format}`;
 
   if (format === "json") {
@@ -227,14 +243,22 @@ app.post("/import", async (c) => {
   if (!raw.length) return c.json({ error: "nothing to import" }, 400);
 
   const database = db(c.env.DB);
+  const userId = viewer(c).id;
   const existing = await database
     .select({ id: items.id, tmdbKey: items.tmdbKey, title: items.title, year: items.year })
-    .from(items);
+    .from(items)
+    .where(eq(items.userId, userId));
 
   const byKey = new Map(existing.filter((e) => e.tmdbKey).map((e) => [e.tmdbKey, e.id]));
   const byTitle = new Map(existing.map((e) => [`${e.title.toLowerCase()}::${e.year ?? ""}`, e.id]));
   const logged = new Set(
-    (await database.selectDistinct({ id: watches.itemId }).from(watches)).map((w) => w.id),
+    (
+      await database
+        .selectDistinct({ id: watches.itemId })
+        .from(watches)
+        .innerJoin(items, eq(watches.itemId, items.id))
+        .where(eq(items.userId, userId))
+    ).map((w) => w.id),
   );
 
   const skipped: { title: string; reason: string }[] = [];
@@ -255,6 +279,7 @@ app.post("/import", async (c) => {
       byTitle.get(`${row.title.toLowerCase()}::${row.year ?? ""}`);
 
     const values = {
+      userId,
       tmdbKey: row.tmdbKey,
       type: row.type,
       title: row.title,
@@ -269,7 +294,10 @@ app.post("/import", async (c) => {
 
     let id: number;
     if (found) {
-      await database.update(items).set(values).where(eq(items.id, found));
+      await database
+        .update(items)
+        .set(values)
+        .where(and(eq(items.id, found), eq(items.userId, userId)));
       id = found;
       updated++;
     } else {

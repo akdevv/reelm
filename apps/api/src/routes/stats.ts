@@ -1,12 +1,14 @@
 import { STATUSES, type Stats, type Status } from "@reelm/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { db } from "@/db";
+import { ownerId } from "@/lib/owner";
+import type { App } from "@/lib/session";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { items, meta, metaGenres, metaSeasons, watches } from "@/schema";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<App>();
 
 /** One 10/10 title is a fluke, not a favourite genre. */
 const GENRE_FLOOR = 3;
@@ -21,13 +23,24 @@ app.get("/", async (c) => {
     return c.json({ error: "invalid status" }, 400);
 
   const database = db(c.env.DB);
+  const owner = ownerId(c);
   const [rows, logged, genres, seasons] = await Promise.all([
     database
       .select({ item: items, meta })
       .from(items)
       .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
-      .where(status === "all" ? undefined : eq(items.status, status as Status)),
-    database.select().from(watches),
+      .where(
+        and(
+          eq(items.userId, owner),
+          status === "all" ? undefined : eq(items.status, status as Status),
+        ),
+      ),
+    // Joined rather than read whole: another account's history must not reach the fold.
+    database
+      .select({ itemId: watches.itemId, season: watches.season, episode: watches.episode })
+      .from(watches)
+      .innerJoin(items, eq(watches.itemId, items.id))
+      .where(eq(items.userId, owner)),
     database.select().from(metaGenres),
     database.select().from(metaSeasons),
   ]);

@@ -16,12 +16,14 @@ import {
 } from "@reelm/shared";
 
 import { db } from "@/db";
+import { ownerId, viewer } from "@/lib/owner";
+import type { App } from "@/lib/session";
 import { ingestMeta } from "@/lib/meta";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { itemTags, items, meta, metaGenres, metaKeywords, metaSeasons, watches } from "@/schema";
 import { TYPE, parseKey } from "@/lib/tmdb";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<App>();
 
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 100;
@@ -64,6 +66,7 @@ app.get("/", async (c) => {
   const database = db(c.env.DB);
 
   const where = and(
+    eq(items.userId, ownerId(c)),
     status ? eq(items.status, status) : undefined,
     type ? eq(items.type, type) : undefined,
     liked === "none" ? isNull(items.liked) : liked ? eq(items.liked, liked === "true") : undefined,
@@ -124,7 +127,15 @@ app.get("/", async (c) => {
 });
 
 /** Filter vocabulary for the tag dropdown. Genres come from GET /api/meta/genres. */
-app.get("/tags", async (c) => c.json(await db(c.env.DB).select().from(itemTags)));
+app.get("/tags", async (c) =>
+  c.json(
+    await db(c.env.DB)
+      .select({ itemId: itemTags.itemId, tag: itemTags.tag })
+      .from(itemTags)
+      .innerJoin(items, eq(itemTags.itemId, items.id))
+      .where(eq(items.userId, ownerId(c))),
+  ),
+);
 
 /** The detail view. */
 app.get("/:id", async (c) => {
@@ -136,7 +147,7 @@ app.get("/:id", async (c) => {
     .select({ item: items, meta })
     .from(items)
     .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
-    .where(eq(items.id, id));
+    .where(and(eq(items.id, id), eq(items.userId, ownerId(c))));
   if (!row) return c.json({ error: "not found" }, 404);
 
   const key = row.item.tmdbKey;
@@ -187,8 +198,12 @@ app.post("/", async (c) => {
     const parsed = parseKey(tmdbKey);
     if (!parsed) return c.json({ error: "invalid tmdbKey" }, 400);
 
-    // Duplicate add returns the existing row, never a second one.
-    const [existing] = await database.select().from(items).where(eq(items.tmdbKey, tmdbKey));
+    // Duplicate add returns the existing row, never a second one — yours, never the
+    // copy in someone else's archive.
+    const [existing] = await database
+      .select()
+      .from(items)
+      .where(and(eq(items.tmdbKey, tmdbKey), eq(items.userId, viewer(c).id)));
     if (existing) return c.json(existing);
 
     const row = await ingestMeta(database, c.env.TMDB_API_KEY, tmdbKey);
@@ -206,6 +221,7 @@ app.post("/", async (c) => {
   const [item] = await database
     .insert(items)
     .values({
+      userId: viewer(c).id,
       tmdbKey: tmdbKey ?? null,
       type,
       title: title.trim(),
@@ -249,7 +265,11 @@ app.patch("/:id", async (c) => {
   if (typeof title === "string" && title.trim()) patch.title = title.trim();
 
   const database = db(c.env.DB);
-  const [item] = await database.update(items).set(patch).where(eq(items.id, id)).returning();
+  const [item] = await database
+    .update(items)
+    .set(patch)
+    .where(and(eq(items.id, id), eq(items.userId, viewer(c).id)))
+    .returning();
   if (!item) return c.json({ error: "not found" }, 404);
 
   if (Array.isArray(tags)) {
@@ -267,7 +287,10 @@ app.delete("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
 
-  const [item] = await db(c.env.DB).delete(items).where(eq(items.id, id)).returning();
+  const [item] = await db(c.env.DB)
+    .delete(items)
+    .where(and(eq(items.id, id), eq(items.userId, viewer(c).id)))
+    .returning();
   return item ? c.json({ deleted: item.id }) : c.json({ error: "not found" }, 404);
 });
 
