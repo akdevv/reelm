@@ -769,7 +769,6 @@ Useful, but it's the vendor's copy of your data — it is not a backup on its ow
   enough.
 - Whether `shared` needs runtime code (validation, `minutes()`) or stays types-only. Types-only
   until something actually needs to be shared twice.
-- Friends has no notifications and no activity feed — you find out somebody asked by opening
-  the page. A count on the navbar link is the smallest thing that would fix it.
-- Nothing tells you a friend added something. A "recently archived by friends" rail on the
-  front page is the obvious next thing, and it is a read of rows that are already open.
+- Friends has no notification beyond the count on the navbar link and the shelf on the front
+  page. Nothing reaches you when the app is shut — email or web push is the next rung, and
+  both are a bigger commitment than either of those was.
