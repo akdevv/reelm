@@ -3,18 +3,30 @@ import { Hono } from "hono";
 import type { WatchInput } from "@reelm/shared";
 
 import { db } from "@/db";
+import { ownerId, viewer } from "@/lib/owner";
+import type { App } from "@/lib/session";
 import { chunked } from "@/lib/chunk";
 import { items, metaSeasons, watches } from "@/schema";
 import { syncStatus } from "@/lib/status";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<App>();
 
 const num = (v: string | undefined) => (v === undefined || v === "" ? null : Number(v));
 
 /** Number.isInteger doesn't narrow types. */
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
-app.get("/", async (c) => c.json(await db(c.env.DB).select().from(watches)));
+app.get("/", async (c) =>
+  c.json(
+    (
+      await db(c.env.DB)
+        .select({ watch: watches })
+        .from(watches)
+        .innerJoin(items, eq(watches.itemId, items.id))
+        .where(eq(items.userId, ownerId(c)))
+    ).map((r) => r.watch),
+  ),
+);
 
 /** A film or one episode. Repeats are rewatches, so no dedupe. */
 app.post("/", async (c) => {
@@ -23,7 +35,10 @@ app.post("/", async (c) => {
   if (!isId(itemId)) return c.json({ error: "itemId required" }, 400);
 
   const database = db(c.env.DB);
-  const [item] = await database.select().from(items).where(eq(items.id, itemId));
+  const [item] = await database
+    .select()
+    .from(items)
+    .where(and(eq(items.id, itemId), eq(items.userId, viewer(c).id)));
   if (!item) return c.json({ error: "not found" }, 404);
 
   const [row] = await database
@@ -49,6 +64,12 @@ app.delete("/", async (c) => {
   if (!isId(itemId)) return c.json({ error: "itemId required" }, 400);
 
   const database = db(c.env.DB);
+  const [item] = await database
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.id, itemId), eq(items.userId, viewer(c).id)));
+  if (!item) return c.json({ error: "not found" }, 404);
+
   const deleted = await database
     .delete(watches)
     .where(
@@ -71,7 +92,10 @@ app.post("/season", async (c) => {
   if (!isId(itemId) || !isId(season)) return c.json({ error: "itemId and season required" }, 400);
 
   const database = db(c.env.DB);
-  const [item] = await database.select().from(items).where(eq(items.id, itemId));
+  const [item] = await database
+    .select()
+    .from(items)
+    .where(and(eq(items.id, itemId), eq(items.userId, viewer(c).id)));
   if (!item) return c.json({ error: "not found" }, 404);
 
   if (!watched) {

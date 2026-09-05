@@ -1,6 +1,6 @@
-import type { Item, Meta, MetaSeason, Watch } from "@reelm/shared";
+import type { Item, Meta, MetaSeason, User, Watch } from "@reelm/shared";
 
-import type { items, meta, metaSeasons, watches } from "@/schema";
+import type { items, meta, metaSeasons, users, watches } from "@/schema";
 
 /**
  * Drizzle owns the schema; shared owns the types the frontend reads. These assign
@@ -8,6 +8,9 @@ import type { items, meta, metaSeasons, watches } from "@/schema";
  * shared type is updated too.
  */
 type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
+
+const _user: User = null as unknown as Row<typeof users>;
+const _userRow: Row<typeof users> = null as unknown as User;
 
 const _item: Item = null as unknown as Row<typeof items>;
 const _itemRow: Row<typeof items> = null as unknown as Item;
@@ -21,4 +24,4 @@ const _seasonRow: Row<typeof metaSeasons> = null as unknown as MetaSeason;
 const _watch: Watch = null as unknown as Row<typeof watches>;
 const _watchRow: Row<typeof watches> = null as unknown as Watch;
 
-void [_item, _itemRow, _meta, _metaRow, _season, _seasonRow, _watch, _watchRow];
+void [_user, _userRow, _item, _itemRow, _meta, _metaRow, _season, _seasonRow, _watch, _watchRow];

@@ -8,7 +8,23 @@ import tv1399 from "./fixtures/tv-1399.json";
 
 export const fixtures = { movie550, tv1399, tv1399Seasons, searchMulti };
 
-export const api = (path: string, init?: RequestInit) => SELF.fetch(`http://test${path}`, init);
+/** The session `seed` issues. Tests ride it so every request is signed in. */
+export const SESSION = "test-session";
+
+/** The table stores the hash, not the cookie — so seeding one has to hash it too. */
+export const sessionKey = async (id: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+export const api = (path: string, init?: RequestInit) =>
+  SELF.fetch(`http://test${path}`, {
+    ...init,
+    headers: { cookie: `sid=${SESSION}`, ...init?.headers },
+  });
+
+/** Signed out, for the routes that must refuse one. */
+export const anon = (path: string, init?: RequestInit) => SELF.fetch(`http://test${path}`, init);
 
 export async function json<T = any>(res: Response) {
   const text = await res.text();
@@ -71,17 +87,55 @@ interface SeedMeta {
   seasonRows?: [number, number, number | null][];
 }
 
-/** The pool has no isolated per-test storage, so nothing rolls back on its own. */
-export const reset = () =>
-  env.DB.batch(
-    ["watch", "item_tag", "item", "meta_season", "meta_genre", "meta_keyword", "meta"].map((t) =>
-      env.DB.prepare(`delete from ${t}`),
-    ),
+/**
+ * The pool has no isolated per-test storage, so nothing rolls back on its own.
+ *
+ * Leaves the signed-in user behind: a reset means an empty archive, not a logged-out
+ * one, so a test can reset mid-suite and keep making requests.
+ */
+export const reset = async () => {
+  await env.DB.batch(
+    // Children first: item and session both point at user.
+    [
+      "watch",
+      "item_tag",
+      "item",
+      "session",
+      "user",
+      "meta_season",
+      "meta_genre",
+      "meta_keyword",
+      "meta",
+    ].map((t) => env.DB.prepare(`delete from ${t}`)),
   );
+  return addUser();
+};
 
-/** Inserts straight into D1: going through POST /api/items would need TMDB. */
+/** A user with a live session, so `api()` can act as them. Returns the user id. */
+export async function addUser(handle = "tester", sessionId = SESSION) {
+  const { results } = await env.DB.prepare(
+    "insert into user (github_id, handle, name) values (?, ?, ?) returning id",
+  )
+    .bind(`gh-${handle}`, handle, handle)
+    .all<{ id: number }>();
+
+  const id = results[0].id;
+  await env.DB.prepare(
+    "insert into session (id, user_id, expires_at) values (?, ?, '2099-01-01T00:00:00.000Z')",
+  )
+    .bind(await sessionKey(sessionId), id)
+    .run();
+  return id;
+}
+
+/**
+ * Inserts straight into D1: going through POST /api/items would need TMDB.
+ *
+ * Resets first and creates the signed-in user, so a suite gets one archive owned by
+ * whoever `api()` is. `addItems` adds a second account's rows on top.
+ */
 export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
-  await reset();
+  const userId = await reset();
   const stmts: D1PreparedStatement[] = [];
 
   for (const m of metas) {
@@ -117,10 +171,11 @@ export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
   let stamp = 0;
   for (const i of items) {
     const { results } = await env.DB.prepare(
-      `insert into item (tmdb_key, type, title, year, status, liked, score, note, added_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id`,
+      `insert into item (user_id, tmdb_key, type, title, year, status, liked, score, note, added_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id`,
     )
       .bind(
+        userId,
         i.tmdbKey ?? null,
         i.type ?? "film",
         i.title,
@@ -150,6 +205,28 @@ export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
       );
     }
     if (rows.length) await env.DB.batch(rows);
+  }
+
+  return userId;
+}
+
+/** Items belonging to someone else — what ownership tests check you can't see. */
+export async function addItems(userId: number, rows: SeedItem[]) {
+  for (const i of rows) {
+    await env.DB.prepare(
+      `insert into item (user_id, tmdb_key, type, title, year, status, score, added_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+      .bind(
+        userId,
+        i.tmdbKey ?? null,
+        i.type ?? "film",
+        i.title,
+        i.year ?? null,
+        i.status ?? "watched",
+        i.score ?? null,
+      )
+      .run();
   }
 }
 

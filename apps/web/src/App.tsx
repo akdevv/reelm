@@ -4,32 +4,58 @@ import Home from "@/pages/home";
 import Archive from "@/pages/archive";
 import FilmPage from "@/pages/film";
 import ShowPage from "@/pages/show";
+import Landing from "@/pages/landing";
+import Login from "@/pages/login";
+import Profile from "@/pages/profile";
 import Stats from "@/pages/stats";
 import NotFound from "@/pages/not-found";
+import { Loader } from "@/components/common";
 import { Navbar } from "@/components/layout";
 import { titlePath } from "@/lib/paths";
+import { useSession } from "@/lib/use-session";
 
 export default function App() {
+  const { user, loading } = useSession();
+
   return (
     <div className="mx-auto max-w-350 px-4 pt-6 pb-20 sm:px-7">
       <Navbar />
 
       <main>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/archive" element={<Archive />} />
-          {/* A title is a record in the archive, so it lives under it. */}
-          <Route path="/archive/film/:id" element={<FilmPage />} />
-          <Route path="/archive/show/:id" element={<ShowPage />} />
-          <Route path="/stats" element={<Stats />} />
+        {/* Until /auth/me lands, "signed out" isn't a fact yet — routing on it would
+            flash the login page at someone who is already signed in. */}
+        {loading ? (
+          <div className="flex min-h-[60vh] items-center justify-center">
+            <Loader size={26} text="Loading" />
+          </div>
+        ) : user ? (
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/archive" element={<Archive />} />
+            {/* A title is a record in the archive, so it lives under it. */}
+            <Route path="/archive/film/:id" element={<FilmPage />} />
+            <Route path="/archive/show/:id" element={<ShowPage />} />
+            <Route path="/stats" element={<Stats />} />
+            <Route path="/u/:handle" element={<Profile />} />
 
-          {/* The addresses titles used to live at. Anything already bookmarked or shared
-              still lands, rather than falling through to the 404. */}
-          <Route path="/film/:id" element={<MovedTitle kind="film" />} />
-          <Route path="/show/:id" element={<MovedTitle kind="show" />} />
+            {/* Nothing to sign into any more. */}
+            <Route path="/login" element={<Navigate to="/" replace />} />
 
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+            {/* The addresses titles used to live at. Anything already bookmarked or shared
+                still lands, rather than falling through to the 404. */}
+            <Route path="/film/:id" element={<MovedTitle kind="film" />} />
+            <Route path="/show/:id" element={<MovedTitle kind="show" />} />
+
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        ) : (
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            {/* `replace` keeps Back from bouncing off the guard into the page it refused. */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
       </main>
     </div>
   );

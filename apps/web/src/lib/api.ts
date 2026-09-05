@@ -1,5 +1,6 @@
 import type {
   ApiError,
+  PublicUser,
   Item,
   ItemDetail,
   ItemInput,
@@ -18,6 +19,9 @@ import type {
   WatchInput,
 } from "@reelm/shared";
 import type { TmdbSeason, TmdbTitle } from "@/lib/tmdb";
+
+/** Fired when the server says the session is gone. `SessionProvider` listens. */
+export const SESSION_LOST = "reelm:session-lost";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -61,6 +65,11 @@ async function request<T>(path: string, { query, body, headers, ...init }: Reque
 
   const payload = (await response.json().catch(() => null)) as unknown;
   if (!response.ok) {
+    // A session can die under any call, so one signal tells the app rather than each
+    // caller guessing. /auth/* is exempt: it answers "signed out" as data, not a 401.
+    if (response.status === 401 && !path.startsWith("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_LOST));
+    }
     const { error } = (payload ?? {}) as ApiError;
     throw new ApiRequestError(error ?? `request failed (${response.status})`, response.status);
   }
@@ -80,6 +89,14 @@ export type ItemQuery = {
 };
 
 export const api = {
+  auth: {
+    /** Null rather than an error when signed out — "nobody" is a valid answer. */
+    me: (signal?: AbortSignal) => request<PublicUser | null>("/auth/me", { signal }),
+    logout: () => request<{ ok: true }>("/auth/logout", { method: "POST" }),
+    /** A full page load, not fetch: the browser has to follow GitHub's redirect. */
+    githubUrl: "/api/auth/github",
+  },
+
   items: {
     list: (query?: ItemQuery, signal?: AbortSignal) =>
       request<Page<ItemRow>>("/items", { query, signal }),
@@ -102,6 +119,11 @@ export const api = {
         method: "POST",
         body: input,
       }),
+  },
+
+  users: {
+    get: (handle: string, signal?: AbortSignal) =>
+      request<PublicUser>(`/users/${encodeURIComponent(handle)}`, { signal }),
   },
 
   // The route understands "all" as well as a single status, and defaults to "watched".

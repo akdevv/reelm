@@ -1,13 +1,23 @@
 import { Hono } from "hono";
 
+import auth from "@/routes/auth";
 import data from "@/routes/data";
 import items from "@/routes/items";
 import meta from "@/routes/meta";
 import stats from "@/routes/stats";
 import tmdb from "@/routes/tmdb";
+import users from "@/routes/users";
 import watch from "@/routes/watch";
+import { requireUser, session, type App } from "@/lib/session";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<App>();
+
+// Resolves the cookie for every API route, including the open ones — /api/auth/me has
+// to be able to answer "nobody" rather than 401.
+app.use("/api/*", session);
+app.use("/api/*", (c, next) =>
+  c.req.path.startsWith("/api/auth") ? next() : requireUser(c, next),
+);
 
 app.get("/", (c) =>
   c.json({
@@ -21,11 +31,13 @@ app.get("/health", async (c) => {
   return c.json({ status: "ok" });
 });
 
+app.route("/api/auth", auth);
 app.route("/api/items", items);
 app.route("/api/watch", watch);
 app.route("/api/meta", meta);
 app.route("/api/tmdb", tmdb);
 app.route("/api/stats", stats);
+app.route("/api/users", users);
 app.route("/api", data);
 
 export default app;
