@@ -17,13 +17,16 @@ export interface Draft {
  * are the exception: they are a server-side bulk write, so they save as you toggle
  * and `reload` pulls the item (and the status the server derived) back down.
  */
-export function useItemDraft(id: number) {
+export function useItemDraft(id: number, user?: string) {
   const [stamp, setStamp] = useState(0);
   const [patch, setPatch] = useState<Partial<Draft>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  const { data, error, loading } = useApi((signal) => api.items.get(id, signal), [id, stamp]);
+  const { data, error, loading } = useApi(
+    (signal) => api.items.get(id, signal, user),
+    [id, stamp, user],
+  );
 
   const draft: Draft | null = data && {
     status: patch.status ?? data.status,

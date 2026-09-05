@@ -25,12 +25,18 @@ export default function Seasons({
   busy,
   run,
   onWritten,
+  readOnly = false,
 }: {
   detail: ItemDetail;
   busy: boolean;
   run: (write: () => Promise<unknown>, after: () => void) => void;
   /** Fires after a season write lands, so the item (and its derived status) can catch up. */
   onWritten: () => void;
+  /**
+   * A friend's show. How far in they are is the most interesting thing on the page, so it
+   * is still drawn in full — only the ticks that would move it go.
+   */
+  readOnly?: boolean;
 }) {
   // Open as many as you like, and they stay open — comparing two seasons is a normal thing
   // to want, and an accordion that shuts the last one is just a tab strip.
@@ -85,6 +91,7 @@ export default function Seasons({
       title="Seasons"
       icon={<LuLayers size={14} strokeWidth={2} />}
       aside={
+        !readOnly &&
         unfinished.length > 0 && (
           <ChipButton disabled={busy} onClick={() => markAll(unfinished)}>
             <LuCheck size={11} strokeWidth={2.4} aria-hidden="true" />
@@ -134,6 +141,7 @@ export default function Seasons({
             done={doneIn(season.season, season.episodes)}
             expanded={open.has(season.season)}
             busy={busy}
+            readOnly={readOnly}
             isOn={(episode) => isOn(season.season, episode)}
             onToggleOpen={() => toggleOpen(season.season)}
             onMarkSeason={(next) => markSeason(season.season, season.episodes, next)}

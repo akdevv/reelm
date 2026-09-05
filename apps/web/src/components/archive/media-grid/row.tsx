@@ -8,6 +8,8 @@ const MAX_VISIBLE_TAGS = 2;
 
 type RowProps = {
   item: ItemRow;
+  /** Whose archive this row is in — carried into the link so the page opens as theirs. */
+  user?: string;
 };
 
 function VerdictMark({ item }: { item: ItemRow }) {
@@ -34,11 +36,11 @@ function VerdictMark({ item }: { item: ItemRow }) {
   );
 }
 
-export default function Row({ item }: RowProps) {
+export default function Row({ item, user }: RowProps) {
   return (
     <li className="border-b border-line-soft last:border-b-0">
       <Link
-        to={itemPath(item)}
+        to={itemPath(item, user)}
         className="group flex w-full items-center gap-4 px-3 py-3 text-left outline-none transition-colors duration-150 ease-soft hover:bg-surface focus-visible:bg-surface active:bg-raised"
       >
         <span className="grid size-4 flex-none place-items-center text-ink-3">

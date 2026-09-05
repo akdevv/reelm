@@ -13,6 +13,7 @@ export default function SeasonRow({
   done,
   expanded,
   busy,
+  readOnly = false,
   isOn,
   onToggleOpen,
   onMarkSeason,
@@ -24,6 +25,8 @@ export default function SeasonRow({
   done: number;
   expanded: boolean;
   busy: boolean;
+  /** Somebody else's progress: readable, not tickable. */
+  readOnly?: boolean;
   isOn: (episode: number) => boolean;
   onToggleOpen: () => void;
   onMarkSeason: (next: boolean) => void;
@@ -78,20 +81,22 @@ export default function SeasonRow({
 
         {/* Marking a whole season is the rare thing you do here, so it waits until you are
             on the row — the same way an episode's own tick does. */}
-        <button
-          type="button"
-          aria-pressed={full}
-          aria-label={`Mark ${label} ${full ? "unwatched" : "watched"}`}
-          disabled={busy}
-          onClick={() => onMarkSeason(!full)}
-          className={`grid size-7 flex-none cursor-pointer place-items-center rounded-full outline-none transition-[color,background-color,opacity] duration-150 ease-out focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.94] disabled:cursor-default disabled:opacity-40 max-sm:opacity-100 ${
-            full
-              ? "text-ink-2 opacity-100 hover:bg-raised"
-              : "text-ink-3 opacity-0 group-hover/season:opacity-100 hover:bg-raised hover:text-ink"
-          }`}
-        >
-          <LuCheck size={13} strokeWidth={2.6} aria-hidden="true" />
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            aria-pressed={full}
+            aria-label={`Mark ${label} ${full ? "unwatched" : "watched"}`}
+            disabled={busy}
+            onClick={() => onMarkSeason(!full)}
+            className={`grid size-7 flex-none cursor-pointer place-items-center rounded-full outline-none transition-[color,background-color,opacity] duration-150 ease-out focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.94] disabled:cursor-default disabled:opacity-40 max-sm:opacity-100 ${
+              full
+                ? "text-ink-2 opacity-100 hover:bg-raised"
+                : "text-ink-3 opacity-0 group-hover/season:opacity-100 hover:bg-raised hover:text-ink"
+            }`}
+          >
+            <LuCheck size={13} strokeWidth={2.6} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {expanded && (
@@ -114,6 +119,7 @@ export default function SeasonRow({
                   episode={episode}
                   on={isOn(episode.episode_number)}
                   busy={busy}
+                  readOnly={readOnly}
                   onToggle={() =>
                     onMarkEpisode(episode.episode_number, !isOn(episode.episode_number))
                   }
