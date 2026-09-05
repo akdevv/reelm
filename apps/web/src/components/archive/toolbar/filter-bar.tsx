@@ -30,6 +30,7 @@ export default function FilterBar({
   onChange,
   onClear,
   onImported,
+  readOnly = false,
   total,
   view,
   onView,
@@ -38,6 +39,8 @@ export default function FilterBar({
 }: FilterFieldsProps & {
   onClear: () => void;
   onImported: () => void;
+  /** Import and export are yours alone, so they leave the bar on a friend's archive. */
+  readOnly?: boolean;
   total: number;
   view: View;
   onView: (view: View) => void;
@@ -155,7 +158,7 @@ export default function FilterBar({
 
         <div className="ml-auto flex items-center gap-2 lg:contents">
           <ViewSwitch value={view} onChange={onView} />
-          <DataMenu onImported={onImported} />
+          {!readOnly && <DataMenu onImported={onImported} />}
         </div>
       </div>
     </div>

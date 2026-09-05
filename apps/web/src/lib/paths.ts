@@ -7,10 +7,21 @@ import type { ItemRow, ItemType } from "@reelm/shared";
  * One place decides this, so cards, rows, stats links and the film/show redirects can
  * never disagree.
  */
-export const titlePath = (type: ItemType | string, id: number) =>
-  `/archive/${type === "show" ? "show" : "film"}/${id}`;
+export const titlePath = (type: ItemType | string, id: number, user?: string) =>
+  `/archive/${type === "show" ? "show" : "film"}/${id}${user ? `?user=${user}` : ""}`;
 
-export const itemPath = (item: Pick<ItemRow, "id" | "type">) => titlePath(item.type, item.id);
+export const itemPath = (item: Pick<ItemRow, "id" | "type">, user?: string) =>
+  titlePath(item.type, item.id, user);
 
 /** A person's page. One place decides it, so the navbar and a profile link agree. */
 export const profilePath = (handle: string) => `/u/${handle}`;
+
+/**
+ * Someone else's archive is your archive page reading a different owner, not a second
+ * page — one grid, one toolbar, one set of filters, whoever it belongs to.
+ */
+export const archivePath = (user?: string) => (user ? `/archive?user=${user}` : "/archive");
+
+export const statsPath = (user?: string) => (user ? `/stats?user=${user}` : "/stats");
+
+export const FRIENDS_PATH = "/friends";

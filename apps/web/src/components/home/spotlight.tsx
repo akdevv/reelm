@@ -1,5 +1,5 @@
 import type { ItemRow } from "@reelm/shared";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { LuArrowRight, LuShuffle } from "react-icons/lu";
 
@@ -16,13 +16,20 @@ import { Button } from "@/components/ui/button";
  * Shuffling rather than choosing is the honest mechanic: nothing here knows what you are
  * in the mood for, and pretending to would be worse than admitting the toss of a coin.
  */
+/** A fresh pick, or nothing to pick from. */
+const roll = (length: number) => (length ? Math.floor(Math.random() * length) : 0);
+
 export default function Spotlight({ items }: { items: ItemRow[] }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => roll(items.length));
 
   // A new pick every visit; the archive changing under it should not strand the index.
-  useEffect(() => {
-    setIndex(items.length ? Math.floor(Math.random() * items.length) : 0);
-  }, [items.length]);
+  // Adjusted during render rather than in an effect: an effect renders the stale pick
+  // first and then replaces it, which is a visible flick of the wrong poster.
+  const [length, setLength] = useState(items.length);
+  if (length !== items.length) {
+    setLength(items.length);
+    setIndex(roll(items.length));
+  }
 
   if (items.length === 0) return null;
 

@@ -640,6 +640,90 @@ Setup: an OAuth App at github.com/settings/applications/new with callback
 for its own callback, with the secrets set through `wrangler secret put` — a dev secret
 sitting on a laptop should not be able to mint production sessions.
 
+## Friends — mutual, request and accept
+
+The seams the auth branch left behind, used: `ownerId` in `src/lib/owner.ts` and the handle
+guard in `src/routes/users.ts`. Nothing else about a read route changed.
+
+### One row per pair, not two directed rows
+
+```sql
+friendship (user_a, user_b, status, requested_by, created_at, responded_at,
+            PRIMARY KEY (user_a, user_b),
+            CHECK (user_a < user_b))
+```
+
+The pair is stored **ordered** — `user_a` is always the lower id — so (3,7) and (7,3) are the
+same row and the primary key rejects a duplicate, or a crossing request, without a line of
+application code. A friendship is one fact; two directed rows can disagree, and D1 gives you
+`batch()` rather than a transaction to stop them.
+
+`requested_by` carries the whole direction: pending and you sent it is outgoing, pending and
+they sent it is incoming. The five states the UI reads (`none`, `outgoing`, `incoming`,
+`friends`, `declined`) are derived from one row in `stateOf()`, never stored.
+
+### What a decline does
+
+**Terminal for whoever sent it.** They see `declined` and a second request 409s. The person
+who declined sees `none` and can send their own, which turns the same row around rather than
+opening a second one. So a decline can only be undone by the person who made it — which is
+the point, and it is why v1 needs no blocking table at all.
+
+Not chosen: a cooldown (slower spam, not none), and full blocking (a status plus `blocked_by`,
+a clause in every visibility check and in handle search, and a Blocked list to unblock from).
+
+### What opens, and when
+
+- **Public to anyone signed in:** name, handle, avatar, joined, and `totals` — titles, films,
+  shows, episodes, minutes. Size is not taste. `profileTotals()` shares its minute maths with
+  `/api/stats` so the two can never disagree about what an hour is, but carries none of the
+  fold — no scores, no genres, no favourites.
+- **Accepted friends:** the archive, whole. Items, scores, notes, tags, watch history, stats.
+  A pending request grants nothing.
+- **Nobody, ever:** `/api/export` is the viewer's own archive whatever `?user=` says. An
+  export is a copy taken away, not a read.
+
+A read names an archive with `?user=<handle>`. `archiveOwner` middleware resolves it once per
+request, checks the friendship, and 404s a refusal — never 403, which would confirm the
+archive is there. Writes never call `ownerId`, so `?user=` on a POST is not an error, it is
+simply not read: the row lands on the account that sent it.
+
+```
+GET    /api/friends          { friends, incoming, outgoing }
+POST   /api/friends/:handle  send; 409 by name if theirs is already waiting
+PATCH  /api/friends/:handle  { status: accepted | declined } — recipient only
+DELETE /api/friends/:handle  unfriend, or cancel one you sent
+GET    /api/users?q=         find by handle, substring, never yourself
+GET    /api/users/:handle    identity + totals + your state with them
+```
+
+### Testing it without a second GitHub account
+
+`apps/api/scripts/seed-people.mjs` (`pnpm --filter @reelm/api seed:people`) writes three
+people — @ada, @grace, @linus — with archives, and a session row for each whose token is
+`dev-<handle>`. The users and sessions go straight into local D1; the titles are added
+through the running API as those users, so TMDB ingest and every validation rule are the
+app's own rather than a second copy of them in a script.
+
+`--me <handle>` also wires them to a real account: @ada and @grace accepted, @linus still
+asking — so the friends page has all three states on it the first time it opens.
+
+Be one of them by setting `sid=dev-ada` as a cookie (DevTools > Application > Cookies), in a
+second browser profile so your own session survives. Faster for a loop: stay signed in as
+yourself and act as them from the terminal —
+`curl -b sid=dev-ada -X PATCH -H 'content-type: application/json' -d '{"status":"accepted"}'
+localhost:8787/api/friends/<your-handle>`.
+
+The script refuses `--remote`. A session token in plain text is exactly the thing that must
+never exist against the real database.
+
+### Web
+
+`/friends` is the three lists and the search field. A friend's archive is the archive page
+reading a different owner — same grid, same filters, minus the writes — and a title inside it
+is the same title page with everything that changes a row taken off it. Their numbers are
+`/stats?user=<handle>`.
+
 ## Backups
 
 Nothing about the personal data should exist only inside a managed service.
@@ -665,8 +749,8 @@ Useful, but it's the vendor's copy of your data — it is not a backup on its ow
   their owner from one helper (`src/lib/owner.ts`) so "someone else's archive, if they are a
   friend" is a change in one function. `meta*` stays global — TMDB data belongs to nobody, so
   a second account costs no extra API calls.
-- **Friends are not built yet.** The seam is the `ownerId` helper and `GET /api/users/:handle`;
-  everything else about them is still open.
+- **Friends: mutual, one row per pair, decline is terminal.** See the section above. Reads open
+  on acceptance through `archiveOwner`; writes never widen. Export stays the viewer's own.
 - **Self-hostable, public repo.** Needs: LICENSE (MIT), setup-from-clone README (someone else
   runs `wrangler d1 create` and gets their own `database_id`), screenshot.
 - **Data lives outside the repo.** Free now — it's in D1. The rule that still needs enforcing:
@@ -685,3 +769,7 @@ Useful, but it's the vendor's copy of your data — it is not a backup on its ow
   enough.
 - Whether `shared` needs runtime code (validation, `minutes()`) or stays types-only. Types-only
   until something actually needs to be shared twice.
+- Friends has no notifications and no activity feed — you find out somebody asked by opening
+  the page. A count on the navbar link is the smallest thing that would fix it.
+- Nothing tells you a friend added something. A "recently archived by friends" rail on the
+  front page is the obvious next thing, and it is a read of rows that are already open.

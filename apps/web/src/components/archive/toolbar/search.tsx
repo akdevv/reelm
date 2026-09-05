@@ -10,9 +10,16 @@ type SearchProps = {
   /** A ?q= arriving on the URL. Read once — after that the field owns its own text. */
   initial?: string;
   delay?: number;
+  /** The friends page searches people with the same field, so the words are the caller's. */
+  placeholder?: string;
 };
 
-export default function Search({ onChange, initial = "", delay = 250 }: SearchProps) {
+export default function Search({
+  onChange,
+  initial = "",
+  delay = 250,
+  placeholder = "Search your archive…",
+}: SearchProps) {
   const [typed, setTyped] = useState(initial);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -66,8 +73,8 @@ export default function Search({ onChange, initial = "", delay = 250 }: SearchPr
         onKeyDown={(event) => {
           if (event.key === "Escape" && typed) handleClear();
         }}
-        placeholder="Search your archive…"
-        aria-label="Search your archive"
+        placeholder={placeholder}
+        aria-label={placeholder.replace("…", "")}
         autoComplete="off"
         className="h-11 w-full overflow-hidden rounded-sm border border-line-soft bg-surface pr-11 pl-10 text-[15px] text-ellipsis text-ink outline-none transition-[background-color,border-color] duration-150 ease-out placeholder:text-ink-3 hover:border-line focus:border-line focus:bg-raised [&::-webkit-search-cancel-button]:appearance-none placeholder:text-ellipsis"
       />

@@ -73,12 +73,18 @@ export default function EpisodeRow({
   episode,
   on,
   busy,
+  readOnly = false,
   index,
   onToggle,
 }: {
   episode: TmdbEpisode;
   on: boolean;
   busy: boolean;
+  /**
+   * Somebody else's episode. Dimmed would be wrong — nothing is pending, there is simply
+   * nothing to press — so it keeps its own look and loses the pointer.
+   */
+  readOnly?: boolean;
   index: number;
   onToggle: () => void;
 }) {
@@ -92,10 +98,14 @@ export default function EpisodeRow({
     >
       <button
         type="button"
-        aria-pressed={on}
-        disabled={busy}
+        aria-pressed={readOnly ? undefined : on}
+        disabled={busy || readOnly}
         onClick={onToggle}
-        className="group/ep flex w-full gap-3.5 rounded-md p-2 text-left outline-none transition-colors duration-200 ease-out hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
+        className={`group/ep flex w-full gap-3.5 rounded-md p-2 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 ${
+          readOnly
+            ? "cursor-default disabled:opacity-100"
+            : "hover:bg-raised/50 disabled:opacity-60"
+        }`}
       >
         <Still path={episode.still_path ?? null} number={episode.episode_number} on={on} />
 

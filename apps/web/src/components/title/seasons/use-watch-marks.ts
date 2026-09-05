@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ItemDetail, MetaSeason } from "@reelm/shared";
 
 import { api } from "@/lib/api";
@@ -23,7 +23,15 @@ export function useWatchMarks({
   onWritten: () => void;
 }) {
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
-  useEffect(() => setPending(new Map()), [detail.watches]);
+
+  // Fresh watches from the server are the better answer, so the optimistic marks go. Done
+  // during render, not in an effect: an effect would paint one frame from marks that have
+  // already been superseded.
+  const [confirmed, setConfirmed] = useState(detail.watches);
+  if (confirmed !== detail.watches) {
+    setConfirmed(detail.watches);
+    setPending(new Map());
+  }
 
   // Distinct episodes per season: a rewatch is one episode, not two.
   const seen = new Set<string>();

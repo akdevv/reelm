@@ -71,14 +71,20 @@ describe("archives are separate", () => {
     expect(results[0].n).toBe(2);
   });
 
-  it("resolves your own handle, and nobody else's", async () => {
+  it("resolves any handle, but hands over identity and size only", async () => {
     await twoArchives();
     const me = await get("/api/users/tester");
     expect(me.handle).toBe("tester");
     expect(me.githubId).toBeUndefined();
 
-    // Until friends exist, another handle is not yours to look up.
-    expect((await api("/api/users/stranger")).status).toBe(404);
+    // A handle is public — being findable is the point. What is *in* the archive is not.
+    const them = await get("/api/users/stranger");
+    expect(them.handle).toBe("stranger");
+    expect(them.email).toBeUndefined();
+    expect(them.state).toBe("none");
+    expect(them.totals.items).toBe(1);
+
+    expect((await api("/api/users/nobody")).status).toBe(404);
   });
 
   it("keeps someone else's watch log out of yours", async () => {

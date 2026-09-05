@@ -6,6 +6,7 @@ import FilmPage from "@/pages/film";
 import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
+import Friends from "@/pages/friends";
 import Profile from "@/pages/profile";
 import Stats from "@/pages/stats";
 import NotFound from "@/pages/not-found";
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/archive/show/:id" element={<ShowPage />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/u/:handle" element={<Profile />} />
+            <Route path="/friends" element={<Friends />} />
 
             {/* Nothing to sign into any more. */}
             <Route path="/login" element={<Navigate to="/" replace />} />

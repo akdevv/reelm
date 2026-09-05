@@ -1,15 +1,25 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { SiGithub } from "react-icons/si";
-import { LuDownload, LuLogOut, LuTriangleAlert } from "react-icons/lu";
+import {
+  LuArrowRight,
+  LuChartColumn,
+  LuDownload,
+  LuLibrary,
+  LuLogOut,
+  LuTriangleAlert,
+} from "react-icons/lu";
 
+import Avatar from "@/components/common/avatar";
 import StateShell, { Badge } from "@/components/common/state-shell";
 import FactRow from "@/components/common/fact-row";
+import FriendButton from "@/components/friends/friend-button";
 import TotalsRail from "@/components/home/totals-rail";
 import { Button } from "@/components/ui/button";
-import Section from "@/components/ui/section";
+import Section, { SECTION_LINK } from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { initials } from "@/lib/initials";
+import { archivePath, statsPath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
@@ -21,15 +31,17 @@ const joined = (iso: string) =>
  * Who someone is, what their archive adds up to, and — on your own page — the account
  * controls that live nowhere else.
  *
- * Deliberately thin for now. Favourites, taste and friends are the interesting half and
- * they need a design pass, not more sections stacked on this one.
+ * Everyone sees the same top half: the name, the handle, the join date and the size of
+ * the archive. Size is not taste, so it is public. What is *in* the archive — the titles,
+ * the scores, the notes — needs an accepted friendship, and the two links that reach it
+ * only appear once there is one.
  */
 export default function Profile() {
   const { handle = "" } = useParams();
   const { user: me, signOut } = useSession();
+  const [stamp, setStamp] = useState(0);
 
-  const profile = useApi((signal) => api.users.get(handle, signal), [handle]);
-  const stats = useApi((signal) => api.stats("all", signal), [handle]);
+  const profile = useApi((signal) => api.users.get(handle, signal), [handle, stamp]);
 
   if (profile.error) {
     return (
@@ -49,27 +61,24 @@ export default function Profile() {
 
   const person = profile.data;
   const mine = !!person && me?.id === person.id;
-  const bare = !stats.loading && (stats.data?.counts.items ?? 0) === 0;
+  const friends = person?.state === "friends";
+  const bare = !!person && person.totals.items === 0;
 
   return (
     <section className="mx-auto max-w-3xl">
       <title>{person ? `${person.name ?? person.handle} | Reelm.` : "Profile | Reelm."}</title>
 
       <header className="flex items-center gap-5 max-sm:gap-4">
-        {profile.loading ? (
+        {profile.loading || !person ? (
           <Skeleton className="size-20 flex-none rounded-full max-sm:size-16" />
-        ) : person?.avatarUrl ? (
-          <img
-            src={person.avatarUrl}
-            alt=""
-            width={80}
-            height={80}
-            className="size-20 flex-none rounded-full object-cover shadow-card ring-1 ring-ink/10 max-sm:size-16"
-          />
         ) : (
-          <span className="grid size-20 flex-none place-items-center rounded-full bg-raised font-display text-[26px] text-ink-2 shadow-card ring-1 ring-ink/10 max-sm:size-16">
-            {initials(person?.name ?? handle)}
-          </span>
+          <Avatar
+            name={person.name}
+            handle={person.handle}
+            src={person.avatarUrl}
+            size={80}
+            className="max-sm:size-16"
+          />
         )}
 
         <div className="min-w-0">
@@ -95,12 +104,26 @@ export default function Profile() {
                     </span>,
                     <span key="joined">since {joined(person.createdAt)}</span>,
                     mine ? <span key="you">this is you</span> : null,
+                    friends ? <span key="friend">a friend</span> : null,
                   ]}
                 />
               )}
             </>
           )}
         </div>
+
+        {/* The one control that changes anything about somebody else, at the top right of
+            the only page that is about them. */}
+        {person && !mine && (
+          <span className="ml-auto flex-none self-start pt-1">
+            <FriendButton
+              handle={person.handle}
+              state={person.state}
+              size="md"
+              onChange={() => setStamp((n) => n + 1)}
+            />
+          </span>
+        )}
       </header>
 
       {bare ? (
@@ -117,7 +140,49 @@ export default function Profile() {
         </p>
       ) : (
         <div className="mt-9 max-sm:mt-8">
-          <TotalsRail stats={stats.data} loading={stats.loading} />
+          <TotalsRail totals={person?.totals ?? null} loading={profile.loading} />
+        </div>
+      )}
+
+      {/* A friend's archive is browsable, in the same grid and the same numbers as your
+          own — nothing here is a second, smaller version of a page that already exists. */}
+      {!mine && !bare && person && (
+        <div className="mt-9 max-sm:mt-8">
+          {friends ? (
+            <Section
+              title={`Inside @${person.handle}'s archive`}
+              icon={<LuLibrary size={14} strokeWidth={2} />}
+              aside={
+                <Link to={statsPath(person.handle)} className={SECTION_LINK}>
+                  Their numbers
+                </Link>
+              }
+            >
+              <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-4">
+                <Button asChild variant="secondary">
+                  <Link to={archivePath(person.handle)}>
+                    <LuLibrary size={14} aria-hidden="true" />
+                    Browse {person.totals.items.toLocaleString()} titles
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost">
+                  <Link to={statsPath(person.handle)}>
+                    <LuChartColumn size={14} aria-hidden="true" />
+                    Stats
+                    <LuArrowRight size={13} aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </Section>
+          ) : (
+            <p className="max-w-[46ch] border-t border-line-soft pt-5 text-[14px] leading-relaxed text-ink-2">
+              {person.state === "incoming"
+                ? `@${person.handle} sent you a request. Accept it and their archive opens — and yours to them.`
+                : person.state === "outgoing"
+                  ? `Waiting on @${person.handle}. Nothing of theirs opens until they accept.`
+                  : `What @${person.handle} has watched is private. Become friends to read it.`}
+            </p>
+          )}
         </div>
       )}
 

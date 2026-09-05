@@ -24,10 +24,25 @@ type CardProps = {
   compact?: boolean;
   /** Width and flex behaviour belong to whatever is laying the cards out. */
   className?: string;
+  /** Whose archive this card is in — carried into the link so the page opens as theirs. */
+  user?: string;
+  /**
+   * A line under the card, outside the link. The friends shelf names whose title it is;
+   * nothing else has needed one, and the archive's own grid must not grow a caption slot
+   * by accident, so it is undefined everywhere else.
+   */
+  caption?: React.ReactNode;
 };
 
 /** A real link, so cmd-click, middle-click and "open in new tab" all do what they promise. */
-export default function Card({ item, index = 0, compact = false, className = "" }: CardProps) {
+export default function Card({
+  item,
+  index = 0,
+  compact = false,
+  className = "",
+  user,
+  caption,
+}: CardProps) {
   const length = formatLength(item);
 
   return (
@@ -36,7 +51,7 @@ export default function Card({ item, index = 0, compact = false, className = "" 
       style={{ animationDelay: `${Math.min(index, 8) * 18}ms` }}
     >
       <Link
-        to={itemPath(item)}
+        to={itemPath(item, user)}
         className={`group flex w-full flex-col text-left outline-none transition-transform duration-100 ease-out active:scale-[0.985] ${compact ? "gap-2" : "gap-2.5"}`}
       >
         <Poster
@@ -139,6 +154,8 @@ export default function Card({ item, index = 0, compact = false, className = "" 
           </span>
         </span>
       </Link>
+
+      {caption}
     </li>
   );
 }

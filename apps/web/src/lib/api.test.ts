@@ -59,3 +59,50 @@ test("builds poster urls, and passes null through", () => {
   expect(posterUrl("/abc.jpg")).toBe("https://image.tmdb.org/t/p/w342/abc.jpg");
   expect(posterUrl(null)).toBe(null);
 });
+
+test("addresses a friendship by handle, and escapes one that needs it", async () => {
+  const fetchMock = stub({ state: "outgoing" });
+
+  await api.friends.add("ada/../root");
+
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/friends/ada%2F..%2Froot");
+  expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+});
+
+test("answers a request with the status in the body", async () => {
+  const fetchMock = stub({ state: "friends" });
+
+  await api.friends.respond("ada", "accepted");
+
+  const init = fetchMock.mock.calls[0][1];
+  expect(init?.method).toBe("PATCH");
+  expect(init?.body).toBe('{"status":"accepted"}');
+});
+
+test("names whose archive a read is for", async () => {
+  const fetchMock = stub({ items: [] });
+
+  await api.items.list({ status: "watched", user: "ada" });
+  await api.items.get(7, undefined, "ada");
+  await api.stats("all", undefined, "ada");
+  await api.items.tags(undefined, "ada");
+
+  expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+    "/api/items?status=watched&user=ada",
+    "/api/items/7?user=ada",
+    "/api/stats?status=all&user=ada",
+    "/api/items/tags?user=ada",
+  ]);
+});
+
+test("reads your own archive when no owner is named", async () => {
+  const fetchMock = stub({ items: [] });
+
+  await api.items.list({ status: "watched" });
+  await api.items.get(7);
+
+  expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+    "/api/items?status=watched",
+    "/api/items/7",
+  ]);
+});

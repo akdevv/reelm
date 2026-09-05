@@ -1,6 +1,6 @@
 import type { Status } from "@reelm/shared";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { LuBookmark, LuCheck, LuLayers, LuPlay, LuRotateCw, LuTriangleAlert } from "react-icons/lu";
 
 import StateShell, { Badge } from "@/components/common/state-shell";
@@ -9,6 +9,7 @@ import StatsSkeleton from "@/components/stats/skeleton";
 import { Button } from "@/components/ui/button";
 import Tabs, { type Tab } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { archivePath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 
 type Scope = Status | "all";
@@ -31,7 +32,14 @@ export default function Stats() {
   const [scope, setScope] = useState<Scope>("watched");
   // Bumped to re-run the same request; setting scope to what it already is would not.
   const [attempt, setAttempt] = useState(0);
-  const { data, loading, error } = useApi((signal) => api.stats(scope, signal), [scope, attempt]);
+  // A friend's numbers are these numbers, folded over their archive instead of yours.
+  const [params] = useSearchParams();
+  const user = params.get("user") ?? undefined;
+
+  const { data, loading, error } = useApi(
+    (signal) => api.stats(scope, signal, user),
+    [scope, attempt, user],
+  );
 
   const switcher = (
     <Tabs
@@ -48,7 +56,7 @@ export default function Stats() {
 
   return (
     <section>
-      <title>The numbers | Reelm.</title>
+      <title>{user ? `@${user}'s numbers | Reelm.` : "The numbers | Reelm."}</title>
       <meta
         name="description"
         content="Hours watched, titles finished, how the scores fall and which genres take the time."
@@ -59,7 +67,7 @@ export default function Stats() {
           art={
             <Badge icon={<LuTriangleAlert size={20} strokeWidth={1.8} className="text-danger" />} />
           }
-          title="Couldn't load your numbers"
+          title={user ? "Couldn't load those numbers" : "Couldn't load your numbers"}
           hint={error}
         >
           <Button variant="secondary" onClick={() => setAttempt((count) => count + 1)}>
@@ -72,13 +80,18 @@ export default function Stats() {
       ) : data && data.counts.items === 0 ? (
         <div className="mx-auto my-32 text-center">
           <p className="font-display text-[34px] leading-tight text-ink">
-            Nothing {scope === "watchlist" ? "queued" : "watched"} yet.
+            {user ? `@${user} has nothing ` : "Nothing "}
+            {scope === "watchlist" ? "queued" : "watched"} yet.
           </p>
-          <p className="mt-1.5 font-mono text-[12px] text-ink-3">
-            add a title and it shows up here
-          </p>
+          {!user && (
+            <p className="mt-1.5 font-mono text-[12px] text-ink-3">
+              add a title and it shows up here
+            </p>
+          )}
           <Button asChild className="mt-6">
-            <Link to="/archive">Open your archive</Link>
+            <Link to={user ? archivePath(user) : "/archive"}>
+              {user ? `Open @${user}'s archive` : "Open your archive"}
+            </Link>
           </Button>
         </div>
       ) : (

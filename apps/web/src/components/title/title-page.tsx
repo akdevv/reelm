@@ -1,6 +1,6 @@
 import type { ItemType } from "@reelm/shared";
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { LuRotateCw, LuTriangleAlert } from "react-icons/lu";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
@@ -16,7 +16,7 @@ import Synopsis from "@/components/title/synopsis";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { STATUSES_FOR } from "@/lib/item";
-import { titlePath } from "@/lib/paths";
+import { archivePath, titlePath } from "@/lib/paths";
 import { filmTmdbId, showTmdbId } from "@/lib/tmdb";
 import { useApi } from "@/lib/use-api";
 import { useItemDraft } from "@/lib/use-item-draft";
@@ -32,6 +32,11 @@ import { useItemDraft } from "@/lib/use-item-draft";
 export default function TitlePage({ kind }: { kind: ItemType }) {
   const { id } = useParams();
   const itemId = Number(id);
+  // A friend's title, when the address says so. The page then reads and never writes:
+  // the same page, with everything that would change the row taken off it.
+  const [params] = useSearchParams();
+  const user = params.get("user") ?? undefined;
+  const readOnly = !!user;
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -39,7 +44,7 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
   const isShow = kind === "show";
 
   const { detail, draft, loading, error, busy, dirty, edit, reset, run, reload, save, remove } =
-    useItemDraft(itemId);
+    useItemDraft(itemId, user);
 
   // The archive answers first and TMDB fills in behind it, so the page never waits on the
   // slower of the two. No key (a manual entry) means no second call at all.
@@ -56,7 +61,7 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
 
   // The URL only knows a number; the server knows which kind it is. The server wins.
   if (detail && detail.type !== kind) {
-    return <Navigate to={titlePath(detail.type, itemId)} replace />;
+    return <Navigate to={titlePath(detail.type, itemId, user)} replace />;
   }
 
   /** Imported rows carry a tmdbKey and nothing else; this fills the rest in. */
@@ -81,7 +86,12 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
               />
             }
             title="Couldn't load this title"
-            hint={error ?? "It may have been removed from your archive."}
+            hint={
+              error ??
+              (readOnly
+                ? "It may have been removed, or that archive may no longer be open to you."
+                : "It may have been removed from your archive.")
+            }
           >
             <Button variant="secondary" onClick={reload}>
               <LuRotateCw size={14} aria-hidden="true" />
@@ -99,7 +109,21 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
             onRefresh={refresh}
             onEdit={() => setEditing(true)}
             onRemove={() => setConfirming(true)}
+            readOnly={readOnly}
           />
+
+          {/* Whose page you are standing on, and the way back to the rest of it. */}
+          {user && (
+            <p className="mt-5 font-mono text-[11.5px] text-ink-3">
+              from{" "}
+              <Link
+                to={archivePath(user)}
+                className="text-ink underline decoration-line decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-accent"
+              >
+                @{user}'s archive
+              </Link>
+            </p>
+          )}
 
           <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px] max-sm:mt-8">
             {/* The main column reads in the order you'd tell someone about the title: what
@@ -120,6 +144,8 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
                   tags: detail.tags,
                 }}
                 statuses={STATUSES_FOR(kind)}
+                heading={user ? `@${user}'s take` : "My take"}
+                readOnly={readOnly}
                 busy={busy}
                 dirty={dirty}
                 error={error}
@@ -132,7 +158,15 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
 
               {/* Seasons commit on the toggle rather than on Save — the server re-derives
                   the item's status from them, which is why this reloads after. */}
-              {isShow && <Seasons detail={detail} busy={busy} run={run} onWritten={reload} />}
+              {isShow && (
+                <Seasons
+                  detail={detail}
+                  busy={busy}
+                  run={run}
+                  onWritten={reload}
+                  readOnly={readOnly}
+                />
+              )}
 
               <Cast tmdb={tmdb} loading={tmdbLoading} />
               <Crew tmdb={tmdb} loading={tmdbLoading} />
@@ -149,7 +183,7 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
           {/* Removing a title is not part of editing your take, so it does not live in that
               dialog — it is a page-level action with a page-level confirmation. */}
           <ConfirmDialog
-            open={confirming}
+            open={confirming && !readOnly}
             busy={busy}
             title={`Remove ${detail.title}?`}
             body="It leaves your archive for good, along with your status, score and tags."

@@ -4,11 +4,16 @@ export const ITEM_TYPES = ["film", "show"] as const;
 export const STATUSES = ["watchlist", "watching", "watched", "dropped"] as const;
 export const SORTS = ["added", "score", "year", "title"] as const;
 export const LIKED_FILTERS = ["true", "false", "none"] as const;
+export const FRIEND_STATUSES = ["pending", "accepted", "declined"] as const;
+/** How a pair stands from one side of it. Derived from a row, never stored. */
+export const FRIEND_STATES = ["none", "friends", "incoming", "outgoing", "declined"] as const;
 
 export type ItemType = (typeof ITEM_TYPES)[number];
 export type Status = (typeof STATUSES)[number];
 export type Sort = (typeof SORTS)[number];
 export type LikedFilter = (typeof LIKED_FILTERS)[number];
+export type FriendStatus = (typeof FRIEND_STATUSES)[number];
+export type FriendState = (typeof FRIEND_STATES)[number];
 
 export interface Page<T> {
   items: T[];
@@ -34,8 +39,53 @@ export interface User {
   createdAt: string;
 }
 
+/**
+ * One row per pair, `userA` always the lower id. `requestedBy` carries the direction,
+ * so pending means incoming or outgoing depending on which side is reading it.
+ */
+export interface Friendship {
+  userA: number;
+  userB: number;
+  status: FriendStatus;
+  requestedBy: number;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
 /** What the API hands the browser about a person — never githubId, never email. */
 export type PublicUser = Pick<User, "id" | "handle" | "name" | "avatarUrl" | "createdAt">;
+
+/** The three numbers a profile rail shows. Public — they say size, not taste. */
+export interface ProfileTotals {
+  items: number;
+  films: number;
+  shows: number;
+  episodes: number;
+  minutes: number;
+}
+
+/** A person as they appear in a search result or a friends list. */
+export interface UserCard extends PublicUser {
+  state: FriendState;
+}
+
+/** GET /api/users/:handle. Public to anyone signed in, friend or not. */
+export interface UserProfile extends UserCard {
+  totals: ProfileTotals;
+}
+
+/** One row of GET /api/friends/feed: what a friend filed, and who they are. */
+export interface FeedEntry {
+  user: PublicUser;
+  item: ItemRow;
+}
+
+/** GET /api/friends. Three buckets, newest first. */
+export interface FriendLists {
+  friends: PublicUser[];
+  incoming: PublicUser[];
+  outgoing: PublicUser[];
+}
 
 export interface Item {
   id: number;

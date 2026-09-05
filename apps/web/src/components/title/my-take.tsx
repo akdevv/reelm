@@ -35,6 +35,8 @@ export default function MyTake({
   dirty,
   error,
   statuses = FILM_STATUSES,
+  heading = "My take",
+  readOnly = false,
   editing,
   onEditing,
   edit,
@@ -47,6 +49,10 @@ export default function MyTake({
   draft: Draft;
   /** Which answers this kind of title can give to "where does it stand". */
   statuses?: Status[];
+  /** Whose take this is. A friend's page says so rather than claiming it as yours. */
+  heading?: string;
+  /** Somebody else's take is a reading: no dialog, no blank-state invitation to fill it in. */
+  readOnly?: boolean;
   /** What the server currently holds — what the summary shows while you are not editing. */
   saved: Draft;
   busy: boolean;
@@ -78,8 +84,17 @@ export default function MyTake({
   const StatusIcon = STATUS_ICONS[saved.status];
 
   return (
-    <Section title="My take" className="group/take" icon={<LuStar size={14} strokeWidth={2} />}>
-      {blank ? (
+    <Section title={heading} className="group/take" icon={<LuStar size={14} strokeWidth={2} />}>
+      {blank && readOnly ? (
+        <div className={PILL}>
+          <Chip tone="muted" icon={<LuBookmark size={11} strokeWidth={2.2} />}>
+            Unrecorded
+          </Chip>
+          <span className="truncate font-mono text-[11px] text-ink-3/80">
+            nothing filed against this one
+          </span>
+        </div>
+      ) : blank ? (
         <button
           type="button"
           onClick={() => onEditing(true)}
@@ -136,7 +151,7 @@ export default function MyTake({
       )}
 
       <TakeDialog
-        open={editing}
+        open={editing && !readOnly}
         title={title}
         posterPath={posterPath}
         draft={draft}

@@ -36,6 +36,7 @@ export default function TitleHero({
   onRefresh,
   onEdit,
   onRemove,
+  readOnly = false,
 }: {
   detail: ItemDetail;
   tmdb: TmdbTitle | null;
@@ -45,6 +46,8 @@ export default function TitleHero({
   onRefresh: () => void;
   onEdit: () => void;
   onRemove: () => void;
+  /** A friend's title is a reading. Nothing here writes, so nothing here is offered. */
+  readOnly?: boolean;
 }) {
   const { meta } = detail;
   const backdrop = tmdbImage(tmdb?.backdrop_path, "w1280");
@@ -230,7 +233,7 @@ export default function TitleHero({
             {/* Everything you can do to the title, at the end of the row of things you
                 can do — editing your take and removing it are both rare enough that
                 neither earns a button of its own on the page. */}
-            <div className="ml-auto max-sm:ml-0">
+            <div className={`ml-auto max-sm:ml-0 ${readOnly ? "hidden" : ""}`}>
               <Menu label="Title actions">
                 <MenuItem icon={<LuPencil size={14} strokeWidth={2} />} onClick={onEdit}>
                   Edit your take
@@ -250,7 +253,7 @@ export default function TitleHero({
             </div>
 
             {/* An imported row knows its TMDB key but nothing else — offer to go and get it. */}
-            {!meta && detail.tmdbKey && (
+            {!readOnly && !meta && detail.tmdbKey && (
               <button type="button" disabled={busy} onClick={onRefresh} className={REF}>
                 <LuDownload
                   size={10}
