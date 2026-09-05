@@ -1,13 +1,15 @@
 import { Link } from "react-router";
-import { LuBookmark, LuChartColumn, LuCheck, LuPlay, LuPlus } from "react-icons/lu";
+import { LuBookmark, LuChartColumn, LuCheck, LuPlay, LuPlus, LuUsers } from "react-icons/lu";
 
 import Greeting from "@/components/home/greeting";
 import PosterRail from "@/components/home/poster-rail";
 import ResumeCards from "@/components/home/resume-card";
+import FriendsRail from "@/components/home/friends-rail";
 import Spotlight from "@/components/home/spotlight";
 import TotalsRail from "@/components/home/totals-rail";
 import { Button } from "@/components/ui/button";
 import Section, { SECTION_LINK } from "@/components/ui/section";
+import { FRIENDS_PATH } from "@/lib/paths";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
@@ -41,6 +43,13 @@ export default function Home() {
 
   const { data: recent, loading: recentLoading } = useApi(
     (signal) => api.items.list({ status: "watched", limit: RAIL, sort: "added" }, signal),
+    [],
+  );
+
+  // Rows that are already open to you — the friendship was the permission, so this is a
+  // read, not a second privacy question.
+  const { data: feed, loading: feedLoading } = useApi(
+    (signal) => api.friends.feed(RAIL, signal),
     [],
   );
 
@@ -140,6 +149,22 @@ export default function Home() {
             </Section>
           )}
 
+          {/* Below your own shelves: what you are watching is the reason you opened the
+              page, and what somebody else archived is the reason you stay on it. */}
+          {(feed?.length ?? 0) > 0 && (
+            <Section
+              title="From your friends"
+              icon={<LuUsers size={14} strokeWidth={2} />}
+              aside={
+                <Link to={FRIENDS_PATH} className={SECTION_LINK}>
+                  Everyone
+                </Link>
+              }
+            >
+              <FriendsRail feed={feed ?? []} loading={feedLoading} />
+            </Section>
+          )}
+
           {(statsLoading || stats) && (
             <Section
               title="What it adds up to"
@@ -150,7 +175,18 @@ export default function Home() {
                 </Link>
               }
             >
-              <TotalsRail stats={stats} loading={statsLoading} />
+              <TotalsRail
+                totals={
+                  stats && {
+                    items: stats.counts.items,
+                    films: stats.counts.films,
+                    shows: stats.counts.shows,
+                    episodes: stats.counts.episodes,
+                    minutes: stats.minutes.total,
+                  }
+                }
+                loading={statsLoading}
+              />
             </Section>
           )}
         </div>

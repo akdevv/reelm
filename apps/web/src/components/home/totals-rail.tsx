@@ -1,4 +1,4 @@
-import type { Stats } from "@reelm/shared";
+import type { ProfileTotals } from "@reelm/shared";
 
 import { fmt } from "@/components/stats/format";
 import Rail, { Cell } from "@/components/stats/rail";
@@ -15,8 +15,14 @@ const hours = (minutes: number) => Math.round(minutes / 60);
  * in. A statistic is a reading, and the two pages should not disagree about what one
  * looks like.
  */
-export default function TotalsRail({ stats, loading }: { stats: Stats | null; loading: boolean }) {
-  if (loading && !stats) {
+export default function TotalsRail({
+  totals,
+  loading,
+}: {
+  totals: ProfileTotals | null;
+  loading: boolean;
+}) {
+  if (loading && !totals) {
     return (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] border-y border-line-soft max-sm:grid-cols-2">
         {Array.from({ length: 3 }, (_, index) => (
@@ -33,24 +39,24 @@ export default function TotalsRail({ stats, loading }: { stats: Stats | null; lo
     );
   }
 
-  if (!stats) return null;
+  if (!totals) return null;
 
   return (
     <Rail>
       <Cell
         label="hours"
-        value={hours(stats.minutes.total).toLocaleString()}
-        sub={fmt(stats.minutes.total)}
+        value={hours(totals.minutes).toLocaleString()}
+        sub={fmt(totals.minutes)}
       />
       <Cell
         label="titles"
-        value={stats.counts.items.toLocaleString()}
-        sub={`${stats.counts.films} films · ${stats.counts.shows} shows`}
+        value={totals.items.toLocaleString()}
+        sub={`${totals.films} films · ${totals.shows} shows`}
       />
       <Cell
         label="episodes"
-        value={stats.counts.episodes.toLocaleString()}
-        sub={stats.counts.shows > 0 ? `across ${stats.counts.shows} shows` : undefined}
+        value={totals.episodes.toLocaleString()}
+        sub={totals.shows > 0 ? `across ${totals.shows} shows` : undefined}
       />
     </Rail>
   );

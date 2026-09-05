@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { LuLogOut, LuUser } from "react-icons/lu";
 import { SiGithub } from "react-icons/si";
 
@@ -8,13 +8,15 @@ import Popover from "@/components/ui/popover";
 import { Button, MenuItem } from "@/components/ui";
 import { api } from "@/lib/api";
 import { initials } from "@/lib/initials";
-import { profilePath } from "@/lib/paths";
+import { FRIENDS_PATH, profilePath } from "@/lib/paths";
+import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
 const LINKS = [
   { to: "/", label: "Home", end: true },
   { to: "/archive", label: "Archive", end: false },
   { to: "/stats", label: "Stats", end: false },
+  { to: FRIENDS_PATH, label: "Friends", end: false },
 ];
 
 /**
@@ -42,6 +44,15 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export default function Navbar() {
   const { user, loading, signOut } = useSession();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  // Otherwise a request only exists once you happen to open the page. One call, on the
+  // session you already have — not a poll, and not a second endpoint to keep in step.
+  const { data: friends } = useApi(
+    (signal) => (user ? api.friends.list(signal) : Promise.resolve(null)),
+    [user?.id, pathname],
+  );
+  const waiting = friends?.incoming.length ?? 0;
 
   return (
     <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
@@ -74,6 +85,14 @@ export default function Navbar() {
             {LINKS.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className={navLink}>
                 {label}
+                {to === FRIENDS_PATH && waiting > 0 && (
+                  <span
+                    aria-label={`${waiting} waiting on you`}
+                    className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] leading-4 text-accent-ink tabular-nums"
+                  >
+                    {waiting}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
