@@ -2,12 +2,14 @@ import { Hono } from "hono";
 
 import auth from "@/routes/auth";
 import data from "@/routes/data";
+import friends from "@/routes/friends";
 import items from "@/routes/items";
 import meta from "@/routes/meta";
 import stats from "@/routes/stats";
 import tmdb from "@/routes/tmdb";
 import users from "@/routes/users";
 import watch from "@/routes/watch";
+import { archiveOwner } from "@/lib/owner";
 import { requireUser, session, type App } from "@/lib/session";
 
 const app = new Hono<App>();
@@ -17,6 +19,11 @@ const app = new Hono<App>();
 app.use("/api/*", session);
 app.use("/api/*", (c, next) =>
   c.req.path.startsWith("/api/auth") ? next() : requireUser(c, next),
+);
+// Reads may name a friend's archive with ?user=<handle>. Resolved once, here, so no
+// route has to ask the question and none of them can forget to.
+app.use("/api/*", (c, next) =>
+  c.req.path.startsWith("/api/auth") ? next() : archiveOwner(c, next),
 );
 
 app.get("/", (c) =>
@@ -38,6 +45,7 @@ app.route("/api/meta", meta);
 app.route("/api/tmdb", tmdb);
 app.route("/api/stats", stats);
 app.route("/api/users", users);
+app.route("/api/friends", friends);
 app.route("/api", data);
 
 export default app;
