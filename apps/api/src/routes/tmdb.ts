@@ -1,6 +1,5 @@
 import { Hono } from "hono";
-import type { SearchResult } from "@reelm/shared";
-import { TYPE, proxy, ttl, type TmdbSearchPage } from "@/lib/tmdb";
+import { proxy, toResults, ttl, type TmdbSearchPage } from "@/lib/tmdb";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 
@@ -9,23 +8,6 @@ const app = new Hono<{ Bindings: CloudflareBindings }>();
 // page does, in `where-to-watch.tsx`.
 const APPEND = "?append_to_response=credits,videos,external_ids,watch/providers";
 const numeric = (s: string) => /^\d+$/.test(s);
-
-/** Shaped for the add dialog — drops into POST /api/items unchanged. */
-const toResults = (d: TmdbSearchPage): SearchResult[] =>
-  (d.results ?? [])
-    .filter((r) => r.media_type === "movie" || r.media_type === "tv")
-    .map((r) => {
-      const kind = r.media_type as "movie" | "tv";
-      const date = kind === "movie" ? r.release_date : r.first_air_date;
-      return {
-        tmdbKey: `${kind}:${r.id}`,
-        type: TYPE[kind],
-        title: (kind === "movie" ? r.title : r.name) ?? "Untitled",
-        year: date ? Number(date.slice(0, 4)) || null : null,
-        posterPath: r.poster_path ?? null,
-        voteAverage: r.vote_average ?? null,
-      };
-    });
 
 app.get("/search", (c) => {
   const q = (c.req.query("q") ?? "").trim();

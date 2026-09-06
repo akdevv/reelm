@@ -209,6 +209,23 @@ export interface ItemRow extends Item {
   tags: string[];
 }
 
+/**
+ * One row of GET /api/items/watching: where you are in something you started.
+ *
+ * Specials (season 0) are trackable but never counted here — a show is not "1 of 27"
+ * because somebody logged a Christmas episode.
+ */
+export interface WatchingRow extends ItemRow {
+  /** Distinct episodes logged against known seasons. A film in progress is 0. */
+  watched: number;
+  /** Episodes the show is known to have. 0 when TMDB has no seasons for it. */
+  total: number;
+  /** The first episode with nothing logged against it, or null for a film. */
+  next: { season: number; episode: number } | null;
+  /** When you last logged an episode. Null when the row was set to watching by hand. */
+  lastAt: string | null;
+}
+
 /** GET /api/items/:id. */
 export interface ItemDetail extends Item {
   meta: Meta | null;
@@ -293,4 +310,14 @@ export interface SearchResult {
   year: number | null;
   posterPath: string | null;
   voteAverage: number | null;
+}
+
+/**
+ * One shelf of GET /api/reccs: titles you don't have, and the title of yours they came
+ * from. `seed` is null on the fallback shelf, where nothing of yours was involved and
+ * saying otherwise would be a lie.
+ */
+export interface ReccRow {
+  seed: { id: number; title: string } | null;
+  titles: SearchResult[];
 }
