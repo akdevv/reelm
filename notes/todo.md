@@ -3,7 +3,7 @@
 What is next, in the order I would build it. Each item says what already exists, so nobody
 re-reads the code to find out.
 
-Nothing here is started. Friends shipped in PR #5.
+Friends shipped in PR #5. Lists and where-to-watch shipped on `feat/lists-and-providers`.
 
 ---
 
@@ -43,25 +43,24 @@ Answer that before planning anything here.
 
 ---
 
-## 3. Custom lists, shared
+## 3. Custom lists, shared — shipped
 
-Lists a person makes by hand. "Best of 2026", "Comfort films", "Watch with Sam". Other
-people can add to them.
+Built on `feat/lists-and-providers`. What the open questions came out as:
 
-Open questions:
+- **Who can join.** Nobody joins. A list carries an `open` flag; when it is on, every
+  accepted friend can add to it. No membership table, no second invite flow. A per-list
+  crew is the upgrade if one is ever actually wanted.
+- **A title nobody has archived.** Yes. `list_entry` points at a `tmdb_key`, and the add
+  route ingests meta if it is missing, so a list draws posters for titles no account
+  holds. It also means a friend's entry resolves on your side — item ids are per-user.
+- **Visibility.** `private` or `friends`. No public: every route today needs a session,
+  and public means an unauthenticated read path plus a share-link story.
+- **Removing somebody else's addition.** The owner can remove anything; a collaborator
+  only what they added, which is what `added_by` is for.
 
-- Who can join a list? Accepted friends only, which reuses the friendship table, or anyone
-  by handle, which needs its own membership table and invites.
-- Can a list hold a title that is not in anybody's archive? If yes, a list row points at a
-  `tmdb_key` rather than an `item`.
-- Is a list public, private, or friends-only? That is a third visibility rule after items
-  and profiles.
-- Can a collaborator remove somebody else's addition?
-
-Size: medium. The table is small. The permission questions are the work.
-
-Lists and reccs feed each other. A list is a strong signal about taste, and reccs can
-suggest what to add to one.
+Where it lives: `/lists`, `/lists/:id`, a Lists link in the navbar, a Lists button on a
+friend's profile, and "Add to a list" in the title page's menu. `apps/api/src/routes/lists.ts`
+is the whole API; `apps/api/test/lists.test.ts` covers the permission questions.
 
 ---
 
@@ -89,26 +88,22 @@ Size: medium. Next-episode is the piece everything else hangs off.
 
 ---
 
-## 5. Where to watch
+## 5. Where to watch — shipped
 
-Netflix, Prime, and so on, per title, per country.
+Providers ride `append_to_response` on the calls `src/routes/tmdb.ts` already makes, so
+there is no new endpoint and no second round trip. How the open questions came out:
 
-TMDB gives this through `/movie/{id}/watch/providers` and the same path for tv. The data is
-JustWatch's, and TMDB's terms say a link back to JustWatch has to appear with it.
+- **Stored or live.** Live, edge-cached with the rest of the payload. Nothing is written
+  to D1, so nothing goes stale. That leaves the archive filter unbuilt — see below.
+- **Country.** Guessed from the browser locale, then the US, then whatever the title has,
+  with a picker in the section that remembers the choice in `localStorage`. No column on
+  the user row until a second surface needs the same answer.
+- **JustWatch.** TMDB's terms require the link, so the section renders nothing at all
+  without one.
 
-What exists: the TMDB proxy in `src/routes/tmdb.ts` and the meta ingest in `src/lib/meta.ts`,
-which already uses `append_to_response`. Providers can ride along on the calls we make now.
-
-Open questions:
-
-- Store providers in `meta`, or fetch live? They change often, so a stored copy goes stale.
-  A daily cache is probably the answer.
-- Which country? Providers differ per region. Guess from the request, or ask once and keep
-  it on the user row.
-- Only on a title page, or as a filter on the archive? "What on my watchlist is on Netflix
-  tonight" is the useful version, and it needs the stored copy.
-
-Size: small to medium, if providers ride the existing ingest.
+Still open: **"what on my watchlist is on Netflix tonight."** That needs a stored copy —
+a `meta_provider` table filled at ingest and refreshed daily — and it is the version worth
+building next if the title-page block turns out to get used.
 
 ---
 
