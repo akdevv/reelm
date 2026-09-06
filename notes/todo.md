@@ -3,34 +3,35 @@
 What is next, in the order I would build it. Each item says what already exists, so nobody
 re-reads the code to find out.
 
-Friends shipped in PR #5. Lists and where-to-watch shipped on `feat/lists-and-providers`.
+Friends shipped in PR #5. Lists, where-to-watch and reccs shipped on
+`feat/lists-and-providers`.
 
 ---
 
-## 1. Reccs
+## 1. Reccs — shipped
 
-A real recc engine, not a rail bolted onto the home page.
+Shelves of "because you liked X" on the home page, built on TMDB's own
+`/recommendations` rather than on anything we compute. How the open questions came out:
 
-Signals already in the database:
+- **Per request, not a nightly job.** Three TMDB calls, each edge-cached for a month
+  because the answer is public data. No cron trigger, no table.
+- **Cold start** falls back to `/trending/all/week`, labelled "Popular this week" rather
+  than dressed up as taste.
+- **It explains itself**, which is why there are three narrow shelves instead of one
+  merged ranked one. A shelf headed "Because you liked Parasite" is exactly true.
+- **Where it lives:** the home page only. `GET /api/reccs` would serve a `/reccs` page
+  unchanged if one is ever wanted.
 
-- your scores, likes and tags
-- `meta_genre` and `meta_keyword`, filled in per title at ingest. The strongest content
-  signal we have, and nothing reads them yet
-- your watch history, including how far into a show you got before stopping
-- friends' scores, now that those rows are readable
-- TMDB's own similar and recommended lists, for an archive too empty to learn from
+Clicking a poster opens the title rather than filing it. `/discover/film/:tmdbId` is the
+title page with no archive row behind it — `TitlePage` takes a `preview` flag and builds
+what it reads from TMDB's payload, so there is no second page and no new endpoint.
 
-Open questions:
+`meta_genre`, `meta_keyword` and friends' scores are all still unread by this, and the
+`rec_feedback` table in [data-shape.md](./data-shape.md) §9.4 is still unbuilt.
 
-- Computed per request, or a nightly job writing a table? Per request is simple and gets
-  slow. A job needs a Cron Trigger and somewhere to put the rows.
-- Cold start. A new account has nothing to learn from. Fall back to TMDB, or to what
-  friends rated highly?
-- Does a recc explain itself? "Because you liked Parasite" is a different data shape than
-  a bare ranked list.
-- Where does it live? Its own page, a home shelf, or both.
-
-Size: large. This is the one that needs a design pass before any code.
+Where it could go next, in the order I would do it: seeds picked across genres rather than
+by score, if the shelves start looking repetitive; friends' scores as a second source; the
+`rec_feedback` table the first time somebody complains about seeing the same film twice.
 
 ---
 
