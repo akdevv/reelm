@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { ListInput } from "@reelm/shared";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { LuLibrary, LuPlus } from "react-icons/lu";
+import { LuPlus } from "react-icons/lu";
 
-import StateShell, { Badge } from "@/components/common/state-shell";
+import Chocolates from "@/components/common/illustrations/chocolates";
+import OwnerBar from "@/components/common/owner-bar";
+import StateShell from "@/components/common/state-shell";
 import ListCard from "@/components/lists/list-card";
 import ListDialog from "@/components/lists/list-dialog";
 import { Button } from "@/components/ui/button";
@@ -48,46 +50,58 @@ export default function Lists() {
   };
 
   return (
-    <section className="mx-auto max-w-6xl">
+    <section className="mx-auto max-w-2xl">
       <title>{mine ? "Lists | Reelm." : `@${user}'s lists | Reelm.`}</title>
       <meta
         name="description"
-        content="Lists you keep by hand — a season's best, the comfort watches, the ones to get to."
+        content="Lists you keep by hand. A season's best, the comfort watches, the ones to get to."
       />
 
-      <header className="flex items-baseline justify-between gap-4">
-        <h1 className="font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
-          {mine ? "Lists" : `@${user}'s lists`}
-          <span className="text-accent-text">.</span>
-        </h1>
+      {mine ? (
+        <header className="flex items-baseline justify-between gap-4">
+          <h1 className="font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
+            Lists<span className="text-accent-text">.</span>
+          </h1>
 
-        {mine && (
           <Button size="sm" onClick={() => setMaking(true)}>
             <LuPlus size={14} strokeWidth={2.4} aria-hidden="true" />
             New list
           </Button>
-        )}
-      </header>
+        </header>
+      ) : (
+        // Somebody else's shelf is headed the way their archive is: their face, their
+        // name, and the way back to them.
+        <OwnerBar
+          handle={user!}
+          facts={lists.data ? `${rows.length} ${rows.length === 1 ? "list" : "lists"}` : null}
+        />
+      )}
 
       {lists.loading && !lists.data ? (
-        <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-9 border-t border-line-soft">
           {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-64 rounded-md" />
+            <div key={i} className="flex items-center gap-4 border-b border-line-soft py-3.5">
+              <Skeleton className="aspect-2/3 w-19 flex-none rounded-[5px]" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="mt-3 h-2.5 w-28" />
+              </div>
+            </div>
           ))}
         </div>
       ) : rows.length ? (
-        <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((list) => (
-            <ListCard key={list.id} list={list} mine={mine} />
+        <ul className="mt-9 border-t border-line-soft">
+          {rows.map((list, index) => (
+            <ListCard key={list.id} list={list} mine={mine} index={index} />
           ))}
-        </div>
+        </ul>
       ) : (
         <StateShell
-          art={<Badge icon={<LuLibrary size={20} strokeWidth={1.8} />} />}
-          title={mine ? "No lists yet" : "Nothing shared"}
+          art={<Chocolates />}
+          title={mine ? "An empty box" : "Nothing shared"}
           hint={
             mine
-              ? "A list is a shelf you fill by hand — a year's best, the comfort watches, what to get to next. It can hold titles you have never archived."
+              ? "A list is a box of chocolates. A year's best, the comfort watches, what to get to next. Make one and start filling it."
               : `@${user} keeps no list you can read. A private list stays private, friends or not.`
           }
         >

@@ -141,6 +141,9 @@ export default function AddTitlesDialog({
             error={errorMessage ?? error}
             activeIndex={activeIndex}
             disabled={!!adding}
+            // A list holds titles you have never archived, so nothing here is "already
+            // yours" — what the list already holds is filtered out above instead.
+            owned={{}}
             onHover={setCursor}
             onPick={(result) => void pick(result)}
           />

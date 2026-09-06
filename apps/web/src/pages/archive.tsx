@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import {
   AddTitleDialog,
@@ -17,8 +17,8 @@ import {
   type ArchiveQuery,
   type View,
 } from "@/components/archive";
-import { itemPath, profilePath } from "@/lib/paths";
-import { SECTION_LINK } from "@/components/ui/section";
+import OwnerBar from "@/components/common/owner-bar";
+import { itemPath } from "@/lib/paths";
 import { useArchiveItems } from "@/lib/use-archive-items";
 
 export default function Archive() {
@@ -71,15 +71,9 @@ export default function Archive() {
       />
 
       {user && (
-        <header className="mb-1 flex items-baseline gap-3">
-          <h1 className="font-display text-[32px] leading-none text-ink max-sm:text-[26px]">
-            @{user}
-            <span className="text-accent-text">.</span>
-          </h1>
-          <Link to={profilePath(user)} className={SECTION_LINK}>
-            Their profile
-          </Link>
-        </header>
+        <div className="mb-6 max-sm:mb-5">
+          <OwnerBar handle={user} />
+        </div>
       )}
 
       <Toolbar

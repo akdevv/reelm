@@ -38,6 +38,14 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
   const results = data ?? [];
   const activeIndex = cursor < results.length ? cursor : 0;
 
+  // Which of these are already yours. Asked per page of results, so the answer stays
+  // small however big the archive is, and it never blocks the list from rendering.
+  const keys = results.map((result) => result.tmdbKey).join(",");
+  const { data: owned } = useApi(
+    (signal) => api.items.have(keys ? keys.split(",") : [], signal),
+    [keys],
+  );
+
   useEffect(() => () => clearTimeout(debounceTimerRef.current), []);
 
   const handleClose = () => {
@@ -63,7 +71,7 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
   };
 
   const handlePick = (result: SearchResult) => {
-    if (saving) return;
+    if (saving || owned?.[result.tmdbKey]) return;
     setErrorMessage(null);
     setPicked(result);
   };
@@ -173,6 +181,7 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
               error={errorMessage ?? error}
               activeIndex={activeIndex}
               disabled={saving}
+              owned={owned ?? {}}
               onHover={setCursor}
               onPick={handlePick}
             />

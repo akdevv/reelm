@@ -1,74 +1,152 @@
 import type { ListRow } from "@reelm/shared";
 import { Link } from "react-router";
-import { LuLock, LuUsers } from "react-icons/lu";
+import { LuChevronRight, LuLock, LuUsers } from "react-icons/lu";
 
-import Poster from "@/components/common/poster";
+import Chocolates from "@/components/common/illustrations/chocolates";
+import { posterUrl } from "@/lib/api";
+import { since } from "@/lib/date";
 import { listPath } from "@/lib/paths";
 
 /**
- * A list as a stack of what is in it. Four posters at most — the cover says what kind of
- * thing the list collects, and the count says how much of it there is.
+ * How the covers divide the square, by how many there are.
  *
- * An empty list still draws its slot rather than collapsing, so a page of lists stays a
- * grid instead of a ragged column.
+ * One fills it; two split it down the middle; three give the newest the full left half
+ * and stack the others beside it; four take a quarter each. Every case fills the tile, so
+ * a list of one and a list of forty are the same object on the shelf.
  */
-export default function ListCard({ list, mine }: { list: ListRow; mine: boolean }) {
-  const posters = list.posters.slice(0, 4);
+const CELLS: Record<number, string[]> = {
+  1: ["col-span-2 row-span-2"],
+  2: ["row-span-2", "row-span-2"],
+  3: ["row-span-2", "", ""],
+  4: ["", "", "", ""],
+};
+
+/**
+ * One list: what is in it, what it is called, and the facts that decide whether you open
+ * it — who else can get in, how much is there, and when it last moved.
+ */
+export default function ListCard({
+  list,
+  mine,
+  index = 0,
+}: {
+  list: ListRow;
+  mine: boolean;
+  index?: number;
+}) {
+  const updated = since(list.updatedAt);
 
   return (
-    <Link
-      to={listPath(list.id)}
-      className="group flex flex-col rounded-md border border-line-soft p-3 outline-none transition-[border-color,background-color] duration-150 ease-out hover:border-line hover:bg-raised/30 focus-visible:ring-2 focus-visible:ring-accent/50"
+    <li
+      className="animate-[rise_260ms_var(--ease-out)_backwards] border-b border-line-soft"
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
-      <div className="flex gap-1.5">
-        {posters.length ? (
-          posters.map((path, index) => (
-            <Poster
-              key={`${path}-${index}`}
-              path={path}
-              title={list.name}
-              size="w185"
-              monogram="text-[15px]"
-              className="min-w-0 flex-1 rounded-[5px] ring-1 ring-ink/8"
-            />
-          ))
-        ) : (
-          <div className="flex aspect-2/3 w-full items-center justify-center rounded-[5px] border border-dashed border-line-soft text-[12px] text-ink-3">
-            Nothing in it yet
-          </div>
-        )}
-      </div>
+      <Link
+        to={listPath(list.id)}
+        className="group -mx-3 flex items-center gap-5 rounded-sm px-3 py-3.5 outline-none transition-colors duration-150 ease-out hover:bg-raised/30 focus-visible:bg-raised/30 max-sm:gap-4"
+      >
+        <Mosaic list={list} />
 
-      <div className="mt-3 flex items-baseline justify-between gap-3">
-        <h3 className="min-w-0 truncate text-[14px] font-medium tracking-[-0.01em] text-ink">
-          {list.name}
-        </h3>
-        <span className="flex-none font-mono text-[11px] text-ink-3 tabular-nums">
-          {list.count}
+        <span className="min-w-0 flex-1">
+          {/* The display face: a list is a named thing, like the page it sits on. */}
+          <span className="block truncate font-display text-[23px] leading-tight text-ink transition-colors duration-150 ease-out group-hover:text-accent-text group-focus-visible:text-accent-text">
+            {list.name}
+          </span>
+
+          <span className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            {/* Who can get in is a different kind of fact from how many and how long ago,
+                so it stops being a third clause in a run of grey mono and becomes a mark
+                of its own. */}
+            {/* On your own shelf, who can get in. On somebody else's, the header already
+                names them, so the only fact left worth a mark is whether you can add. */}
+            {(mine || list.open) && (
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-line-soft bg-raised/50 py-0.5 pr-2 pl-1.5 text-[11px] leading-5 text-ink-2">
+                {mine && list.visibility !== "friends" ? (
+                  <LuLock size={11} strokeWidth={2} aria-hidden="true" className="text-ink-3" />
+                ) : (
+                  <LuUsers size={11} strokeWidth={2} aria-hidden="true" className="text-ink-3" />
+                )}
+                {mine ? scope(list, mine) : "You can add"}
+              </span>
+            )}
+
+            <span className="flex items-center gap-2 font-mono text-[11px] leading-none text-ink-3">
+              <span className="flex-none tabular-nums">
+                {list.count} {list.count === 1 ? "title" : "titles"}
+              </span>
+
+              {updated && (
+                // Rule and stamp hide together: on a phone the rule alone was left dangling.
+                <span className="flex min-w-0 items-center gap-2 max-sm:hidden">
+                  <Rule />
+                  {/* Which list is still alive — the one thing a shelf cannot show you. */}
+                  <span className="truncate">{updated}</span>
+                </span>
+              )}
+            </span>
+          </span>
+
+          {list.note && (
+            <span className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-ink-3 max-sm:line-clamp-1">
+              {list.note}
+            </span>
+          )}
         </span>
-      </div>
 
-      {list.note && <p className="mt-1 line-clamp-1 text-[12.5px] text-ink-3">{list.note}</p>}
-
-      <p className="mt-2 flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">
-        {/* Whose it is comes first on somebody else's page; on yours it is always yours,
-            so the scope is the only fact worth the room. */}
-        {mine ? (
-          list.visibility === "friends" ? (
-            <>
-              <LuUsers size={11} strokeWidth={2} aria-hidden="true" />
-              {list.open ? "Friends can add" : "Friends"}
-            </>
-          ) : (
-            <>
-              <LuLock size={11} strokeWidth={2} aria-hidden="true" />
-              Only me
-            </>
-          )
-        ) : (
-          `@${list.owner.handle}`
-        )}
-      </p>
-    </Link>
+        <LuChevronRight
+          size={16}
+          strokeWidth={2}
+          aria-hidden="true"
+          className="flex-none text-ink-3 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:hidden"
+        />
+      </Link>
+    </li>
   );
 }
+
+/**
+ * The covers, quartered into one square. Not `Poster`: that object is a 2:3 sheet with a
+ * monogram behind it, and these are square crops with nothing behind them.
+ */
+function Mosaic({ list }: { list: ListRow }) {
+  const covers = list.posters.filter(Boolean).slice(0, 4) as string[];
+  const layout = CELLS[covers.length] ?? [];
+
+  return (
+    <span
+      className={`relative grid size-26 flex-none grid-cols-2 grid-rows-2 gap-px overflow-hidden rounded-[7px] transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transition-none max-sm:size-22 ${
+        covers.length
+          ? "bg-line-soft shadow-card ring-1 ring-ink/10"
+          : "border border-dashed border-line-soft"
+      }`}
+    >
+      {covers.length ? (
+        covers.map((path, position) => (
+          <img
+            key={`${path}-${position}`}
+            src={posterUrl(path, "w185") ?? undefined}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={`size-full bg-raised object-cover ${layout[position] ?? ""}`}
+          />
+        ))
+      ) : (
+        // An empty list should recede, not shout — and it gets the same box the empty
+        // state does, so the joke reads at both sizes.
+        <span className="col-span-2 row-span-2 grid place-items-center bg-canvas">
+          <Chocolates compact className="w-18 opacity-55" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+const Rule = () => <span aria-hidden="true" className="h-2.5 w-px flex-none bg-ink-3/35" />;
+
+/** Who else can get in. Only ever asked about your own lists. */
+const scope = (list: ListRow, mine: boolean) => {
+  if (!mine) return `@${list.owner.handle}`;
+  if (list.visibility !== "friends") return "Only you";
+  return list.open ? "Friends can add" : "Friends can read";
+};
