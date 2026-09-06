@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { LuLogOut, LuUser } from "react-icons/lu";
 import { SiGithub } from "react-icons/si";
 
@@ -134,11 +134,13 @@ export default function Navbar() {
             </MenuItem>
           </Popover>
         ) : (
+          /* The page, not the OAuth hop: a bar button that leaves for GitHub before the
+             visitor has read anything is a redirect, not a choice. */
           <Button asChild size="sm" className="ml-2">
-            <a href={api.auth.githubUrl}>
+            <Link to="/login">
               <SiGithub size={14} aria-hidden="true" />
               Sign in
-            </a>
+            </Link>
           </Button>
         ))}
     </header>
