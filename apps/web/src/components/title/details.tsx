@@ -97,9 +97,12 @@ export default function Details({
           </>
         )}
 
-        <Fact label="Added" wide>
-          {date(detail.addedAt)}
-        </Fact>
+        {/* A preview carries no added date, because it is not added. */}
+        {detail.addedAt && (
+          <Fact label="Added" wide>
+            {date(detail.addedAt)}
+          </Fact>
+        )}
       </dl>
     </Section>
   );

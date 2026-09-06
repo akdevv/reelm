@@ -13,6 +13,14 @@ export const titlePath = (type: ItemType | string, id: number, user?: string) =>
 export const itemPath = (item: Pick<ItemRow, "id" | "type">, user?: string) =>
   titlePath(item.type, item.id, user);
 
+/**
+ * A title nobody has archived — a recc, most of the time. Keyed by TMDB's id rather than
+ * an item id, because there is no item: `/archive/...` is where your rows live, and this
+ * is explicitly not one of them.
+ */
+export const discoverPath = (type: ItemType | string, tmdbId: string | number) =>
+  `/discover/${type === "show" ? "show" : "film"}/${tmdbId}`;
+
 /** A person's page. One place decides it, so the navbar and a profile link agree. */
 export const profilePath = (handle: string) => `/u/${handle}`;
 

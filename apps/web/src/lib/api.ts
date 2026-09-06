@@ -18,6 +18,7 @@ import type {
   Meta,
   MetaSeason,
   Page,
+  ReccRow,
   SearchResult,
   Sort,
   Stats,
@@ -26,6 +27,7 @@ import type {
   UserProfile,
   Watch,
   WatchInput,
+  WatchingRow,
 } from "@reelm/shared";
 import type { TmdbSeason, TmdbTitle } from "@/lib/tmdb";
 
@@ -113,6 +115,17 @@ export const api = {
       request<Page<ItemRow>>("/items", { query, signal }),
     get: (id: number, signal?: AbortSignal, user?: string) =>
       request<ItemDetail>(`/items/${id}`, { query: { user }, signal }),
+    /** `tmdbKey -> item id` for the ones you already have. Asked per page of results. */
+    have: (keys: string[], signal?: AbortSignal) =>
+      keys.length
+        ? request<Record<string, number>>("/items/have", {
+            query: { keys: keys.join(",") },
+            signal,
+          })
+        : Promise.resolve({} as Record<string, number>),
+    /** What you are part-way through, with where you are in it. */
+    watching: (limit?: number, signal?: AbortSignal) =>
+      request<WatchingRow[]>("/items/watching", { query: { limit }, signal }),
     tags: (signal?: AbortSignal, user?: string) =>
       request<{ itemId: number; tag: string }[]>("/items/tags", { query: { user }, signal }),
     create: (input: ItemInput) => request<Item>("/items", { method: "POST", body: input }),
@@ -180,6 +193,10 @@ export const api = {
         method: "DELETE",
       }),
   },
+
+  /** Shelves of titles you don't have, one per loved title of yours they came from. */
+  reccs: (rows?: number, signal?: AbortSignal) =>
+    request<ReccRow[]>("/reccs", { query: { rows }, signal }),
 
   // The route understands "all" as well as a single status, and defaults to "watched".
   stats: (status?: Status | "all" | "", signal?: AbortSignal, user?: string) =>
