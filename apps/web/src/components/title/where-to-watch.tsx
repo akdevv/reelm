@@ -1,7 +1,8 @@
 import { LuArrowUpRight, LuMonitorPlay } from "react-icons/lu";
 
-import Skeleton from "@/components/ui/skeleton";
 import Section from "@/components/ui/section";
+import Skeleton from "@/components/ui/skeleton";
+import { CAPTION } from "@/components/ui/label";
 import { tmdbImage, type CountryProviders, type TmdbTitle, type WatchProvider } from "@/lib/tmdb";
 
 /**
@@ -11,29 +12,10 @@ import { tmdbImage, type CountryProviders, type TmdbTitle, type WatchProvider } 
  */
 const COUNTRY = "IN";
 
-/**
- * Streaming first, because it is the only row that answers "can I watch this tonight"
- * without paying. Free and ad-supported sit with it — they are the same answer with a
- * different price of admission.
- */
-const ROWS = [
-  { label: "Stream", keys: ["flatrate", "free", "ads"] },
-  { label: "Rent", keys: ["rent"] },
-  { label: "Buy", keys: ["buy"] },
-] as const satisfies { label: string; keys: (keyof CountryProviders)[] }[];
+/** Free, ad-supported and subscription are one answer: it is included where you already are. */
+const STREAM = ["flatrate", "free", "ads"] as const;
 
-/**
- * A service the title is on. Named, not just marked: half these logos are a wordless
- * glyph, and a lone sticker in the rail is a guessing game.
- *
- * Every one is a link to the same JustWatch page, because that is where the prices and
- * the actual "play" live — the block is a way out to them, not a display case.
- */
-const PILL =
-  "group flex min-w-0 items-center gap-2 rounded-sm border border-line-soft bg-raised/50 py-1 pr-2.5 pl-1 outline-none transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.98] motion-reduce:transition-none";
-
-/** How many fit before the rail turns into a wall. The rest are one line of type. */
-const SHOWN = 5;
+const KINDS = { rent: "Rent", buy: "Buy" } as const;
 
 const gather = (country: CountryProviders, keys: readonly (keyof CountryProviders)[]) => {
   const seen = new Map<number, WatchProvider>();
@@ -42,13 +24,35 @@ const gather = (country: CountryProviders, keys: readonly (keyof CountryProvider
       if (!seen.has(provider.provider_id)) seen.set(provider.provider_id, provider);
     }
   }
-  // TMDB's own order puts the ones people actually use first.
+  // TMDB's own priority puts the ones people actually use at the top.
   return [...seen.values()].sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99));
 };
 
 /**
- * Where a title is streaming, per country — JustWatch's data, by way of TMDB, riding the
- * same call the rest of the page already makes.
+ * Rent and buy are the same few shops nearly every time — Apple, Google, YouTube, Amazon
+ * — so listing them twice spent half the rail saying one thing. They merge into a single
+ * line of marks, each carrying which of the two it offers.
+ */
+function paidAt(country: CountryProviders) {
+  const offers = new Map<number, { provider: WatchProvider; how: string[] }>();
+  for (const key of ["rent", "buy"] as const) {
+    for (const provider of country[key] ?? []) {
+      const found = offers.get(provider.provider_id) ?? { provider, how: [] };
+      found.how.push(KINDS[key]);
+      offers.set(provider.provider_id, found);
+    }
+  }
+  return [...offers.values()].sort(
+    (a, b) => (a.provider.display_priority ?? 99) - (b.provider.display_priority ?? 99),
+  );
+}
+
+/**
+ * Where a title is streaming — JustWatch's data, by way of TMDB, riding the same call the
+ * rest of the page already makes.
+ *
+ * Streaming is the only part that gets names: it answers "can I watch this tonight", and
+ * it is a short list. Renting is a shop you know by its mark, so it is a line of marks.
  *
  * The link back to JustWatch is not decoration: TMDB's terms of use require it wherever
  * this data appears, which is why the block renders nothing at all without one.
@@ -63,96 +67,107 @@ export default function WhereToWatch({
   if (loading && !tmdb) {
     return (
       <Section title="Where to watch" icon={<LuMonitorPlay size={14} strokeWidth={2} />}>
-        <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
-          <Skeleton className="h-9 w-full rounded-sm" />
-          <Skeleton className="h-9 w-4/5 rounded-sm" />
+        <div className="flex flex-col gap-2.5 border-t border-line-soft pt-3">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-6 w-28" />
         </div>
       </Section>
     );
   }
 
   const country = tmdb?.["watch/providers"]?.results?.[COUNTRY];
-  const rows = ROWS.map((row) => ({
-    ...row,
-    providers: country ? gather(country, row.keys) : [],
-  })).filter((row) => row.providers.length > 0);
+  if (!country?.link) return null;
 
-  // Nothing streaming in India, or no JustWatch link to credit: the block does not appear.
-  if (!country?.link || !rows.length) return null;
+  const streaming = gather(country, STREAM);
+  const paid = paidAt(country);
+  if (!streaming.length && !paid.length) return null;
+
+  // "Rent", "Buy" or "Rent or buy" — off what is actually on offer, never assumed.
+  const paidLabel = [...new Set(paid.flatMap((offer) => offer.how))].join(" or ");
 
   return (
     <Section
       title="Where to watch"
       icon={<LuMonitorPlay size={14} strokeWidth={2} />}
-      // The country belongs in the heading: it is the one condition the whole block is
-      // true under, and it says so once instead of per row.
+      // The country is one condition over the whole block, so it is said once, up here.
       aside={<span className="font-mono text-[11px] text-ink-3">India</span>}
     >
-      <dl className="flex flex-col gap-4">
-        {rows.map((row) => {
-          const shown = row.providers.slice(0, SHOWN);
-          const rest = row.providers.length - shown.length;
+      <div className="border-t border-line-soft pt-2.5">
+        {streaming.length > 0 && (
+          <ul className="-mx-2 flex flex-col">
+            {streaming.map((provider) => (
+              <li key={provider.provider_id}>
+                <a
+                  href={country.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-2.5 rounded-[6px] px-2 py-1.5 outline-none transition-colors duration-150 ease-out hover:bg-raised/60 focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  <Logo provider={provider} />
+                  <span className="min-w-0 truncate text-[13px] text-ink-2 transition-colors duration-150 ease-out group-hover:text-ink">
+                    {provider.provider_name}
+                  </span>
+                  <LuArrowUpRight
+                    size={12}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                    className="ml-auto flex-none text-ink-3 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
 
-          return (
-            <div key={row.label} className="border-t border-line-soft pt-3">
-              <dt className="font-mono text-[10px] tracking-[0.11em] text-ink-3 uppercase">
-                {row.label}
-              </dt>
+        {paid.length > 0 && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${
+              // Ruled off from the streaming list only when there is one to rule off.
+              streaming.length ? "mt-2.5 border-t border-line-soft pt-3" : ""
+            }`}
+          >
+            <span className={CAPTION}>{paidLabel}</span>
 
-              {/* One to a line: the rail is 320px, and two columns cut "Amazon Prime
-                  Video" in half — the name is the whole point of naming them. */}
-              <dd className="mt-2.5 flex flex-col gap-1.5">
-                {shown.map((provider) => (
-                  <a
-                    key={provider.provider_id}
-                    href={country.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={PILL}
-                  >
-                    <Logo provider={provider} />
-                    <span className="min-w-0 truncate text-[12.5px] text-ink-2 transition-colors duration-150 ease-out group-hover:text-ink">
-                      {provider.provider_name}
-                    </span>
-                  </a>
-                ))}
-
-                {rest > 0 && (
-                  <a
-                    href={country.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center rounded-sm px-2.5 py-1 font-mono text-[11px] text-ink-3 outline-none transition-colors duration-150 ease-out hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50"
-                  >
-                    +{rest} more
-                  </a>
-                )}
-              </dd>
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {paid.map(({ provider, how }) => (
+                <a
+                  key={provider.provider_id}
+                  href={country.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`${provider.provider_name} — ${how.join(" or ").toLowerCase()}`}
+                  aria-label={`${provider.provider_name}, ${how.join(" or ").toLowerCase()}`}
+                  className="rounded-[7px] p-1 opacity-75 max-sm:p-1.5 outline-none transition-opacity duration-150 ease-out hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none"
+                >
+                  {/* The link is labelled, so the mark inside it is decoration. */}
+                  <Logo provider={provider} />
+                </a>
+              ))}
             </div>
-          );
-        })}
-      </dl>
+          </div>
+        )}
+      </div>
 
       {/* Required by TMDB, and useful anyway — the prices live on the other end. */}
       <a
         href={country.link}
         target="_blank"
         rel="noreferrer"
-        className="group mt-4 inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.11em] text-ink-3/80 uppercase outline-none transition-colors duration-150 ease-out hover:text-ink focus-visible:text-ink"
+        className="group mt-3 inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.11em] text-ink-3/70 uppercase outline-none transition-colors duration-150 ease-out hover:text-ink-3 focus-visible:text-ink-3"
       >
         Data by JustWatch
         <LuArrowUpRight
-          size={10}
+          size={9}
           strokeWidth={2.4}
           aria-hidden="true"
-          className="flex-none opacity-55 transition-[opacity,transform] duration-150 ease-out group-hover:-translate-y-px group-hover:translate-x-px group-hover:opacity-100"
+          className="flex-none transition-transform duration-150 ease-out group-hover:-translate-y-px group-hover:translate-x-px motion-reduce:transition-none"
         />
       </a>
     </Section>
   );
 }
 
-/** The service's own mark — how anyone recognises it before they read the name. */
+/** The service's own mark. Decoration — the row or the link beside it does the naming. */
 function Logo({ provider }: { provider: WatchProvider }) {
   const src = tmdbImage(provider.logo_path, "w92");
 
@@ -162,12 +177,12 @@ function Logo({ provider }: { provider: WatchProvider }) {
       alt=""
       loading="lazy"
       decoding="async"
-      className="size-7 flex-none rounded-[6px] object-cover ring-1 ring-ink/10"
+      className="size-6 flex-none rounded-[5px] object-cover ring-1 ring-ink/10"
     />
   ) : (
     <span
       aria-hidden="true"
-      className="grid size-7 flex-none place-items-center rounded-[6px] bg-line font-mono text-[11px] text-ink-2"
+      className="grid size-6 flex-none place-items-center rounded-[5px] bg-line font-mono text-[10px] text-ink-2"
     >
       {provider.provider_name.slice(0, 1)}
     </span>
