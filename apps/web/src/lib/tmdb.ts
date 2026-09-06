@@ -220,36 +220,3 @@ export function keyCrew(title: TmdbTitle | null) {
     .filter((job) => byJob.has(job))
     .map((job) => ({ job, names: byJob.get(job)! }));
 }
-
-/** Every country TMDB has an answer for, sorted by name rather than by code. */
-export const providerCountries = (tmdb: TmdbTitle | null) =>
-  Object.keys(tmdb?.["watch/providers"]?.results ?? {}).sort((a, b) =>
-    countryName(a).localeCompare(countryName(b)),
-  );
-
-const REGIONS = new Intl.DisplayNames(undefined, { type: "region" });
-
-/** "GB" -> "United Kingdom". Falls back to the code for anything Intl doesn't know. */
-export const countryName = (code: string) => {
-  try {
-    return REGIONS.of(code) ?? code;
-  } catch {
-    return code;
-  }
-};
-
-/**
- * Where the viewer probably is: the region on their locale, then the US, then whatever
- * the title has. A guess is enough — the picker is right there, and the choice sticks.
- *
- * ponytail: no country column on the user row. Add one when a second surface needs the
- * same answer, or when the guess is wrong often enough to be worth a round trip.
- */
-export function guessCountry(available: string[]) {
-  const region = new Intl.Locale(navigator.language).region ?? "";
-  return available.includes(region)
-    ? region
-    : available.includes("US")
-      ? "US"
-      : (available[0] ?? "");
-}

@@ -1,36 +1,15 @@
-import { useState } from "react";
 import { LuArrowUpRight, LuMonitorPlay } from "react-icons/lu";
 
 import Skeleton from "@/components/ui/skeleton";
 import Section from "@/components/ui/section";
-import {
-  countryName,
-  guessCountry,
-  providerCountries,
-  tmdbImage,
-  type CountryProviders,
-  type TmdbTitle,
-  type WatchProvider,
-} from "@/lib/tmdb";
+import { tmdbImage, type CountryProviders, type TmdbTitle, type WatchProvider } from "@/lib/tmdb";
 
-/** The country you last looked at, so the picker is answered once and not per title. */
-const REMEMBERED = "reelm:watch-country";
-
-const read = () => {
-  try {
-    return localStorage.getItem(REMEMBERED) ?? "";
-  } catch {
-    return "";
-  }
-};
-
-const remember = (code: string) => {
-  try {
-    localStorage.setItem(REMEMBERED, code);
-  } catch {
-    // A browser with storage off still gets a working picker, just a forgetful one.
-  }
-};
+/**
+ * One country, and it is this one. TMDB answers for ~130 of them; a picker over that is
+ * a control nobody here would ever touch, so the archive names its country and shows the
+ * one answer that applies.
+ */
+const COUNTRY = "IN";
 
 /**
  * Streaming first, because it is the only row that answers "can I watch this tonight"
@@ -67,13 +46,6 @@ export default function WhereToWatch({
   tmdb: TmdbTitle | null;
   loading: boolean;
 }) {
-  const countries = providerCountries(tmdb);
-  // What was chosen on this page, if anything. The country is otherwise derived rather
-  // than stored: the payload only lands on a later render, and an effect that copied it
-  // into state would be a second source of truth for a value already in hand.
-  const [chosen, setChosen] = useState(read);
-  const picked = countries.includes(chosen) ? chosen : guessCountry(countries);
-
   if (loading && !tmdb) {
     return (
       <Section title="Where to watch" icon={<LuMonitorPlay size={14} strokeWidth={2} />}>
@@ -86,41 +58,17 @@ export default function WhereToWatch({
     );
   }
 
-  const country = tmdb?.["watch/providers"]?.results?.[picked];
+  const country = tmdb?.["watch/providers"]?.results?.[COUNTRY];
   const rows = ROWS.map((row) => ({
     ...row,
     providers: country ? gather(country, row.keys) : [],
   })).filter((row) => row.providers.length > 0);
 
-  // No answer for this country, or no JustWatch link to credit: the block does not appear.
+  // Nothing streaming in India, or no JustWatch link to credit: the block does not appear.
   if (!country?.link || !rows.length) return null;
 
-  const change = (code: string) => {
-    setChosen(code);
-    remember(code);
-  };
-
   return (
-    <Section
-      title="Where to watch"
-      icon={<LuMonitorPlay size={14} strokeWidth={2} />}
-      aside={
-        // Native select: one control the platform draws better than we would, and there
-        // are ~90 countries in the list.
-        <select
-          aria-label="Country"
-          value={picked}
-          onChange={(event) => change(event.target.value)}
-          className="max-w-38 cursor-pointer truncate rounded-[5px] border border-line-soft bg-surface px-1.5 py-1 font-mono text-[11px] text-ink-3 outline-none transition-colors duration-150 ease-out hover:border-line hover:text-ink focus-visible:border-ink-3 [&>option]:font-sans [&>option]:text-ink"
-        >
-          {countries.map((code) => (
-            <option key={code} value={code}>
-              {countryName(code)}
-            </option>
-          ))}
-        </select>
-      }
-    >
+    <Section title="Where to watch" icon={<LuMonitorPlay size={14} strokeWidth={2} />}>
       <dl className="flex flex-col gap-3.5">
         {rows.map((row) => (
           <div key={row.label} className="border-t border-line-soft pt-2.5">
