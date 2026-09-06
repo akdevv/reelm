@@ -1,10 +1,20 @@
 import { Link } from "react-router";
-import { LuBookmark, LuChartColumn, LuCheck, LuPlay, LuPlus, LuUsers } from "react-icons/lu";
+import {
+  LuBookmark,
+  LuChartColumn,
+  LuCheck,
+  LuFlame,
+  LuPlay,
+  LuPlus,
+  LuSparkles,
+  LuUsers,
+} from "react-icons/lu";
 
 import Greeting from "@/components/home/greeting";
 import PosterRail from "@/components/home/poster-rail";
 import ResumeCards from "@/components/home/resume-card";
 import FriendsRail from "@/components/home/friends-rail";
+import ReccRail, { ReccRailSkeleton } from "@/components/home/recc-rail";
 import Spotlight from "@/components/home/spotlight";
 import TotalsRail from "@/components/home/totals-rail";
 import { Button } from "@/components/ui/button";
@@ -14,6 +24,10 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 const RAIL = 12;
+/** Nobody is halfway through eight things. More than this is a list, not a shelf. */
+const CARRY_ON = 6;
+/** Three shelves of things you have not seen is a suggestion. Ten is a storefront. */
+const RECC_ROWS = 3;
 
 const hours = (minutes: number) => Math.round(minutes / 60);
 
@@ -31,8 +45,9 @@ export default function Home() {
     [],
   );
 
+  // Not the plain grid call: this one carries how far into each show you are.
   const { data: watching, loading: watchingLoading } = useApi(
-    (signal) => api.items.list({ status: "watching", limit: RAIL, sort: "added" }, signal),
+    (signal) => api.items.watching(CARRY_ON, signal),
     [],
   );
 
@@ -46,6 +61,13 @@ export default function Home() {
     [],
   );
 
+  // Its own call, and deliberately not folded into the loading gate below: it fans out to
+  // TMDB, so the page must not sit blank behind it.
+  const { data: reccs, loading: reccsLoading } = useApi(
+    (signal) => api.reccs(RECC_ROWS, signal),
+    [],
+  );
+
   // Rows that are already open to you — the friendship was the permission, so this is a
   // read, not a second privacy question.
   const { data: feed, loading: feedLoading } = useApi(
@@ -53,7 +75,7 @@ export default function Home() {
     [],
   );
 
-  const inProgress = watching?.items ?? [];
+  const inProgress = watching ?? [];
   const onDeck = queued?.items ?? [];
   const finished = recent?.items ?? [];
 
@@ -128,10 +150,7 @@ export default function Home() {
                 </Link>
               }
             >
-              <div className="flex flex-col gap-5">
-                <Spotlight items={onDeck} />
-                <PosterRail items={onDeck.slice(0, RAIL)} loading={queuedLoading} />
-              </div>
+              <Spotlight items={onDeck} />
             </Section>
           )}
 
@@ -148,6 +167,30 @@ export default function Home() {
               <PosterRail items={finished} loading={recentLoading} />
             </Section>
           )}
+
+          {/* After your own shelves, before other people's: something to watch is only a
+              useful question once you have seen what you already owe yourself. */}
+          {reccsLoading && (
+            <Section title="Might be for you" icon={<LuSparkles size={14} strokeWidth={2} />}>
+              <ReccRailSkeleton />
+            </Section>
+          )}
+
+          {(reccs ?? []).map((row) => (
+            <Section
+              key={row.seed?.id ?? "popular"}
+              title={row.seed ? `Because you liked ${row.seed.title}` : "Popular this week"}
+              icon={
+                row.seed ? (
+                  <LuSparkles size={14} strokeWidth={2} />
+                ) : (
+                  <LuFlame size={14} strokeWidth={2} />
+                )
+              }
+            >
+              <ReccRail titles={row.titles} />
+            </Section>
+          ))}
 
           {/* Below your own shelves: what you are watching is the reason you opened the
               page, and what somebody else archived is the reason you stay on it. */}

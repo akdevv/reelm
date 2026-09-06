@@ -1,5 +1,13 @@
 import type { ItemDetail } from "@reelm/shared";
-import { LuArrowUpRight, LuDownload, LuPencil, LuPlay, LuStar, LuTrash2 } from "react-icons/lu";
+import {
+  LuArrowUpRight,
+  LuDownload,
+  LuListPlus,
+  LuPencil,
+  LuPlay,
+  LuStar,
+  LuTrash2,
+} from "react-icons/lu";
 
 import FactRow from "@/components/common/fact-row";
 import { runtime } from "@/lib/item";
@@ -35,6 +43,7 @@ export default function TitleHero({
   busy,
   onRefresh,
   onEdit,
+  onAddToList,
   onRemove,
   readOnly = false,
 }: {
@@ -45,6 +54,8 @@ export default function TitleHero({
   busy: boolean;
   onRefresh: () => void;
   onEdit: () => void;
+  /** Absent for a manual entry: a list is keyed by tmdbKey, so there is nothing to file. */
+  onAddToList?: () => void;
   onRemove: () => void;
   /** A friend's title is a reading. Nothing here writes, so nothing here is offered. */
   readOnly?: boolean;
@@ -238,6 +249,12 @@ export default function TitleHero({
                 <MenuItem icon={<LuPencil size={14} strokeWidth={2} />} onClick={onEdit}>
                   Edit your take
                 </MenuItem>
+
+                {onAddToList && (
+                  <MenuItem icon={<LuListPlus size={14} strokeWidth={2} />} onClick={onAddToList}>
+                    Add to a list
+                  </MenuItem>
+                )}
 
                 <MenuRule />
 

@@ -1,3 +1,5 @@
+import type { ItemDetail, ItemType } from "@reelm/shared";
+
 /**
  * The shape of GET /api/tmdb/movie/:id and /api/tmdb/tv/:id — TMDB's payload, passed
  * through by the worker with credits, videos and external_ids appended. Only the fields
@@ -52,6 +54,28 @@ export interface TmdbTitle {
   };
   videos?: { results?: TmdbVideo[] };
   external_ids?: { imdb_id?: string | null };
+  /** JustWatch's data, per country. Rides the same call — see `where-to-watch.tsx`. */
+  "watch/providers"?: { results?: Record<string, CountryProviders> };
+}
+
+export interface WatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+  display_priority?: number;
+}
+
+/**
+ * One country's answer. `link` is JustWatch's page for the title — TMDB's terms require
+ * it to be shown wherever this data is, so nothing here renders without it.
+ */
+export interface CountryProviders {
+  link?: string;
+  flatrate?: WatchProvider[];
+  free?: WatchProvider[];
+  ads?: WatchProvider[];
+  rent?: WatchProvider[];
+  buy?: WatchProvider[];
 }
 
 /** GET /api/tmdb/tv/:id/season/:n — the only place episode names and air dates live. */
@@ -197,4 +221,59 @@ export function keyCrew(title: TmdbTitle | null) {
   return ["Creator", ...CREW_ORDER]
     .filter((job) => byJob.has(job))
     .map((job) => ({ job, names: byJob.get(job)! }));
+}
+
+/**
+ * A TMDB payload dressed as an `ItemDetail`, for a title you have not archived.
+ *
+ * The title page reads the archive row for barely anything — a title, a year, the
+ * genres, the poster — and reads TMDB for everything else. So a page for a title you
+ * don't own needs no second endpoint and no row: it needs the same object, filled in
+ * from the payload the page was going to fetch anyway.
+ *
+ * `id` is 0 and `addedAt` is empty, and both are load-bearing. Nothing may link to item
+ * 0, and the spec sheet hides the "Added" line rather than inventing a date.
+ */
+export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): ItemDetail {
+  const date = type === "show" ? tmdb.first_air_date : tmdb.release_date;
+
+  return {
+    id: 0,
+    userId: 0,
+    tmdbKey: `${type === "show" ? "tv" : "movie"}:${tmdbId}`,
+    type,
+    title: (type === "show" ? tmdb.name : tmdb.title) ?? "Untitled",
+    year: date ? Number(date.slice(0, 4)) || null : null,
+    status: "watchlist",
+    liked: null,
+    score: null,
+    note: null,
+    addedAt: "",
+    updatedAt: "",
+    // Everything a meta row would carry, read straight off the live payload instead.
+    meta: {
+      tmdbKey: `${type === "show" ? "tv" : "movie"}:${tmdbId}`,
+      title: (type === "show" ? tmdb.name : tmdb.title) ?? "Untitled",
+      originalTitle: tmdb.original_title ?? null,
+      overview: tmdb.overview ?? null,
+      releaseDate: date ?? null,
+      posterPath: tmdb.poster_path ?? null,
+      runtime: tmdb.runtime ?? tmdb.episode_run_time?.[0] ?? null,
+      seasons: tmdb.number_of_seasons ?? null,
+      episodes: tmdb.number_of_episodes ?? null,
+      language: tmdb.original_language ?? null,
+      voteAverage: tmdb.vote_average ?? null,
+      director: null,
+      imdbId: tmdb.imdb_id ?? tmdb.external_ids?.imdb_id ?? null,
+      tmdbStatus: tmdb.status ?? null,
+      refreshedAt: "",
+    },
+    genres: (tmdb.genres ?? []).map((genre) => genre.name),
+    // Keywords are not on the append list, and a synopsis reads fine without them.
+    keywords: [],
+    tags: [],
+    seasons: [],
+    watches: [],
+    minutes: 0,
+  };
 }

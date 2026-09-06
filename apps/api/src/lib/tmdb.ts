@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { SearchResult } from "@reelm/shared";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 const DAY = 86_400;
@@ -32,7 +33,7 @@ export interface TmdbPayload {
   seasons?: { season_number: number; episode_count?: number }[];
 }
 
-interface TmdbSearchResult {
+export interface TmdbSearchResult {
   id: number;
   media_type?: string;
   title?: string;
@@ -55,6 +56,32 @@ export interface TmdbSeason {
 export type Kind = "movie" | "tv";
 
 export const TYPE = { movie: "film", tv: "show" } as const;
+
+/**
+ * One TMDB row as the add dialog and the recc shelves both want it — the shape POST
+ * /api/items takes unchanged.
+ *
+ * `kind` is passed in rather than read off the row: `media_type` is only there on the
+ * multi-search and trending endpoints, and absent on `/movie/:id/recommendations`, where
+ * the answer is simply the kind you asked about.
+ */
+export const toResult = (kind: Kind, r: TmdbSearchResult): SearchResult => {
+  const date = kind === "movie" ? r.release_date : r.first_air_date;
+  return {
+    tmdbKey: `${kind}:${r.id}`,
+    type: TYPE[kind],
+    title: (kind === "movie" ? r.title : r.name) ?? "Untitled",
+    year: date ? Number(date.slice(0, 4)) || null : null,
+    posterPath: r.poster_path ?? null,
+    voteAverage: r.vote_average ?? null,
+  };
+};
+
+/** Films and shows only. People come back from a multi-search too. */
+export const toResults = (d: TmdbSearchPage): SearchResult[] =>
+  (d.results ?? [])
+    .filter((r) => r.media_type === "movie" || r.media_type === "tv")
+    .map((r) => toResult(r.media_type as Kind, r));
 
 export function parseKey(key: string): [Kind, string] | null {
   const [kind, id] = key.split(":");
@@ -81,6 +108,13 @@ export async function fetchTmdb<T = TmdbPayload>(apiKey: string, path: string) {
   return (await res.json()) as T;
 }
 
+/**
+ * Bumped whenever the shape of what we cache changes — appending watch/providers, say.
+ * The old entries stay in the cache until they expire, but nothing reads them again, so
+ * a title someone opened last week doesn't sit there missing a field for a month.
+ */
+const SHAPE = 2;
+
 export async function proxy<T = TmdbPayload>(
   c: AppContext,
   path: string,
@@ -88,7 +122,7 @@ export async function proxy<T = TmdbPayload>(
   shape: (data: T) => unknown = (data) => data,
 ) {
   const cache = caches.default;
-  const key = new Request(c.req.url);
+  const key = new Request(`${c.req.url}${c.req.url.includes("?") ? "&" : "?"}v=${SHAPE}`);
 
   const hit = await cache.match(key);
   if (hit) return hit;
@@ -101,6 +135,48 @@ export async function proxy<T = TmdbPayload>(
   });
   c.executionCtx.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+/** All `cached` needs of a context: where to build the key, and where to park the write. */
+export type CacheHost = {
+  req: { url: string };
+  executionCtx: { waitUntil: (promise: Promise<unknown>) => void };
+};
+
+/**
+ * The same edge cache `proxy` uses, for a TMDB call that is not a route of its own.
+ *
+ * `/api/reccs` fans out to a handful of TMDB endpoints and returns one merged body, so
+ * there is no request URL to key the parts on. The key is built on the Worker's own
+ * origin because the Cache API refuses a key from another host, and `/__tmdb/` is not a
+ * route, so it can never collide with a real one.
+ *
+ * What is stored is public TMDB data, never anything of yours — two accounts that both
+ * loved the same film share the fetch.
+ */
+export async function cached<T>(
+  c: CacheHost,
+  key: string,
+  seconds: number,
+  compute: () => Promise<T | null>,
+): Promise<T | null> {
+  const store = caches.default;
+  const request = new Request(new URL(`/__tmdb/${key}?v=${SHAPE}`, c.req.url));
+
+  const hit = await store.match(request);
+  if (hit) return (await hit.json()) as T;
+
+  const value = await compute();
+  // A TMDB outage must not be cached for a month.
+  if (value === null) return null;
+
+  c.executionCtx.waitUntil(
+    store.put(
+      request,
+      Response.json(value, { headers: { "cache-control": `public, max-age=${seconds}` } }),
+    ),
+  );
+  return value;
 }
 
 export const ttl = {

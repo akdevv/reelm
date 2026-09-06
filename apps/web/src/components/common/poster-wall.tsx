@@ -25,9 +25,24 @@ const columns = Array.from({ length: COLUMNS }, (_, column) =>
 /** Adjacent columns run opposite ways at unequal speeds, or the wall reads as one sheet. */
 const PACE = ["110s", "86s", "128s", "96s", "118s", "78s"];
 
-export default function PosterWall() {
+export default function PosterWall({ pinned = true }: { pinned?: boolean }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none z-0 overflow-hidden ${
+        // Pinned, it is the ground for a page that is one screen tall. Unpinned, it
+        // belongs to the hero alone and scrolls away with it, fading out at the bottom
+        // rather than being cut off mid-poster.
+        pinned
+          ? "fixed inset-0"
+          : // Full bleed, and up past the furniture. The page it sits on is a padded
+            // column that starts below the bar — 24px of page padding, a 56px bar and its
+            // margin — so the wall climbs back out to the top of the window and runs the
+            // width of it. It fades out at the bottom rather than being cut off
+            // mid-poster.
+            "absolute -top-25 left-1/2 h-[112svh] w-screen -translate-x-1/2 [mask-image:linear-gradient(to_bottom,black_62%,transparent_99%)] sm:-top-32"
+      }`}
+    >
       <div className="absolute inset-0">
         {/* Tilted and oversized so no column end or outer edge is ever in frame. */}
         <div className="absolute top-1/2 left-1/2 flex h-[190vh] w-[260vw] -translate-x-1/2 -translate-y-1/2 rotate-[-9deg] gap-2.5 sm:w-[132vw] sm:gap-3.5">

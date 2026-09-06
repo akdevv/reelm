@@ -7,16 +7,20 @@ import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Friends from "@/pages/friends";
+import Lists from "@/pages/lists";
+import ListPage from "@/pages/list";
 import Profile from "@/pages/profile";
 import Stats from "@/pages/stats";
 import NotFound from "@/pages/not-found";
 import { Loader } from "@/components/common";
 import { Navbar } from "@/components/layout";
 import { titlePath } from "@/lib/paths";
+import { useScrollTop } from "@/lib/use-scroll-top";
 import { useSession } from "@/lib/use-session";
 
 export default function App() {
   const { user, loading } = useSession();
+  useScrollTop();
 
   return (
     <div className="mx-auto max-w-350 px-4 pt-6 pb-20 sm:px-7">
@@ -36,7 +40,14 @@ export default function App() {
             {/* A title is a record in the archive, so it lives under it. */}
             <Route path="/archive/film/:id" element={<FilmPage />} />
             <Route path="/archive/show/:id" element={<ShowPage />} />
+            {/* The same page for a title you have not archived, keyed by TMDB's id. */}
+            <Route path="/discover/film/:id" element={<FilmPage preview />} />
+            <Route path="/discover/show/:id" element={<ShowPage preview />} />
             <Route path="/stats" element={<Stats />} />
+            {/* A list is not a fold of the archive: it can hold titles nobody has
+                archived, and more than one person can write to it. */}
+            <Route path="/lists" element={<Lists />} />
+            <Route path="/lists/:id" element={<ListPage />} />
             <Route path="/u/:handle" element={<Profile />} />
             <Route path="/friends" element={<Friends />} />
 

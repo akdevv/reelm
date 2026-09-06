@@ -2,24 +2,26 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { SiGithub } from "react-icons/si";
 import {
-  LuArrowRight,
   LuChartColumn,
+  LuChevronRight,
+  LuClock,
   LuDownload,
-  LuLibrary,
+  LuList,
   LuLogOut,
   LuTriangleAlert,
 } from "react-icons/lu";
 
 import Avatar from "@/components/common/avatar";
 import StateShell, { Badge } from "@/components/common/state-shell";
-import FactRow from "@/components/common/fact-row";
 import FriendButton from "@/components/friends/friend-button";
+import PosterRail from "@/components/home/poster-rail";
 import TotalsRail from "@/components/home/totals-rail";
+import { fmt } from "@/components/stats/format";
 import { Button } from "@/components/ui/button";
 import Section, { SECTION_LINK } from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { archivePath, statsPath } from "@/lib/paths";
+import { archivePath, listsPath, statsPath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
@@ -43,6 +45,25 @@ export default function Profile() {
 
   const profile = useApi((signal) => api.users.get(handle, signal), [handle, stamp]);
 
+  const person = profile.data;
+  const mine = !!person && me?.id === person.id;
+  const friends = person?.state === "friends";
+  const bare = !!person && person.totals.items === 0;
+
+  /**
+   * Whose shelves to fetch, or nothing. An archive opens on an accepted friendship, so
+   * these calls are only made once the profile above says there is one — and never for
+   * your own page, where the navbar already leads everywhere they would.
+   */
+  const shelf = !mine && friends && !bare ? handle : null;
+
+  const shelfQuery = (signal: AbortSignal) =>
+    shelf
+      ? api.items.list({ user: shelf, limit: 12, sort: "added" }, signal)
+      : Promise.resolve(null);
+
+  const lately = useApi((signal) => shelfQuery(signal), [shelf, stamp]);
+
   if (profile.error) {
     return (
       <StateShell
@@ -58,11 +79,6 @@ export default function Profile() {
       </StateShell>
     );
   }
-
-  const person = profile.data;
-  const mine = !!person && me?.id === person.id;
-  const friends = person?.state === "friends";
-  const bare = !!person && person.totals.items === 0;
 
   return (
     <section className="mx-auto max-w-3xl">
@@ -89,24 +105,23 @@ export default function Profile() {
             </>
           ) : (
             <>
-              <h1 className="truncate font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
+              <h1 className="font-display text-[44px] leading-[1.05] text-balance wrap-break-word text-ink max-sm:text-[30px]">
                 {person?.name ?? handle}
                 <span className="text-accent-text">.</span>
               </h1>
 
               {person && (
-                <FactRow
-                  className="mt-3.5 font-mono text-[12px] text-ink-3"
-                  dotClassName="text-ink-3/35"
-                  facts={[
-                    <span key="handle" className="text-ink">
-                      @{person.handle}
-                    </span>,
-                    <span key="joined">since {joined(person.createdAt)}</span>,
-                    mine ? <span key="you">this is you</span> : null,
-                    friends ? <span key="friend">a friend</span> : null,
-                  ]}
-                />
+                <p className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
+                  {/* The handle is the identifier, so it gets an object; the rest is prose. */}
+                  <span className="inline-flex items-center rounded-[5px] border border-line-soft bg-raised/50 px-2 py-0.5 font-mono text-[11.5px] leading-5 text-ink-2">
+                    @{person.handle}
+                  </span>
+
+                  <span className="text-[12.5px] text-ink-3">
+                    Joined {joined(person.createdAt)}
+                    {mine ? " · this is you" : ""}
+                  </span>
+                </p>
               )}
             </>
           )}
@@ -149,31 +164,45 @@ export default function Profile() {
       {!mine && !bare && person && (
         <div className="mt-9 max-sm:mt-8">
           {friends ? (
-            <Section
-              title={`Inside @${person.handle}'s archive`}
-              icon={<LuLibrary size={14} strokeWidth={2} />}
-              aside={
-                <Link to={statsPath(person.handle)} className={SECTION_LINK}>
-                  Their numbers
-                </Link>
-              }
-            >
-              <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-4">
-                <Button asChild variant="secondary">
-                  <Link to={archivePath(person.handle)}>
-                    <LuLibrary size={14} aria-hidden="true" />
-                    Browse {person.totals.items.toLocaleString()} titles
+            <div className="flex flex-col gap-10 max-sm:gap-8">
+              {/* Their titles, on the same shelf the home page sets its own on. The cards
+                  carry their handle, so a click opens their copy rather than yours. */}
+              <Section
+                title="Recently added"
+                icon={<LuClock size={14} strokeWidth={2} />}
+                aside={
+                  <Link to={archivePath(person.handle)} className={SECTION_LINK}>
+                    All {person.totals.items.toLocaleString()} titles
                   </Link>
-                </Button>
-                <Button asChild variant="ghost">
-                  <Link to={statsPath(person.handle)}>
-                    <LuChartColumn size={14} aria-hidden="true" />
-                    Stats
-                    <LuArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                </Button>
+                }
+              >
+                <PosterRail
+                  items={lately.data?.items ?? []}
+                  loading={lately.loading}
+                  user={person.handle}
+                />
+              </Section>
+
+              {/* The two other places of theirs worth opening. No heading over them: the
+                  rows say what they are, and a section title for two links was furniture. */}
+              <div className="border-t border-line-soft">
+                <OpenRow
+                  to={statsPath(person.handle)}
+                  icon={<LuChartColumn size={15} strokeWidth={2} />}
+                  label="Stats"
+                  sub={
+                    person.totals.minutes > 0 ? `${fmt(person.totals.minutes)} watched` : undefined
+                  }
+                />
+                {/* Their lists are a separate permission from their archive — a private
+                    one stays shut even here, and that page says so if there are none. */}
+                <OpenRow
+                  to={listsPath(person.handle)}
+                  icon={<LuList size={15} strokeWidth={2} />}
+                  label="Lists"
+                />
               </div>
-            </Section>
+            </div>
           ) : (
             <p className="max-w-[46ch] border-t border-line-soft pt-5 text-[14px] leading-relaxed text-ink-2">
               {person.state === "incoming"
@@ -192,6 +221,43 @@ export default function Profile() {
         </div>
       )}
     </section>
+  );
+}
+
+/** A way further in, set as a ruled row: what it is, how much of it, and a way through. */
+function OpenRow({
+  to,
+  icon,
+  label,
+  sub,
+}: {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+  sub?: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="group -mx-2.5 flex items-center gap-3.5 rounded-sm border-b border-line-soft px-2.5 py-3.5 outline-none transition-colors duration-150 ease-out hover:bg-raised/25 focus-visible:bg-raised/25"
+    >
+      <span className="flex-none text-ink-3 transition-colors duration-150 ease-out group-hover:text-ink-2">
+        {icon}
+      </span>
+
+      <span className="min-w-0 flex-1 text-[14px] text-ink transition-colors duration-150 ease-out group-hover:text-accent-text">
+        {label}
+      </span>
+
+      {sub && <span className="flex-none font-mono text-[11.5px] text-ink-3">{sub}</span>}
+
+      <LuChevronRight
+        size={15}
+        strokeWidth={2}
+        aria-hidden="true"
+        className="ml-1 flex-none text-ink-3/45 transition-colors duration-150 ease-out group-hover:text-ink-3"
+      />
+    </Link>
   );
 }
 
@@ -247,9 +313,9 @@ function Account({ handle, onSignOut }: { handle: string; onSignOut: () => Promi
 /** Ruled rows, the way every other list of facts in this app is set. */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-4 border-b border-line-soft py-3.5 max-sm:grid-cols-[7rem_minmax(0,1fr)]">
+    <div className="flex items-center justify-between gap-4 border-b border-line-soft py-3.5">
       <dt className="font-mono text-[10.5px] tracking-[0.09em] text-ink-3 uppercase">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
+      <dd className="flex min-w-0 justify-end">{children}</dd>
     </div>
   );
 }

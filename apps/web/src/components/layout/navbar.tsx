@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { LuLogOut, LuUser } from "react-icons/lu";
 import { SiGithub } from "react-icons/si";
 
@@ -8,13 +8,14 @@ import Popover from "@/components/ui/popover";
 import { Button, MenuItem } from "@/components/ui";
 import { api } from "@/lib/api";
 import { initials } from "@/lib/initials";
-import { FRIENDS_PATH, profilePath } from "@/lib/paths";
+import { FRIENDS_PATH, listsPath, profilePath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
 const LINKS = [
   { to: "/", label: "Home", end: true },
   { to: "/archive", label: "Archive", end: false },
+  { to: listsPath(), label: "Lists", end: false },
   { to: "/stats", label: "Stats", end: false },
   { to: FRIENDS_PATH, label: "Friends", end: false },
 ];
@@ -133,11 +134,13 @@ export default function Navbar() {
             </MenuItem>
           </Popover>
         ) : (
+          /* The page, not the OAuth hop: a bar button that leaves for GitHub before the
+             visitor has read anything is a redirect, not a choice. */
           <Button asChild size="sm" className="ml-2">
-            <a href={api.auth.githubUrl}>
+            <Link to="/login">
               <SiGithub size={14} aria-hidden="true" />
               Sign in
-            </a>
+            </Link>
           </Button>
         ))}
     </header>

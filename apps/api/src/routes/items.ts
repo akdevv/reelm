@@ -13,6 +13,7 @@ import {
   type Page,
   type Sort,
   type Status,
+  type WatchingRow,
 } from "@reelm/shared";
 
 import { db } from "@/db";
@@ -26,6 +27,10 @@ import { TYPE, parseKey } from "@/lib/tmdb";
 const app = new Hono<App>();
 
 const DEFAULT_LIMIT = 24;
+/** The front page shows a handful; nobody is part-way through forty things. */
+const WATCHING_LIMIT = 8;
+/** A page of TMDB results is twenty; this is asked about one page at a time. */
+const HAVE_MAX = 60;
 const MAX_LIMIT = 100;
 
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
@@ -136,6 +141,124 @@ app.get("/tags", async (c) =>
       .where(eq(items.userId, ownerId(c))),
   ),
 );
+
+/**
+ * Which of these titles you already have, as `tmdbKey -> item id`.
+ *
+ * The add dialog asks this about the twenty rows a search just returned, rather than
+ * pulling the whole archive down to check locally: an archive is thousands of rows and a
+ * search is twenty. A duplicate add was already harmless — POST returns the row you have
+ * instead of a second one — but harmless is not the same as telling you.
+ *
+ * Declared above `/:id` so the word "have" is never read as an id.
+ */
+app.get("/have", async (c) => {
+  const keys = [
+    ...new Set(
+      (c.req.query("keys") ?? "")
+        .split(",")
+        .map((key) => key.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!keys.length) return c.json({});
+  if (keys.length > HAVE_MAX) return c.json({ error: `at most ${HAVE_MAX} keys` }, 400);
+
+  const rows = await db(c.env.DB)
+    .select({ id: items.id, tmdbKey: items.tmdbKey })
+    .from(items)
+    .where(and(eq(items.userId, viewer(c).id), inArray(items.tmdbKey, keys)));
+
+  return c.json(Object.fromEntries(rows.map((row) => [row.tmdbKey!, row.id])));
+});
+
+/**
+ * What you are part-way through, with the fact a half-watched show actually needs: the
+ * next episode with nothing logged against it.
+ *
+ * Computed here rather than in the browser because the answer needs three tables the
+ * grid does not carry — the watch log, the season lengths, and the item itself — and
+ * sending all three to work it out client-side would be the whole archive over the wire.
+ *
+ * Declared above `/:id` so the word "watching" is never read as an id.
+ */
+app.get("/watching", async (c) => {
+  const limit = Number(c.req.query("limit") ?? WATCHING_LIMIT);
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT)
+    return c.json({ error: `limit must be 1-${MAX_LIMIT}` }, 400);
+
+  const database = db(c.env.DB);
+  const rows = await database
+    .select({
+      item: items,
+      posterPath: meta.posterPath,
+      runtime: meta.runtime,
+      seasons: meta.seasons,
+      episodes: meta.episodes,
+    })
+    .from(items)
+    .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
+    .where(and(eq(items.userId, ownerId(c)), eq(items.status, "watching")))
+    // Most recently touched first: logging an episode is what moves a show up the shelf.
+    .orderBy(desc(items.updatedAt), desc(items.id))
+    .limit(limit);
+  if (!rows.length) return c.json([] as WatchingRow[]);
+
+  const ids = rows.map((row) => row.item.id);
+  const keys = rows.map((row) => row.item.tmdbKey).filter((key) => key !== null);
+
+  const [logged, seasonRows, tagged] = await Promise.all([
+    database.select().from(watches).where(inArray(watches.itemId, ids)),
+    keys.length
+      ? database.select().from(metaSeasons).where(inArray(metaSeasons.tmdbKey, keys))
+      : [],
+    database.select().from(itemTags).where(inArray(itemTags.itemId, ids)),
+  ]);
+
+  const tagsOf = new Map<number, string[]>();
+  for (const { itemId, tag } of tagged) tagsOf.set(itemId, [...(tagsOf.get(itemId) ?? []), tag]);
+
+  const body: WatchingRow[] = rows.map(({ item, ...m }) => {
+    const mine = logged.filter((row) => row.itemId === item.id);
+
+    // Season 0 is specials: trackable, never part of "how far in are you".
+    const seasons = seasonRows
+      .filter((row) => row.tmdbKey === item.tmdbKey && row.season > 0)
+      .sort((a, b) => a.season - b.season);
+
+    const seen = new Map<number, Set<number>>();
+    for (const row of mine) {
+      if (row.season === null || row.episode === null) continue;
+      const episodes = seen.get(row.season) ?? new Set<number>();
+      episodes.add(row.episode);
+      seen.set(row.season, episodes);
+    }
+
+    let watched = 0;
+    let next: WatchingRow["next"] = null;
+    for (const season of seasons) {
+      const episodes = seen.get(season.season) ?? new Set<number>();
+      for (let episode = 1; episode <= season.episodes; episode++) {
+        if (episodes.has(episode)) watched++;
+        else if (!next) next = { season: season.season, episode };
+      }
+    }
+
+    const stamps = mine.map((row) => row.watchedOn ?? row.createdAt).sort();
+
+    return {
+      ...item,
+      ...m,
+      tags: tagsOf.get(item.id) ?? [],
+      watched: item.type === "show" ? watched : 0,
+      total: item.type === "show" ? seasons.reduce((sum, s) => sum + s.episodes, 0) : 0,
+      next: item.type === "show" ? next : null,
+      lastAt: stamps.at(-1) ?? null,
+    };
+  });
+
+  return c.json(body);
+});
 
 /** The detail view. */
 app.get("/:id", async (c) => {

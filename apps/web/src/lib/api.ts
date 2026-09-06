@@ -9,11 +9,16 @@ import type {
   ItemInput,
   ItemRow,
   ItemType,
+  List,
+  ListDetail,
+  ListInput,
+  ListRow,
   ImportResult,
   LikedFilter,
   Meta,
   MetaSeason,
   Page,
+  ReccRow,
   SearchResult,
   Sort,
   Stats,
@@ -22,6 +27,7 @@ import type {
   UserProfile,
   Watch,
   WatchInput,
+  WatchingRow,
 } from "@reelm/shared";
 import type { TmdbSeason, TmdbTitle } from "@/lib/tmdb";
 
@@ -109,6 +115,17 @@ export const api = {
       request<Page<ItemRow>>("/items", { query, signal }),
     get: (id: number, signal?: AbortSignal, user?: string) =>
       request<ItemDetail>(`/items/${id}`, { query: { user }, signal }),
+    /** `tmdbKey -> item id` for the ones you already have. Asked per page of results. */
+    have: (keys: string[], signal?: AbortSignal) =>
+      keys.length
+        ? request<Record<string, number>>("/items/have", {
+            query: { keys: keys.join(",") },
+            signal,
+          })
+        : Promise.resolve({} as Record<string, number>),
+    /** What you are part-way through, with where you are in it. */
+    watching: (limit?: number, signal?: AbortSignal) =>
+      request<WatchingRow[]>("/items/watching", { query: { limit }, signal }),
     tags: (signal?: AbortSignal, user?: string) =>
       request<{ itemId: number; tag: string }[]>("/items/tags", { query: { user }, signal }),
     create: (input: ItemInput) => request<Item>("/items", { method: "POST", body: input }),
@@ -155,6 +172,31 @@ export const api = {
         method: "DELETE",
       }),
   },
+
+  lists: {
+    /** Yours, or a friend's when `user` is their handle. Private ones never travel. */
+    all: (user?: string, signal?: AbortSignal) =>
+      request<ListRow[]>("/lists", { query: { user }, signal }),
+    get: (id: number, signal?: AbortSignal) => request<ListDetail>(`/lists/${id}`, { signal }),
+    create: (input: ListInput) => request<List>("/lists", { method: "POST", body: input }),
+    update: (id: number, input: ListInput) =>
+      request<List>(`/lists/${id}`, { method: "PATCH", body: input }),
+    remove: (id: number) => request<{ deleted: number }>(`/lists/${id}`, { method: "DELETE" }),
+    /** A title, not an item: a list holds tmdbKeys so it reads on anybody's account. */
+    add: (id: number, tmdbKey: string) =>
+      request<{ listId: number; tmdbKey: string }>(`/lists/${id}/entries`, {
+        method: "POST",
+        body: { tmdbKey },
+      }),
+    removeTitle: (id: number, tmdbKey: string) =>
+      request<{ deleted: string }>(`/lists/${id}/entries/${encodeURIComponent(tmdbKey)}`, {
+        method: "DELETE",
+      }),
+  },
+
+  /** Shelves of titles you don't have, one per loved title of yours they came from. */
+  reccs: (rows?: number, signal?: AbortSignal) =>
+    request<ReccRow[]>("/reccs", { query: { rows }, signal }),
 
   // The route understands "all" as well as a single status, and defaults to "watched".
   stats: (status?: Status | "all" | "", signal?: AbortSignal, user?: string) =>

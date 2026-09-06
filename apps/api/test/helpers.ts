@@ -100,6 +100,8 @@ export const reset = async () => {
       "watch",
       "item_tag",
       "item",
+      "list_entry",
+      "list",
       "friendship",
       "session",
       "user",

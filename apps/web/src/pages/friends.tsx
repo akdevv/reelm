@@ -44,15 +44,12 @@ export default function Friends() {
         content="The people whose archives are open to you, and the requests waiting on an answer."
       />
 
-      <header className="flex items-baseline justify-between gap-4">
+      {/* The count lives on each section heading, where it says which of the three lists
+          it belongs to. Repeating the total up here said the same thing twice. */}
+      <header>
         <h1 className="font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
           Friends<span className="text-accent-text">.</span>
         </h1>
-        {friends.length > 0 && (
-          <span className="font-mono text-[11.5px] text-ink-3">
-            {friends.length} {friends.length === 1 ? "person" : "people"}
-          </span>
-        )}
       </header>
 
       {/* Finding somebody is the reason you came here with nobody on the page yet, so the
@@ -153,7 +150,18 @@ function People({
       <ul className="border-t border-line-soft">
         {people.map((person) => (
           <PersonRow key={person.id} person={person}>
-            <FriendButton handle={person.handle} state={state} onChange={onChange} />
+            {/* An answered friendship needs no badge on the page called Friends — the
+                control is how you end one, so it waits until you reach for it. A phone
+                has no hover, so there it stays put. */}
+            <span
+              className={
+                state === "friends"
+                  ? "opacity-0 transition-opacity duration-150 ease-out focus-within:opacity-100 group-hover/row:opacity-100 max-sm:opacity-100 motion-reduce:transition-none"
+                  : undefined
+              }
+            >
+              <FriendButton handle={person.handle} state={state} onChange={onChange} />
+            </span>
           </PersonRow>
         ))}
       </ul>
@@ -162,7 +170,9 @@ function People({
 }
 
 const Count = ({ n }: { n: number }) => (
-  <span className="font-mono text-[11px] text-ink-3">{n}</span>
+  <span className="rounded-full border border-line-soft bg-raised/50 px-2 py-0.5 font-mono text-[10.5px] leading-4 text-ink-3">
+    {n}
+  </span>
 );
 
 const RowSkeletons = () => (

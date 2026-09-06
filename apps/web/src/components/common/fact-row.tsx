@@ -21,16 +21,20 @@ export default function FactRow({
 
   return (
     <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
-      {shown.map((fact, index) => (
-        <Fragment key={index}>
-          {index > 0 && (
+      {shown.map((fact, index) =>
+        index === 0 ? (
+          <Fragment key={index}>{fact}</Fragment>
+        ) : (
+          // The dot travels with the fact it introduces. Loose, it was left stranded at
+          // the end of a line whenever the row wrapped.
+          <span key={index} className="flex items-center gap-x-2">
             <span aria-hidden="true" className={dotClassName}>
               ·
             </span>
-          )}
-          {fact}
-        </Fragment>
-      ))}
+            {fact}
+          </span>
+        ),
+      )}
     </p>
   );
 }

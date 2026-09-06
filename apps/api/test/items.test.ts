@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { api, get, idOf, json, post, seed } from "./helpers";
+import { addItems, addUser, api, get, idOf, json, post, seed } from "./helpers";
 
 /** Awkward on purpose: a lowercase title, two LIKE wildcards, one item with no metadata. */
 const library = () =>
@@ -406,5 +406,112 @@ describe("DELETE /api/items/:id", () => {
 
   it("404s for an unknown id", async () => {
     expect((await api("/api/items/999999", { method: "DELETE" })).status).toBe(404);
+  });
+});
+
+describe("what you are part-way through", () => {
+  /** A show with three seasons of 3, and a film nobody has finished. */
+  const midway = () =>
+    seed(
+      [
+        {
+          title: "Halfway",
+          type: "show",
+          tmdbKey: "tv:1399",
+          status: "watching",
+          watches: [
+            [1, 1],
+            [1, 2],
+            [1, 3],
+            [2, 1],
+          ],
+        },
+        { title: "Started it", tmdbKey: "movie:550", status: "watching" },
+        { title: "Done", tmdbKey: "movie:680", status: "watched" },
+      ],
+      [
+        {
+          tmdbKey: "tv:1399",
+          title: "Halfway",
+          seasonRows: [
+            [0, 2, 40],
+            [1, 3, 120],
+            [2, 3, 120],
+            [3, 3, 120],
+          ],
+        },
+      ],
+    );
+
+  it("says how far in you are and which episode is next", async () => {
+    await midway();
+    const rows = await get("/api/items/watching");
+
+    const show = rows.find((row: any) => row.title === "Halfway");
+    expect(show).toMatchObject({ watched: 4, total: 9, next: { season: 2, episode: 2 } });
+    expect(show.lastAt).not.toBeNull();
+
+    // Specials are trackable but never part of the count: season 0 has two episodes and
+    // neither the total nor the next episode knows about them.
+    expect(show.total).toBe(9);
+  });
+
+  it("leaves a film without episode arithmetic", async () => {
+    await midway();
+    const film = (await get("/api/items/watching")).find((row: any) => row.title === "Started it");
+    expect(film).toMatchObject({ watched: 0, total: 0, next: null });
+  });
+
+  it("carries only what you are actually watching", async () => {
+    await midway();
+    const titles = (await get("/api/items/watching")).map((row: any) => row.title);
+    expect(titles).toContain("Halfway");
+    expect(titles).not.toContain("Done");
+  });
+
+  it("is not read as an item id, and refuses a silly limit", async () => {
+    await midway();
+    expect((await api("/api/items/watching")).status).toBe(200);
+    expect((await api("/api/items/watching?limit=0")).status).toBe(400);
+  });
+
+  it("stays out of somebody else's shows", async () => {
+    const me = await midway();
+    const ada = await addUser("ada", "ada-session");
+    await addItems(ada, [{ title: "Hers", tmdbKey: "movie:12", status: "watching" }]);
+
+    const titles = (await get("/api/items/watching")).map((row: any) => row.title);
+    expect(titles).not.toContain("Hers");
+    expect(me).toBeTruthy();
+  });
+});
+
+describe("what you already have", () => {
+  it("answers with the ids of the ones already archived", async () => {
+    await seed([
+      { title: "Kept", tmdbKey: "movie:550" },
+      { title: "Also kept", tmdbKey: "tv:1399" },
+      { title: "Hand typed", tmdbKey: null },
+    ]);
+
+    const have = await get("/api/items/have?keys=movie:550,movie:99999,tv:1399");
+    expect(Object.keys(have).sort()).toEqual(["movie:550", "tv:1399"]);
+    expect(have["movie:550"]).toBe(await idOf("Kept"));
+  });
+
+  it("is empty without keys, and refuses a bagful", async () => {
+    await seed([{ title: "Kept", tmdbKey: "movie:550" }]);
+
+    expect(await get("/api/items/have")).toEqual({});
+    const many = Array.from({ length: 61 }, (_, i) => `movie:${i}`).join(",");
+    expect((await api(`/api/items/have?keys=${many}`)).status).toBe(400);
+  });
+
+  it("never answers for somebody else's archive", async () => {
+    await seed([]);
+    const ada = await addUser("ada", "ada-session");
+    await addItems(ada, [{ title: "Hers", tmdbKey: "movie:550" }]);
+
+    expect(await get("/api/items/have?keys=movie:550")).toEqual({});
   });
 });

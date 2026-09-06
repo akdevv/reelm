@@ -23,8 +23,10 @@ export function useItemDraft(id: number, user?: string) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
+  // Id 0 is "no row to load" — the title page in preview mode, reading a title nobody has
+  // archived. Asking for item 0 would be a 404 on every one of those page loads.
   const { data, error, loading } = useApi(
-    (signal) => api.items.get(id, signal, user),
+    (signal) => (id ? api.items.get(id, signal, user) : Promise.resolve(null)),
     [id, stamp, user],
   );
 
