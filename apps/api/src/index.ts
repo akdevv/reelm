@@ -4,6 +4,7 @@ import auth from "@/routes/auth";
 import data from "@/routes/data";
 import friends from "@/routes/friends";
 import items from "@/routes/items";
+import lists from "@/routes/lists";
 import meta from "@/routes/meta";
 import stats from "@/routes/stats";
 import tmdb from "@/routes/tmdb";
@@ -46,6 +47,7 @@ app.route("/api/tmdb", tmdb);
 app.route("/api/stats", stats);
 app.route("/api/users", users);
 app.route("/api/friends", friends);
+app.route("/api/lists", lists);
 app.route("/api", data);
 
 export default app;

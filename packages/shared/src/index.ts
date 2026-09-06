@@ -7,6 +7,8 @@ export const LIKED_FILTERS = ["true", "false", "none"] as const;
 export const FRIEND_STATUSES = ["pending", "accepted", "declined"] as const;
 /** How a pair stands from one side of it. Derived from a row, never stored. */
 export const FRIEND_STATES = ["none", "friends", "incoming", "outgoing", "declined"] as const;
+/** A list is yours alone, or open to everyone who has accepted you. No public yet. */
+export const LIST_VISIBILITIES = ["private", "friends"] as const;
 
 export type ItemType = (typeof ITEM_TYPES)[number];
 export type Status = (typeof STATUSES)[number];
@@ -14,6 +16,7 @@ export type Sort = (typeof SORTS)[number];
 export type LikedFilter = (typeof LIKED_FILTERS)[number];
 export type FriendStatus = (typeof FRIEND_STATUSES)[number];
 export type FriendState = (typeof FRIEND_STATES)[number];
+export type ListVisibility = (typeof LIST_VISIBILITIES)[number];
 
 export interface Page<T> {
   items: T[];
@@ -85,6 +88,65 @@ export interface FriendLists {
   friends: PublicUser[];
   incoming: PublicUser[];
   outgoing: PublicUser[];
+}
+
+/**
+ * A list of titles, made by hand. `open` lets accepted friends add to it; renaming and
+ * deleting stay with the owner whatever it says.
+ */
+export interface List {
+  id: number;
+  userId: number;
+  name: string;
+  note: string | null;
+  visibility: ListVisibility;
+  open: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A title in a list. Keyed by `tmdbKey`, because a list outlives any one archive. */
+export interface ListEntry {
+  listId: number;
+  tmdbKey: string;
+  addedBy: number;
+  addedAt: string;
+}
+
+/** One row of GET /api/lists: the list, who owns it, and enough art to draw a cover. */
+export interface ListRow extends List {
+  owner: PublicUser;
+  count: number;
+  /** Up to four poster paths, newest addition first. */
+  posters: (string | null)[];
+}
+
+/** A list entry as a page draws it — the title resolved out of `meta`. */
+export interface ListTitle {
+  tmdbKey: string;
+  type: ItemType;
+  title: string;
+  year: number | null;
+  posterPath: string | null;
+  addedBy: PublicUser | null;
+  addedAt: string;
+  /** Your own archive row for this title, when you have one. Null when you don't. */
+  itemId: number | null;
+}
+
+/** GET /api/lists/:id. `canAdd` and `canEdit` are this viewer's, not the list's. */
+export interface ListDetail extends ListRow {
+  titles: ListTitle[];
+  canAdd: boolean;
+  canEdit: boolean;
+}
+
+/** POST /api/lists, PATCH /api/lists/:id. */
+export interface ListInput {
+  name?: string;
+  note?: string | null;
+  visibility?: string;
+  open?: boolean;
 }
 
 export interface Item {

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { FRIEND_STATUSES, ITEM_TYPES, STATUSES } from "@reelm/shared";
+import { FRIEND_STATUSES, ITEM_TYPES, LIST_VISIBILITIES, STATUSES } from "@reelm/shared";
 import {
   check,
   index,
@@ -181,4 +181,54 @@ export const metaSeasons = sqliteTable(
     minutes: integer("minutes"),
   },
   (table) => [primaryKey({ columns: [table.tmdbKey, table.season] })],
+);
+
+/**
+ * A list somebody makes by hand. Personal half — nothing here is refetchable.
+ *
+ * `open` is the whole collaboration model: it lets your accepted friends add to the
+ * list, and nothing else. A per-list crew would need its own membership table and a
+ * second invite flow, which is the friends feature again for a smaller prize.
+ */
+export const lists = sqliteTable(
+  "list",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    note: text("note"),
+    /** `friends` means every accepted friend can read it. There is no public yet. */
+    visibility: text("visibility", { enum: LIST_VISIBILITIES }).notNull().default("private"),
+    /** Friends may add titles. Only the owner can ever rename or delete. */
+    open: integer("open", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (table) => [index("list_user_idx").on(table.userId)],
+);
+
+/**
+ * A list points at `tmdb_key`, not at an `item`: a list is read by more than one account
+ * and item ids are per-user, so a friend's entry has to resolve on your side too. It also
+ * means a list can hold a title nobody has archived yet.
+ *
+ * `addedBy` is what lets a collaborator take back their own addition without being able
+ * to touch anybody else's.
+ */
+export const listEntries = sqliteTable(
+  "list_entry",
+  {
+    listId: integer("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }),
+    tmdbKey: text("tmdb_key").notNull(),
+    addedBy: integer("added_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedAt: text("added_at").notNull().default(now),
+  },
+  // The key is the pair, so adding a title twice is not two rows.
+  (table) => [primaryKey({ columns: [table.listId, table.tmdbKey] })],
 );
