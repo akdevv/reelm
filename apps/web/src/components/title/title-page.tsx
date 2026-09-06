@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { LuRotateCw, LuTriangleAlert } from "react-icons/lu";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
+import AddToListDialog from "@/components/lists/add-to-list-dialog";
 import StateShell, { Badge } from "@/components/common/state-shell";
 import Cast from "@/components/title/cast";
 import Crew from "@/components/title/crew";
@@ -13,6 +14,7 @@ import MyTake from "@/components/title/my-take";
 import PageSkeleton from "@/components/title/page-skeleton";
 import Seasons from "@/components/title/seasons";
 import Synopsis from "@/components/title/synopsis";
+import WhereToWatch from "@/components/title/where-to-watch";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { STATUSES_FOR } from "@/lib/item";
@@ -40,6 +42,7 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [filing, setFiling] = useState(false);
 
   const isShow = kind === "show";
 
@@ -108,6 +111,7 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
             busy={busy}
             onRefresh={refresh}
             onEdit={() => setEditing(true)}
+            onAddToList={detail.tmdbKey ? () => setFiling(true) : undefined}
             onRemove={() => setConfirming(true)}
             readOnly={readOnly}
           />
@@ -175,10 +179,23 @@ export default function TitlePage({ kind }: { kind: ItemType }) {
             {/* The spec sheet keeps to the rail and follows you down the page — reference
                 you glance at, not prose you read. It carries its own header, so it starts
                 level with the first section beside it. */}
-            <aside className="lg:sticky lg:top-22 lg:order-last lg:self-start">
+            <aside className="flex flex-col gap-10 max-sm:gap-8 lg:sticky lg:top-22 lg:order-last lg:self-start">
+              {/* Above the spec sheet: where it is streaming is the one thing in the rail
+                  you might act on tonight. */}
+              <WhereToWatch tmdb={tmdb} loading={tmdbLoading} />
               <Details detail={detail} tmdb={tmdb} loading={tmdbLoading} />
             </aside>
           </div>
+
+          {/* A list holds tmdbKeys, so only a title TMDB knows can go in one. */}
+          {detail.tmdbKey && (
+            <AddToListDialog
+              open={filing}
+              tmdbKey={detail.tmdbKey}
+              title={detail.title}
+              onClose={() => setFiling(false)}
+            />
+          )}
 
           {/* Removing a title is not part of editing your take, so it does not live in that
               dialog — it is a page-level action with a page-level confirmation. */}
