@@ -4,7 +4,10 @@ import { TYPE, proxy, ttl, type TmdbSearchPage } from "@/lib/tmdb";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 
-const APPEND = "?append_to_response=credits,videos,external_ids";
+// watch/providers rides along rather than costing a second round trip. TMDB's terms
+// require the JustWatch link that comes with it to be shown wherever it is — the title
+// page does, in `where-to-watch.tsx`.
+const APPEND = "?append_to_response=credits,videos,external_ids,watch/providers";
 const numeric = (s: string) => /^\d+$/.test(s);
 
 /** Shaped for the add dialog — drops into POST /api/items unchanged. */

@@ -81,6 +81,13 @@ export async function fetchTmdb<T = TmdbPayload>(apiKey: string, path: string) {
   return (await res.json()) as T;
 }
 
+/**
+ * Bumped whenever the shape of what we cache changes — appending watch/providers, say.
+ * The old entries stay in the cache until they expire, but nothing reads them again, so
+ * a title someone opened last week doesn't sit there missing a field for a month.
+ */
+const SHAPE = 2;
+
 export async function proxy<T = TmdbPayload>(
   c: AppContext,
   path: string,
@@ -88,7 +95,7 @@ export async function proxy<T = TmdbPayload>(
   shape: (data: T) => unknown = (data) => data,
 ) {
   const cache = caches.default;
-  const key = new Request(c.req.url);
+  const key = new Request(`${c.req.url}${c.req.url.includes("?") ? "&" : "?"}v=${SHAPE}`);
 
   const hit = await cache.match(key);
   if (hit) return hit;
