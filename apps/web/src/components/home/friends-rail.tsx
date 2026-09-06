@@ -2,6 +2,7 @@ import type { FeedEntry } from "@reelm/shared";
 
 import Card from "@/components/archive/media-grid/card";
 import Avatar from "@/components/common/avatar";
+import { since } from "@/lib/date";
 import ScrollRail from "@/components/home/scroll-rail";
 import Skeleton from "@/components/ui/skeleton";
 
@@ -39,9 +40,22 @@ export default function FriendsRail({ feed, loading }: { feed: FeedEntry[]; load
           user={user.handle}
           className="w-32 flex-none max-sm:w-26"
           caption={
-            <span className="mt-2 flex items-center gap-1.5">
+            // Who filed it, and when. A feed without a clock is a list of strangers'
+            // titles in no particular order, which is what this looked like.
+            <span className="mt-2 flex min-w-0 items-center gap-1.5">
               <Avatar name={user.name} handle={user.handle} src={user.avatarUrl} size={16} />
-              <span className="truncate font-mono text-[10.5px] text-ink-3">@{user.handle}</span>
+              <span className="min-w-0 truncate font-mono text-[10.5px] text-ink-3">
+                @{user.handle}
+              </span>
+              {/* On a phone the card is 104px wide: the handle wins, the clock goes. */}
+              {since(item.addedAt) && (
+                <span className="flex flex-none items-center gap-1.5 max-sm:hidden">
+                  <span aria-hidden="true" className="h-2.5 w-px bg-ink-3/30" />
+                  <span className="font-mono text-[10.5px] text-ink-3/80">
+                    {since(item.addedAt)}
+                  </span>
+                </span>
+              )}
             </span>
           }
         />

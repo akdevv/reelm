@@ -15,10 +15,13 @@ export default function PosterRail({
   items,
   loading,
   count = 6,
+  user,
 }: {
   items: ItemRow[];
   loading: boolean;
   count?: number;
+  /** Whose shelf this is. A friend's card has to open their copy, not yours. */
+  user?: string;
 }) {
   if (loading && items.length === 0) {
     return (
@@ -42,6 +45,7 @@ export default function PosterRail({
           item={item}
           index={index}
           compact
+          user={user}
           className="w-32 flex-none max-sm:w-26"
         />
       ))}
