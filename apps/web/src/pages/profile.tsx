@@ -6,6 +6,7 @@ import {
   LuChartColumn,
   LuDownload,
   LuLibrary,
+  LuList,
   LuLogOut,
   LuTriangleAlert,
 } from "react-icons/lu";
@@ -19,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import Section, { SECTION_LINK } from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { archivePath, statsPath } from "@/lib/paths";
+import { archivePath, listsPath, statsPath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
@@ -169,6 +170,14 @@ export default function Profile() {
                   <Link to={statsPath(person.handle)}>
                     <LuChartColumn size={14} aria-hidden="true" />
                     Stats
+                  </Link>
+                </Button>
+                {/* Their lists are a separate permission from their archive — a private
+                    one stays shut even here, and the page says so if there are none. */}
+                <Button asChild variant="ghost">
+                  <Link to={listsPath(person.handle)}>
+                    <LuList size={14} aria-hidden="true" />
+                    Lists
                     <LuArrowRight size={13} aria-hidden="true" />
                   </Link>
                 </Button>

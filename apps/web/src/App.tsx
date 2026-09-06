@@ -7,6 +7,8 @@ import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Friends from "@/pages/friends";
+import Lists from "@/pages/lists";
+import ListPage from "@/pages/list";
 import Profile from "@/pages/profile";
 import Stats from "@/pages/stats";
 import NotFound from "@/pages/not-found";
@@ -37,6 +39,10 @@ export default function App() {
             <Route path="/archive/film/:id" element={<FilmPage />} />
             <Route path="/archive/show/:id" element={<ShowPage />} />
             <Route path="/stats" element={<Stats />} />
+            {/* A list is not a fold of the archive: it can hold titles nobody has
+                archived, and more than one person can write to it. */}
+            <Route path="/lists" element={<Lists />} />
+            <Route path="/lists/:id" element={<ListPage />} />
             <Route path="/u/:handle" element={<Profile />} />
             <Route path="/friends" element={<Friends />} />
 

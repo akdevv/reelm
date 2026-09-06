@@ -25,3 +25,11 @@ export const archivePath = (user?: string) => (user ? `/archive?user=${user}` : 
 export const statsPath = (user?: string) => (user ? `/stats?user=${user}` : "/stats");
 
 export const FRIENDS_PATH = "/friends";
+
+/**
+ * Lists are their own place, not a fold of the archive: one can hold titles nobody has
+ * archived, and a friend's list is read at the same address as your own.
+ */
+export const listsPath = (user?: string) => (user ? `/lists?user=${user}` : "/lists");
+
+export const listPath = (id: number) => `/lists/${id}`;

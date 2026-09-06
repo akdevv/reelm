@@ -9,6 +9,10 @@ import type {
   ItemInput,
   ItemRow,
   ItemType,
+  List,
+  ListDetail,
+  ListInput,
+  ListRow,
   ImportResult,
   LikedFilter,
   Meta,
@@ -152,6 +156,27 @@ export const api = {
     /** Unfriend, or take back a request you sent. */
     remove: (handle: string) =>
       request<{ state: FriendState }>(`/friends/${encodeURIComponent(handle)}`, {
+        method: "DELETE",
+      }),
+  },
+
+  lists: {
+    /** Yours, or a friend's when `user` is their handle. Private ones never travel. */
+    all: (user?: string, signal?: AbortSignal) =>
+      request<ListRow[]>("/lists", { query: { user }, signal }),
+    get: (id: number, signal?: AbortSignal) => request<ListDetail>(`/lists/${id}`, { signal }),
+    create: (input: ListInput) => request<List>("/lists", { method: "POST", body: input }),
+    update: (id: number, input: ListInput) =>
+      request<List>(`/lists/${id}`, { method: "PATCH", body: input }),
+    remove: (id: number) => request<{ deleted: number }>(`/lists/${id}`, { method: "DELETE" }),
+    /** A title, not an item: a list holds tmdbKeys so it reads on anybody's account. */
+    add: (id: number, tmdbKey: string) =>
+      request<{ listId: number; tmdbKey: string }>(`/lists/${id}/entries`, {
+        method: "POST",
+        body: { tmdbKey },
+      }),
+    removeTitle: (id: number, tmdbKey: string) =>
+      request<{ deleted: string }>(`/lists/${id}/entries/${encodeURIComponent(tmdbKey)}`, {
         method: "DELETE",
       }),
   },
