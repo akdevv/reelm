@@ -42,11 +42,22 @@ export default {
     const props = (ctx as ExecutionContext & { props?: Props }).props;
     if (!props?.sid) return Response.json({ error: "unauthorised" }, { status: 401 });
 
+    // A client draws this in its connector list. Without `icons` it falls back to the
+    // first letter of the name, which is why reelm showed as a bare "R". The origin
+    // comes off the request so a dev server advertises its own art, not production's.
+    const origin = new URL(request.url).origin;
     const server = new McpServer(
-      { name: "reelm", version: "1.0.0" },
+      {
+        name: "reelm",
+        title: "reelm",
+        version: "1.0.0",
+        description: "A personal film and TV archive.",
+        websiteUrl: origin,
+        icons: [{ src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] }],
+      },
       { instructions: INSTRUCTIONS },
     );
-    registerTools(server, callerFor(new URL(request.url).origin, props.sid, env, ctx));
+    registerTools(server, callerFor(origin, props.sid, env, ctx));
 
     const transport = new WebStandardStreamableHTTPServerTransport({
       // No session id and a plain JSON answer: every request stands alone, which is what
