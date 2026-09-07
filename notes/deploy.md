@@ -134,20 +134,16 @@ Then in a browser:
 3. Add a title. It comes back with a poster, which means TMDB is reachable.
 4. Reload on a page like `/lists`. It renders rather than 404s.
 
-## 9. Point the MCP server at it
+## 9. Connect an MCP client
 
-Once the archive is live, `apps/mcp` can finally run. Install first, since nothing in that
-package has ever been installed:
+The archive is now an MCP server at `https://reelm.akdevv.workers.dev/mcp`, behind the
+same GitHub sign-in as the site.
 
-```bash
-pnpm install
-```
+In Claude: Settings, Connectors, Add custom connector, paste that address, Connect. You
+approve it once on a consent screen and it can read your archive, file titles and log
+episodes. The same address works in ChatGPT, Cursor and anything else that speaks MCP.
 
-Then sign in at `https://reelm.akdevv.workers.dev` in a browser, open DevTools, then
-Application, Cookies, and copy the value of `sid`. Put it and the origin in your MCP
-client config as described in `apps/mcp/README.md`.
-
-The cookie expires after thirty days. That is a known stopgap, not the finished design.
+Connected apps are listed under Settings in reelm, each with a Disconnect button.
 
 ## Deploying again
 
