@@ -1,55 +1,26 @@
-import { Hono } from "hono";
+import OAuthProvider from "@cloudflare/workers-oauth-provider";
 
-import auth from "@/routes/auth";
-import data from "@/routes/data";
-import friends from "@/routes/friends";
-import items from "@/routes/items";
-import lists from "@/routes/lists";
-import meta from "@/routes/meta";
-import reccs from "@/routes/reccs";
-import stats from "@/routes/stats";
-import tmdb from "@/routes/tmdb";
-import users from "@/routes/users";
-import watch from "@/routes/watch";
-import { archiveOwner } from "@/lib/owner";
-import { requireUser, session, type App } from "@/lib/session";
+import app from "@/app";
+import mcp from "@/mcp/handler";
 
-const app = new Hono<App>();
-
-// Resolves the cookie for every API route, including the open ones — /api/auth/me has
-// to be able to answer "nobody" rather than 401.
-app.use("/api/*", session);
-app.use("/api/*", (c, next) =>
-  c.req.path.startsWith("/api/auth") ? next() : requireUser(c, next),
-);
-// Reads may name a friend's archive with ?user=<handle>. Resolved once, here, so no
-// route has to ask the question and none of them can forget to.
-app.use("/api/*", (c, next) =>
-  c.req.path.startsWith("/api/auth") ? next() : archiveOwner(c, next),
-);
-
-app.get("/", (c) =>
-  c.json({
-    name: "reelm",
-    description: "A personal film and TV archive.",
-  }),
-);
-
-app.get("/health", async (c) => {
-  await c.env.DB.prepare("SELECT 1").first();
-  return c.json({ status: "ok" });
+/**
+ * The Worker. Three things behind one origin, and the split is by path.
+ *
+ * `/mcp` is an OAuth-protected resource: the provider checks the bearer token, decrypts
+ * the grant, and hands the handler `ctx.props`. `/oauth/token` and `/oauth/register` it
+ * answers itself, along with both discovery documents, which is what lets a client the
+ * archive has never seen register and connect without anybody issuing a key by hand.
+ *
+ * Everything else — the site, the API, and the one consent screen at `/oauth/authorize`
+ * that the provider deliberately does not own — falls through to the Hono app.
+ *
+ * Writing this by hand was the alternative. OAuth is not the place to save a dependency.
+ */
+export default new OAuthProvider({
+  apiRoute: "/mcp",
+  apiHandler: mcp,
+  defaultHandler: app,
+  authorizeEndpoint: "/oauth/authorize",
+  tokenEndpoint: "/oauth/token",
+  clientRegistrationEndpoint: "/oauth/register",
 });
-
-app.route("/api/auth", auth);
-app.route("/api/items", items);
-app.route("/api/watch", watch);
-app.route("/api/meta", meta);
-app.route("/api/tmdb", tmdb);
-app.route("/api/stats", stats);
-app.route("/api/reccs", reccs);
-app.route("/api/users", users);
-app.route("/api/friends", friends);
-app.route("/api/lists", lists);
-app.route("/api", data);
-
-export default app;

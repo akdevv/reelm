@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
 import { db, type DB } from "@/db";
 import { publicUser, endSession, startSession, type App } from "@/lib/session";
+import { RETURN_COOKIE } from "@/routes/oauth";
 import { users } from "@/schema";
 
 const app = new Hono<App>();
@@ -132,7 +133,13 @@ app.get("/callback", async (c) => {
   }
 
   await startSession(c, database, user.id);
-  return c.redirect("/");
+
+  // An MCP client sent them to the consent screen and they were signed out. Resume it
+  // rather than dropping them on the home page with nothing explaining the detour.
+  // Only ever a path on this origin, so it cannot be turned into an open redirect.
+  const back = getCookie(c, RETURN_COOKIE);
+  deleteCookie(c, RETURN_COOKIE, { path: "/" });
+  return c.redirect(back?.startsWith("/oauth/authorize") ? back : "/");
 });
 
 app.get("/me", (c) => {

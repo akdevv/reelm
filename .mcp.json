@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "reelm": {
+      "command": "pnpm",
+      "args": ["--silent", "--filter", "@reelm/mcp", "start"],
+      "env": {
+        "REELM_URL": "https://reelm.akdevv.workers.dev",
+        "REELM_SESSION": "${REELM_SESSION}"
+      }
+    }
+  }
+}

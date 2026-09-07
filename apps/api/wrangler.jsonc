@@ -9,12 +9,14 @@
   // "vars": {
   //   "MY_VAR": "my-variable"
   // },
-  // "kv_namespaces": [
-  //   {
-  //     "binding": "MY_KV_NAMESPACE",
-  //     "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-  //   }
-  // ],
+  // Where the OAuth provider keeps registered clients, grants and tokens. Nothing of
+  // ours is in here — the archive stays in D1.
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "b59d35e963ba46bb9df60cc0eda425e1",
+    },
+  ],
   // "r2_buckets": [
   //   {
   //     "binding": "MY_BUCKET",
@@ -30,7 +32,16 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/health"],
+    "run_worker_first": [
+      "/api/*",
+      "/health",
+      // The MCP endpoint and everything OAuth. Without these the SPA fallback answers
+      // a client's discovery request with index.html, and the connection dies on HTML
+      // where JSON belonged.
+      "/mcp",
+      "/oauth/*",
+      "/.well-known/*",
+    ],
   },
   "d1_databases": [
     {
