@@ -19,7 +19,12 @@ const app = new Hono<App>();
 
 // Resolves the cookie for every API route, including the open ones — /api/auth/me has
 // to be able to answer "nobody" rather than 401.
+//
+// And for the consent screen, which is not under /api but is the one page whose whole
+// job is knowing who you are. Without this it reads every visitor as signed out and
+// sends them to GitHub, which sends them back here, forever.
 app.use("/api/*", session);
+app.use("/oauth/*", session);
 app.use("/api/*", (c, next) =>
   c.req.path.startsWith("/api/auth") ? next() : requireUser(c, next),
 );
