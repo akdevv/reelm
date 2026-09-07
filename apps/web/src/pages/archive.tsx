@@ -84,7 +84,6 @@ export default function Archive() {
         onView={setView}
         onChange={apply}
         onAdd={() => setAdding(true)}
-        onImported={reload}
         user={user}
       />
 

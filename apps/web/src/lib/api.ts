@@ -1,5 +1,6 @@
 import type {
   ApiError,
+  Connection,
   FeedEntry,
   FriendLists,
   FriendState,
@@ -213,6 +214,14 @@ export const api = {
     seasons: (signal?: AbortSignal) => request<MetaSeason[]>("/meta/seasons", { signal }),
     refresh: (tmdbKey: string) =>
       request<Meta>(`/meta/${encodeURIComponent(tmdbKey)}/refresh`, { method: "POST" }),
+  },
+
+  connections: {
+    list: (signal?: AbortSignal) => request<Connection[]>("/connections", { signal }),
+    disconnect: (id: string) =>
+      request<{ disconnected: string }>(`/connections/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
   },
 
   data: {

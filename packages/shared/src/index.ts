@@ -259,6 +259,20 @@ export interface WatchInput {
   watched?: boolean;
 }
 
+/**
+ * One app connected over MCP. Grants live in the OAuth provider's own store, not in D1,
+ * so this is assembled from a grant and the client that holds it.
+ */
+export interface Connection {
+  id: string;
+  clientId: string;
+  /** The client's registered name, or a stand-in when it registered without one. */
+  name: string;
+  logoUri: string | null;
+  clientUri: string | null;
+  connectedAt: string;
+}
+
 /** GET /api/export?format=json. Round-trips through POST /api/import. */
 export interface ExportFile {
   exportedAt: string;

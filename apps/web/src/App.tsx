@@ -7,6 +7,7 @@ import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Friends from "@/pages/friends";
+import Settings from "@/pages/settings";
 import Lists from "@/pages/lists";
 import ListPage from "@/pages/list";
 import Profile from "@/pages/profile";
@@ -50,6 +51,7 @@ export default function App() {
             <Route path="/lists/:id" element={<ListPage />} />
             <Route path="/u/:handle" element={<Profile />} />
             <Route path="/friends" element={<Friends />} />
+            <Route path="/settings" element={<Settings />} />
 
             {/* Nothing to sign into any more. */}
             <Route path="/login" element={<Navigate to="/" replace />} />

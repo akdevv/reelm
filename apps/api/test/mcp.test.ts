@@ -1,7 +1,7 @@
-import { SELF } from "cloudflare:test";
+import { SELF, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { api, anon, reset, seed } from "./helpers";
+import { addUser, anon, api, get, reset, seed, SESSION } from "./helpers";
 
 beforeEach(reset);
 
@@ -87,5 +87,101 @@ describe("mcp endpoint", () => {
 
   it("still hands everything else to the app", async () => {
     expect((await SELF.fetch("http://test/health")).status).toBe(200);
+  });
+});
+
+/**
+ * Grants live in the provider's KV store, so these go through a real authorisation
+ * rather than a fixture: register a client, approve it, then read it back.
+ */
+describe("connections", () => {
+  const approve = async (name: string) => {
+    const reg = await SELF.fetch("http://test/oauth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: name,
+        redirect_uris: ["https://example.com/cb"],
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code"],
+        response_types: ["code"],
+      }),
+    });
+    const { client_id } = await reg.json<{ client_id: string }>();
+
+    const consent = await api(
+      `/oauth/authorize?response_type=code&client_id=${client_id}` +
+        "&redirect_uri=https%3A%2F%2Fexample.com%2Fcb" +
+        "&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256",
+      { redirect: "manual" },
+    );
+    const state = /name="state" value="([^"]+)"/.exec(await consent.text())?.[1];
+
+    const form = new FormData();
+    form.set("state", state!);
+    form.set("decision", "allow");
+    await api("/oauth/authorize", { method: "POST", body: form, redirect: "manual" });
+  };
+
+  beforeEach(async () => {
+    await seed([{ tmdbKey: "movie:550", type: "film", title: "Fight Club" }]);
+  });
+
+  it("lists what you approved, and forgets it when you disconnect", async () => {
+    expect(await get("/api/connections")).toEqual([]);
+
+    await approve("Claude");
+    const rows = await get("/api/connections");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toBe("Claude");
+
+    await api(`/api/connections/${rows[0].id}`, { method: "DELETE" });
+    expect(await get("/api/connections")).toEqual([]);
+  });
+
+  it("names a client that registered without one, rather than showing its id", async () => {
+    await approve("");
+    const rows = await get("/api/connections");
+    expect(rows[0].name).toBe("Unnamed app");
+  });
+
+  it("refuses a signed-out reader", async () => {
+    expect((await anon("/api/connections")).status).toBe(401);
+  });
+
+  /**
+   * The list is the session's, never an archive's. Reads elsewhere honour `?user=` and
+   * open a friend's shelves; this one must not, in either direction — which app somebody
+   * has connected is not part of what a friendship shares.
+   */
+  it("never shows one account another's connections", async () => {
+    const ada = await addUser("ada", "ada-session");
+    await approve("Claude");
+
+    // Accepted both ways, so this is the friendliest case the app has: her archive is
+    // open to me and mine to her.
+    const { results } = await env.DB.prepare("select id from user where handle = 'tester'").all<{
+      id: number;
+    }>();
+    const me = results[0].id;
+    await env.DB.prepare(
+      "insert into friendship (user_a, user_b, status, requested_by) values (?, ?, 'accepted', ?)",
+    )
+      .bind(Math.min(me, ada), Math.max(me, ada), me)
+      .run();
+
+    // She has approved nothing, and mine are not hers to see.
+    const hers = await SELF.fetch("http://test/api/connections", {
+      headers: { cookie: "sid=ada-session" },
+    });
+    expect(await hers.json()).toEqual([]);
+
+    // Naming her the way an archive read would does not change whose list comes back.
+    const named = await SELF.fetch("http://test/api/connections?user=ada", {
+      headers: { cookie: `sid=${SESSION}` },
+    });
+    const rows = await named.json<{ name: string }[]>();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toBe("Claude");
   });
 });
