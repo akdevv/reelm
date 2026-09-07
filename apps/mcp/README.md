@@ -10,9 +10,9 @@ drift from them.
 
 ## Status
 
-Untested. reelm is not deployed yet, so this has never run against a live archive —
-versions are pinned but nothing is installed, and the session story below is a stopgap.
-Revisit both after the first deploy.
+Runs. `initialize` and `tools/list` answer, all twenty tools are advertised, and a call
+reaches the deployed API at `https://reelm.akdevv.workers.dev`. The session story below
+is still a stopgap.
 
 ## Running it
 
@@ -27,22 +27,34 @@ Two environment variables:
 - `REELM_SESSION` — the value of the `sid` cookie from a browser signed in to reelm
   (DevTools → Application → Cookies). It expires after 30 days.
 
-In Claude Desktop's `claude_desktop_config.json`, or `.mcp.json` for Claude Code:
+`.mcp.json` in the repo root already declares it for Claude Code. It reads the cookie
+from your environment rather than holding it, so nothing secret is committed:
+
+```bash
+export REELM_SESSION="paste-the-sid-cookie"
+```
+
+For Claude Desktop, whose working directory is not this repo, name the package directory
+outright in `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "reelm": {
       "command": "pnpm",
-      "args": ["--dir", "/absolute/path/to/reelm/apps/mcp", "start"],
+      "args": ["--silent", "--dir", "/absolute/path/to/reelm/apps/mcp", "start"],
       "env": {
-        "REELM_URL": "http://localhost:8787",
+        "REELM_URL": "https://reelm.akdevv.workers.dev",
         "REELM_SESSION": "paste-the-sid-cookie"
       }
     }
   }
 }
 ```
+
+`--silent` is not optional. Without it pnpm writes two banner lines to stdout before the
+server starts, and stdout is the JSON-RPC channel — the client sees `> tsx src/index.ts`
+where it expected a message and the connection never opens.
 
 ## Deleting
 
