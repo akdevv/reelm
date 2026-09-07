@@ -108,6 +108,31 @@ building next if the title-page block turns out to get used.
 
 ---
 
+## 6. MCP server — built, never run
+
+`apps/mcp` is a stdio MCP server over the archive, on `feat/mcp-server`. Twenty tools:
+ten reads (archive with every filter the web app has, one title, what is in progress,
+stats, tags, lists, reccs, TMDB search, friends), six writes (add, update, log a watch,
+log a season, make a list, add to one) and four destructive ones carrying MCP's
+`destructiveHint` so the client asks first.
+
+How the open questions came out:
+
+- **Where it lives.** Its own package, calling the REST API over HTTP. Every tool is one
+  `fetch` into `apps/api`, so no filter, permission or ownership rule is written twice.
+- **Auth.** A pasted `sid` cookie in `REELM_SESSION`. A stopgap — it expires in 30 days
+  and cannot be revoked on its own. Personal access tokens are the real answer and they
+  are a table, an issue screen and a revoke story.
+- **Confirming a delete.** The annotation, not a confirm-token handshake of our own. The
+  client already asks better than we would.
+
+Not run once — reelm is not deployed, versions are pinned but nothing is installed. After
+the first deploy: install, point it at the live origin, and work through the tools. The
+version worth building after that is the same tools over Streamable HTTP at `/mcp` in the
+Worker, which drops both the local process and the cookie paste.
+
+---
+
 ## Smaller things
 
 - **Watched dates.** `watch.watched_on` exists and the API accepts it. Nothing in the web
