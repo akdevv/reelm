@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { LuFileJson, LuFileSpreadsheet, LuUpload } from "react-icons/lu";
 
+import ImportDialog from "@/components/archive/toolbar/import-dialog";
 import Menu, { MenuItem, MenuLabel, MenuRule } from "@/components/ui/menu";
 import { api } from "@/lib/api";
-
-type Report = { ok: boolean; text: string };
 
 /**
  * Your archive, in and out. It rode along inside the filter bar for a while, which put
@@ -13,81 +12,60 @@ type Report = { ok: boolean; text: string };
  */
 export default function DataMenu({ onImported }: { onImported: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<Report | null>(null);
-
-  const runImport = async (file: File) => {
-    setBusy(true);
-    setReport(null);
-    try {
-      const format = file.name.toLowerCase().endsWith(".csv") ? "csv" : "json";
-      const { created, updated, skipped } = await api.data.import(await file.text(), format);
-      setReport({
-        ok: true,
-        text: `${created} added, ${updated} updated${skipped.length ? `, ${skipped.length} skipped` : ""}.`,
-      });
-      if (created || updated) onImported();
-    } catch (cause) {
-      setReport({ ok: false, text: cause instanceof Error ? cause.message : "Import failed." });
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The dialog owns the run; this only holds the file that starts one.
+  const [file, setFile] = useState<File | null>(null);
 
   return (
-    <Menu label="Import and export" className="w-56" triggerClassName="size-9 lg:size-8 rounded-sm">
-      <MenuLabel>Export</MenuLabel>
-      <MenuItem
-        href={api.data.exportUrl("json")}
-        download
-        hint="lossless"
-        icon={<LuFileJson size={14} strokeWidth={2} />}
+    <>
+      <Menu
+        label="Import and export"
+        className="w-56"
+        triggerClassName="size-9 lg:size-8 rounded-sm"
       >
-        JSON
-      </MenuItem>
-      <MenuItem
-        href={api.data.exportUrl("csv")}
-        download
-        hint="+ minutes"
-        icon={<LuFileSpreadsheet size={14} strokeWidth={2} />}
-      >
-        CSV
-      </MenuItem>
-
-      <MenuRule />
-
-      <MenuLabel>Import</MenuLabel>
-      <MenuItem
-        disabled={busy}
-        hint="json · csv"
-        icon={<LuUpload size={14} strokeWidth={2} />}
-        onClick={() => fileRef.current?.click()}
-      >
-        {busy ? "Importing…" : "Choose a file"}
-      </MenuItem>
-
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,.csv,application/json,text/csv"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) runImport(file);
-        }}
-      />
-
-      {report && (
-        <p
-          role="status"
-          className={`mx-1 mt-1.5 rounded-[6px] px-2 py-1.5 text-[11px] leading-relaxed ${
-            report.ok ? "bg-raised text-ink-2" : "bg-danger/10 text-danger"
-          }`}
+        <MenuLabel>Export</MenuLabel>
+        <MenuItem
+          href={api.data.exportUrl("json")}
+          download
+          hint="lossless"
+          icon={<LuFileJson size={14} strokeWidth={2} />}
         >
-          {report.text}
-        </p>
-      )}
-    </Menu>
+          JSON
+        </MenuItem>
+        <MenuItem
+          href={api.data.exportUrl("csv")}
+          download
+          hint="+ minutes"
+          icon={<LuFileSpreadsheet size={14} strokeWidth={2} />}
+        >
+          CSV
+        </MenuItem>
+
+        <MenuRule />
+
+        <MenuLabel>Import</MenuLabel>
+        <MenuItem
+          disabled={file !== null}
+          hint="json · csv"
+          icon={<LuUpload size={14} strokeWidth={2} />}
+          onClick={() => fileRef.current?.click()}
+        >
+          Choose a file
+        </MenuItem>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,.csv,application/json,text/csv"
+          className="hidden"
+          onChange={(event) => {
+            const chosen = event.target.files?.[0];
+            event.target.value = "";
+            if (chosen) setFile(chosen);
+          }}
+        />
+      </Menu>
+
+      <ImportDialog file={file} onClose={() => setFile(null)} onImported={onImported} />
+    </>
   );
 }

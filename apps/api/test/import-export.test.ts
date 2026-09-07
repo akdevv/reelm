@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { parseCsv } from "@/lib/csv";
+import { parseCsv } from "@reelm/shared";
 import { api, get, post, reset, seed } from "./helpers";
 
 /** A legacy export: composite id, movie/tv types, snake_case keys. */
@@ -370,5 +370,48 @@ describe("import scale", () => {
 
     const { results } = await env.DB.prepare("select count(*) as n from item").all<{ n: number }>();
     expect(results[0].n).toBe(300);
+  });
+});
+
+describe("import concurrency", () => {
+  /**
+   * Two imports of the same file can overlap: a retry, or a client that fires twice.
+   * Both delete a title's tags and both write them back, and before the tag insert
+   * ignored conflicts the loser took the whole request down with a 500.
+   */
+  it("survives the same batch arriving twice at once", async () => {
+    const batch = [
+      {
+        tmdbKey: "movie:603",
+        type: "film",
+        title: "The Matrix",
+        year: 1999,
+        tags: ["hazy", "rewatch"],
+      },
+      {
+        tmdbKey: "movie:604",
+        type: "film",
+        title: "The Matrix Reloaded",
+        year: 2003,
+        tags: ["hazy"],
+      },
+    ];
+
+    const send = () =>
+      api("/api/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(batch),
+      });
+
+    const [a, b] = await Promise.all([send(), send()]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+
+    // One item per title, and each tag written once, however the two runs interleaved.
+    const items = await env.DB.prepare("select count(*) as n from item").all<{ n: number }>();
+    expect(items.results[0].n).toBe(2);
+    const tags = await env.DB.prepare("select count(*) as n from item_tag").all<{ n: number }>();
+    expect(tags.results[0].n).toBe(3);
   });
 });

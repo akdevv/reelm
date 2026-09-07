@@ -204,6 +204,8 @@ export const api = {
 
   meta: {
     list: (signal?: AbortSignal) => request<Meta[]>("/meta", { signal }),
+    /** Which titles already have metadata. The import backfill diffs against this. */
+    keys: (signal?: AbortSignal) => request<string[]>("/meta/keys", { signal }),
     genres: (signal?: AbortSignal) =>
       request<{ tmdbKey: string; genre: string }[]>("/meta/genres", { signal }),
     keywords: (signal?: AbortSignal) =>
@@ -214,12 +216,16 @@ export const api = {
   },
 
   data: {
-    import: (text: string, format: DataFormat) =>
-      request<ImportResult>("/import", {
-        method: "POST",
-        body: text,
-        headers: { "content-type": format === "csv" ? "text/csv" : "application/json" },
-      }),
+    /**
+     * One batch of an import, never a whole file. D1 allows 1000 queries per request and
+     * the route spends about four per title, so a large file has to arrive in pieces or
+     * the Worker is killed part-way through with its earlier writes already committed.
+     *
+     * CSV is parsed in the browser and sent as JSON for the same reason: splitting a file
+     * means understanding it first.
+     */
+    importChunk: (items: unknown[]) =>
+      request<ImportResult>("/import", { method: "POST", body: items }),
     exportUrl: (format: DataFormat) => `/api/export?format=${format}`,
   },
 

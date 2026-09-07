@@ -399,7 +399,10 @@ app.patch("/:id", async (c) => {
     const clean = [...new Set<string>(tags.map((t) => String(t).trim()).filter(Boolean))];
     await database.delete(itemTags).where(eq(itemTags.itemId, id));
     if (clean.length)
-      await database.insert(itemTags).values(clean.map((tag) => ({ itemId: id, tag })));
+      await database
+        .insert(itemTags)
+        .values(clean.map((tag) => ({ itemId: id, tag })))
+        .onConflictDoNothing();
   }
 
   return c.json(item);

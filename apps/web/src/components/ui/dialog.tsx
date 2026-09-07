@@ -5,6 +5,12 @@ type DialogProps = {
   open: boolean;
   onClose: () => void;
   label: string;
+  /**
+   * Refuses every way out: backdrop, Escape and the sheet drag. For work that must not be
+   * abandoned half done, like an import writing rows batch by batch. The close control is
+   * a separate decision — pass `busy` to `DialogHeader` to grey it out.
+   */
+  locked?: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -21,6 +27,7 @@ export default function Dialog({
   open,
   onClose,
   label,
+  locked = false,
   className = "w-[560px]",
   children,
 }: DialogProps) {
@@ -45,11 +52,19 @@ export default function Dialog({
   };
 
   const handleClick = (event: React.MouseEvent<HTMLDialogElement>) => {
+    if (locked) return;
     if (startedOnBackdrop.current && event.target === dialogRef.current) onClose();
+  };
+
+  // Escape reaches a native dialog as `cancel`, ahead of `close`. Cancelling it there is
+  // the only way to keep the key from dismissing the element out from under React.
+  const handleCancel = (event: React.SyntheticEvent<HTMLDialogElement>) => {
+    if (locked) event.preventDefault();
   };
 
   // Drag lives on the handle strip alone, so it never fights the sheet's own scrolling.
   const onGrab = (event: React.PointerEvent) => {
+    if (locked) return;
     drag.current = { y: event.clientY, at: performance.now(), moved: 0 };
     event.currentTarget.setPointerCapture(event.pointerId);
     if (dialogRef.current) dialogRef.current.style.transition = "none";
@@ -83,6 +98,7 @@ export default function Dialog({
       ref={dialogRef}
       aria-label={label}
       onClose={onClose}
+      onCancel={handleCancel}
       onPointerDown={handlePointerDown}
       onClick={handleClick}
       className={`m-auto max-w-[94vw] scale-[0.98] rounded-md border border-line bg-surface p-0 text-ink opacity-0 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.75)] transition-[opacity,scale,translate,transform,overlay,display] duration-150 ease-out transition-discrete backdrop:bg-black/65 backdrop:opacity-0 backdrop:backdrop-blur-[2px] backdrop:transition-[opacity,overlay,display] backdrop:duration-150 open:scale-100 open:opacity-100 open:backdrop:opacity-100 starting:open:scale-[0.98] starting:open:opacity-0 starting:open:backdrop:opacity-0 max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:translate-y-full max-sm:scale-100 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:duration-300 max-sm:ease-drawer max-sm:open:translate-y-0 max-sm:starting:open:translate-y-full ${className}`}
