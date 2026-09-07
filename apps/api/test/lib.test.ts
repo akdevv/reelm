@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { parseCsv } from "@reelm/shared";
 
 import { chunked } from "@/lib/chunk";
-import { parseCsv, toCsv } from "@/lib/csv";
+import { toCsv } from "@/lib/csv";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 
 describe("csv", () => {

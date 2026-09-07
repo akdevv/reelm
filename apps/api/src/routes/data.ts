@@ -6,6 +6,7 @@ import {
   type ImportResult,
   type ItemType,
   type Status,
+  parseCsv,
 } from "@reelm/shared";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -14,7 +15,7 @@ import { db, type DB } from "@/db";
 import { viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
 import { chunked } from "@/lib/chunk";
-import { parseCsv, toCsv } from "@/lib/csv";
+import { toCsv } from "@/lib/csv";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { itemTags, items, meta, metaGenres, metaSeasons, watches } from "@/schema";
 
@@ -305,16 +306,47 @@ app.post("/import", async (c) => {
       id = found;
       updated++;
     } else {
-      const [inserted] = await database.insert(items).values(values).returning({ id: items.id });
-      id = inserted.id;
-      created++;
+      // `onConflictDoNothing` rather than a bare insert: two overlapping imports both
+      // read the archive before either writes, so both can believe a title is new.
+      // `unique(user_id, tmdb_key)` is what stops the second one becoming a duplicate,
+      // and this is what stops it becoming a 500.
+      const [inserted] = await database
+        .insert(items)
+        .values(values)
+        .onConflictDoNothing()
+        .returning({ id: items.id });
+
+      if (inserted) {
+        id = inserted.id;
+        created++;
+      } else {
+        // Somebody else inserted it in between. Their row is the one to update.
+        const [existingRow] = await database
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.userId, userId), eq(items.tmdbKey, row.tmdbKey!)));
+        if (!existingRow) {
+          skipped.push({ title: row.title, reason: "could not be written" });
+          continue;
+        }
+        await database.update(items).set(values).where(eq(items.id, existingRow.id));
+        id = existingRow.id;
+        updated++;
+      }
+
       if (row.tmdbKey) byKey.set(row.tmdbKey, id);
       byTitle.set(`${row.title.toLowerCase()}::${row.year ?? ""}`, id);
     }
 
     await database.delete(itemTags).where(eq(itemTags.itemId, id));
     for (const batch of chunked([...new Set(row.tags)], 2)) {
-      await database.insert(itemTags).values(batch.map((tag) => ({ itemId: id, tag })));
+      // Two imports of the same file can overlap — a retry, or a client that fired
+      // twice. Both delete the tags and both write them back, and the second insert
+      // would otherwise fail the primary key and take the whole request down with it.
+      await database
+        .insert(itemTags)
+        .values(batch.map((tag) => ({ itemId: id, tag })))
+        .onConflictDoNothing();
     }
 
     // An explicit log wins. Reconstruct only when the file carried progress —

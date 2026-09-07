@@ -8,6 +8,14 @@ import { meta, metaGenres, metaKeywords, metaSeasons } from "@/schema";
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 
 app.get("/", async (c) => c.json(await db(c.env.DB).select().from(meta)));
+/**
+ * Just the keys, so a client can work out what is missing without pulling the whole
+ * table down. An import writes no metadata, so this is what the backfill diffs against.
+ */
+app.get("/keys", async (c) =>
+  c.json((await db(c.env.DB).select({ tmdbKey: meta.tmdbKey }).from(meta)).map((r) => r.tmdbKey)),
+);
+
 app.get("/genres", async (c) => c.json(await db(c.env.DB).select().from(metaGenres)));
 app.get("/keywords", async (c) => c.json(await db(c.env.DB).select().from(metaKeywords)));
 app.get("/seasons", async (c) => c.json(await db(c.env.DB).select().from(metaSeasons)));

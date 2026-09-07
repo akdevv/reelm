@@ -247,3 +247,13 @@ describe("ingest writes", () => {
     expect(results[0].n).toBe(1);
   });
 });
+
+describe("meta keys", () => {
+  it("lists just the keys it holds, for the import backfill to diff against", async () => {
+    await seed(
+      [{ tmdbKey: "movie:550", type: "film", title: "Fight Club" }],
+      [{ tmdbKey: "movie:550", title: "Fight Club" }],
+    );
+    expect(await get("/api/meta/keys")).toEqual(["movie:550"]);
+  });
+});

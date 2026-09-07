@@ -1,4 +1,4 @@
-// No drizzle, no hono — the browser bundles this.
+export { parseCsv } from "./csv";
 
 export const ITEM_TYPES = ["film", "show"] as const;
 export const STATUSES = ["watchlist", "watching", "watched", "dropped"] as const;
@@ -171,7 +171,6 @@ export interface Meta {
   overview: string | null;
   releaseDate: string | null;
   posterPath: string | null;
-  /** Whole film, or one episode of a show. */
   runtime: number | null;
   seasons: number | null;
   episodes: number | null;
