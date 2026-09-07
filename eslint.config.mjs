@@ -30,14 +30,6 @@ export default defineConfig([
   },
 
   {
-    files: ["apps/mcp/**/*.ts"],
-    extends: [js.configs.recommended, tseslint.configs.recommended],
-    languageOptions: {
-      globals: globals.node,
-    },
-  },
-
-  {
     // Tests assert against JSON responses that are untyped by design; naming a shape
     // for every one of them would just restate the assertion above it.
     files: ["apps/api/test/**/*.ts"],

@@ -1,6 +1,5 @@
 import { LuBookmark, LuCheck, LuChevronDown, LuFilterX, LuSlidersHorizontal } from "react-icons/lu";
 
-import DataMenu from "@/components/archive/toolbar/data-menu";
 import FilterFields, { type FilterFieldsProps } from "@/components/archive/toolbar/filter-fields";
 import ViewSwitch from "@/components/archive/toolbar/view-switch";
 import type { View } from "@/components/archive/toolbar/query";
@@ -29,8 +28,6 @@ export default function FilterBar({
   value,
   onChange,
   onClear,
-  onImported,
-  readOnly = false,
   total,
   view,
   onView,
@@ -38,9 +35,6 @@ export default function FilterBar({
   tags,
 }: FilterFieldsProps & {
   onClear: () => void;
-  onImported: () => void;
-  /** Import and export are yours alone, so they leave the bar on a friend's archive. */
-  readOnly?: boolean;
   total: number;
   view: View;
   onView: (view: View) => void;
@@ -158,7 +152,6 @@ export default function FilterBar({
 
         <div className="ml-auto flex items-center gap-2 lg:contents">
           <ViewSwitch value={view} onChange={onView} />
-          {!readOnly && <DataMenu onImported={onImported} />}
         </div>
       </div>
     </div>

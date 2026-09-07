@@ -108,28 +108,30 @@ building next if the title-page block turns out to get used.
 
 ---
 
-## 6. MCP server — built, never run
+## 6. MCP — shipped
 
-`apps/mcp` is a stdio MCP server over the archive, on `feat/mcp-server`. Twenty tools:
-ten reads (archive with every filter the web app has, one title, what is in progress,
-stats, tags, lists, reccs, TMDB search, friends), six writes (add, update, log a watch,
-log a season, make a list, add to one) and four destructive ones carrying MCP's
-`destructiveHint` so the client asks first.
+The archive is an MCP server at `/mcp` on the Worker, behind OAuth. A friend pastes the
+address into Claude, ChatGPT or Cursor, signs in with GitHub, approves it once, and their
+client can read the archive, file titles and log episodes. Twenty tools.
 
 How the open questions came out:
 
-- **Where it lives.** Its own package, calling the REST API over HTTP. Every tool is one
-  `fetch` into `apps/api`, so no filter, permission or ownership rule is written twice.
-- **Auth.** A pasted `sid` cookie in `REELM_SESSION`. A stopgap — it expires in 30 days
-  and cannot be revoked on its own. Personal access tokens are the real answer and they
-  are a table, an issue screen and a revoke story.
-- **Confirming a delete.** The annotation, not a confirm-token handshake of our own. The
-  client already asks better than we would.
+- **Where it lives.** In the Worker, not a package. `workers-oauth-provider` wraps the
+  Hono app and owns the token, registration and discovery endpoints; the app serves the
+  one consent screen the provider cannot answer for itself.
+- **Auth.** Approving mints an ordinary session row and puts its token in the encrypted
+  grant, because an authorised client is a long-lived session by another name. Tools
+  re-enter through `app.fetch`, so no permission rule is written twice.
+- **Revoking.** Settings lists connected apps with a Disconnect button. The list reads
+  the session, never `?user=`, so a friend's connections can never appear on your page.
 
-Not run once — reelm is not deployed, versions are pinned but nothing is installed. After
-the first deploy: install, point it at the live origin, and work through the tools. The
-version worth building after that is the same tools over Streamable HTTP at `/mcp` in the
-Worker, which drops both the local process and the cookie paste.
+The stdio package under `apps/mcp` is gone. It needed a clone, Node and a cookie pasted
+out of DevTools, and once the remote server worked it was a second copy of twenty tool
+definitions waiting to drift.
+
+Still open: Claude's connector list ignores the `icons` field a server sends, so reelm
+shows as a letter there. That is a client limitation with an open issue upstream, not
+something to fix here.
 
 ---
 

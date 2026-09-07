@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 
 import auth from "@/routes/auth";
+import connections from "@/routes/connections";
 import data from "@/routes/data";
 import friends from "@/routes/friends";
 import items from "@/routes/items";
@@ -51,6 +52,7 @@ app.get("/health", async (c) => {
 // signed out is the normal case, not an error.
 app.route("/oauth", oauth);
 app.route("/api/auth", auth);
+app.route("/api/connections", connections);
 app.route("/api/items", items);
 app.route("/api/watch", watch);
 app.route("/api/meta", meta);

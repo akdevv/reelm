@@ -22,7 +22,6 @@ type ToolbarProps = {
   onView: (view: View) => void;
   onChange: (query: ArchiveQuery) => void;
   onAdd: () => void;
-  onImported: () => void;
   /** Whose archive is on screen. Someone else's is a reading, so it loses its writes. */
   user?: string;
 };
@@ -34,7 +33,6 @@ export default function Toolbar({
   onView,
   onChange,
   onAdd,
-  onImported,
   user,
 }: ToolbarProps) {
   const [query, setQuery] = useState<ArchiveQuery>(initial);
@@ -73,8 +71,6 @@ export default function Toolbar({
         value={query}
         onChange={updateQuery}
         onClear={() => updateQuery(EMPTY_FILTERS)}
-        onImported={onImported}
-        readOnly={!!user}
         total={total}
         view={view}
         onView={onView}

@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { LuLogOut, LuUser } from "react-icons/lu";
+import { LuSettings, LuUser } from "react-icons/lu";
 import { SiGithub } from "react-icons/si";
 
 import Logo from "@/components/layout/logo";
@@ -43,7 +43,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
   ].join(" ");
 
 export default function Navbar() {
-  const { user, loading, signOut } = useSession();
+  const { user, loading } = useSession();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -129,8 +129,10 @@ export default function Navbar() {
               Profile
             </MenuItem>
 
-            <MenuItem icon={<LuLogOut size={14} />} onClick={() => void signOut()}>
-              Log out
+            {/* Logging out moved to Settings with the rest of the account. A menu that
+                offers it beside Profile invites the mis-click. */}
+            <MenuItem icon={<LuSettings size={14} />} onClick={() => void navigate("/settings")}>
+              Settings
             </MenuItem>
           </Popover>
         ) : (

@@ -1,15 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { SiGithub } from "react-icons/si";
-import {
-  LuChartColumn,
-  LuChevronRight,
-  LuClock,
-  LuDownload,
-  LuList,
-  LuLogOut,
-  LuTriangleAlert,
-} from "react-icons/lu";
+import { LuChartColumn, LuChevronRight, LuClock, LuList, LuTriangleAlert } from "react-icons/lu";
 
 import Avatar from "@/components/common/avatar";
 import StateShell, { Badge } from "@/components/common/state-shell";
@@ -40,7 +31,7 @@ const joined = (iso: string) =>
  */
 export default function Profile() {
   const { handle = "" } = useParams();
-  const { user: me, signOut } = useSession();
+  const { user: me } = useSession();
   const [stamp, setStamp] = useState(0);
 
   const profile = useApi((signal) => api.users.get(handle, signal), [handle, stamp]);
@@ -52,10 +43,13 @@ export default function Profile() {
 
   /**
    * Whose shelves to fetch, or nothing. An archive opens on an accepted friendship, so
-   * these calls are only made once the profile above says there is one — and never for
-   * your own page, where the navbar already leads everywhere they would.
+   * these calls wait until the profile above says there is one. Your own always opens.
+   *
+   * Your page used to skip this and carry an account block instead, which made it a
+   * different page wearing the same header. The account moved to /settings, so this is
+   * now one page that happens to be about you.
    */
-  const shelf = !mine && friends && !bare ? handle : null;
+  const shelf = (mine || friends) && !bare ? handle : null;
 
   const shelfQuery = (signal: AbortSignal) =>
     shelf
@@ -159,11 +153,11 @@ export default function Profile() {
         </div>
       )}
 
-      {/* A friend's archive is browsable, in the same grid and the same numbers as your
-          own — nothing here is a second, smaller version of a page that already exists. */}
-      {!mine && !bare && person && (
+      {/* One page, whoever is reading it. A friend's archive is browsable in the same
+          grid and the same numbers as your own. */}
+      {!bare && person && (
         <div className="mt-9 max-sm:mt-8">
-          {friends ? (
+          {mine || friends ? (
             <div className="flex flex-col gap-10 max-sm:gap-8">
               {/* Their titles, on the same shelf the home page sets its own on. The cards
                   carry their handle, so a click opens their copy rather than yours. */}
@@ -214,12 +208,6 @@ export default function Profile() {
           )}
         </div>
       )}
-
-      {mine && (
-        <div className="mt-10 max-sm:mt-8">
-          <Account handle={person?.handle ?? handle} onSignOut={signOut} />
-        </div>
-      )}
     </section>
   );
 }
@@ -258,64 +246,5 @@ function OpenRow({
         className="ml-1 flex-none text-ink-3/45 transition-colors duration-150 ease-out group-hover:text-ink-3"
       />
     </Link>
-  );
-}
-
-/**
- * The account block, on your own page only.
- *
- * These four had no home: the handle is only visible here, the GitHub connection nowhere at
- * all, export was buried in the archive toolbar's overflow menu, and signing out lived in a
- * dropdown you had to know about.
- */
-function Account({ handle, onSignOut }: { handle: string; onSignOut: () => Promise<void> }) {
-  return (
-    <Section title="Account" icon={<SiGithub size={13} />}>
-      <dl className="border-t border-line-soft">
-        <Row label="Handle">
-          <span className="font-mono text-[12.5px] text-ink">@{handle}</span>
-        </Row>
-
-        <Row label="Signed in with">
-          <span className="flex items-center gap-2 text-[13px] text-ink-2">
-            <SiGithub size={13} aria-hidden="true" className="text-ink-3" />
-            GitHub
-          </span>
-        </Row>
-
-        <Row label="Your data">
-          <span className="flex items-center gap-4">
-            {(["json", "csv"] as const).map((format) => (
-              <a
-                key={format}
-                href={api.data.exportUrl(format)}
-                download
-                className="flex items-center gap-1.5 font-mono text-[11.5px] text-ink-2 underline decoration-line decoration-1 underline-offset-4 outline-none transition-colors duration-150 ease-out hover:text-ink hover:decoration-ink-3 focus-visible:text-ink focus-visible:decoration-accent"
-              >
-                <LuDownload size={12} aria-hidden="true" />
-                {format}
-              </a>
-            ))}
-          </span>
-        </Row>
-
-        <Row label="Session">
-          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => void onSignOut()}>
-            <LuLogOut size={13} aria-hidden="true" />
-            Log out
-          </Button>
-        </Row>
-      </dl>
-    </Section>
-  );
-}
-
-/** Ruled rows, the way every other list of facts in this app is set. */
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-line-soft py-3.5">
-      <dt className="font-mono text-[10.5px] tracking-[0.09em] text-ink-3 uppercase">{label}</dt>
-      <dd className="flex min-w-0 justify-end">{children}</dd>
-    </div>
   );
 }
