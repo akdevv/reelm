@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- The square cut of the mark, for anywhere that draws an avatar: an MCP client's
+       connector list, a browser tab, a share card. favicon.svg keeps the wide ticket,
+       which is the logo; this one has to survive being drawn in a circle at 24px. -->
+  <rect width="64" height="64" rx="14" fill="#0b0b0b" />
+  <g transform="translate(6 15.5) scale(0.5843)">
+    <mask id="stub" maskUnits="userSpaceOnUse" x="0" y="0" width="89" height="55">
+      <rect width="89" height="55" rx="5" fill="#fff" />
+      <g fill="#000">
+        <circle cx="0" cy="13.75" r="5" />
+        <circle cx="0" cy="27.5" r="5" />
+        <circle cx="0" cy="41.25" r="5" />
+        <circle cx="89" cy="13.75" r="5" />
+        <circle cx="89" cy="27.5" r="5" />
+        <circle cx="89" cy="41.25" r="5" />
+      </g>
+      <path d="M32 25.1 41.9 35 57.9 19" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+    </mask>
+    <rect width="89" height="55" rx="5" fill="#ff6a1f" mask="url(#stub)" />
+  </g>
+</svg>

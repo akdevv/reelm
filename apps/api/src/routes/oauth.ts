@@ -23,12 +23,6 @@ const app = new Hono<App>();
 const RETURN_MAX_AGE = 900;
 export const RETURN_COOKIE = "mcp_return";
 
-/** Inline rather than an icon font: two glyphs are not worth a network request. */
-const TICK =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ff6a1f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const WARN =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#757575" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>';
-
 const escape = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -40,22 +34,53 @@ const escape = (value: string) =>
  * once, mid-redirect, and pulling the whole bundle in to draw two buttons would put a
  * blank screen in the middle of somebody's first connection.
  */
-const page = (client: string, handle: string, state: string) => `<!doctype html>
+/**
+ * Lucide, hand-drawn here because this page ships no bundle. One stroke weight across
+ * all three, so the list reads as a set rather than three borrowed glyphs.
+ */
+const icon = (path: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+const EYE = icon(
+  '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0Z"/><circle cx="12" cy="12" r="3"/>',
+);
+const PENCIL = icon('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>');
+const TRASH = icon(
+  '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+);
+
+/** An avatar or logo a stranger supplied. Anything but http(s) is simply not drawn. */
+const safeSrc = (url: string | null | undefined) =>
+  url && /^https:\/\//i.test(url) ? escape(url) : null;
+
+/** Their initial, for a client that registered no logo. */
+const monogram = (name: string) => escape(name.trim().charAt(0).toUpperCase() || "?");
+
+const page = (opts: {
+  client: string;
+  clientLogo: string | null;
+  handle: string;
+  avatar: string | null;
+  state: string;
+}) => {
+  const logo = safeSrc(opts.clientLogo);
+  const avatar = safeSrc(opts.avatar);
+
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect ${escape(client)} to reelm</title>
+<title>Connect ${escape(opts.client)} to reelm</title>
 <!-- Without this the browser asks for /favicon.ico, the SPA fallback answers with
-     index.html, and the tab shows nothing. -->
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+     index.html, and the tab sits blank. -->
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /* The tokens from apps/web/src/index.css, copied rather than imported: this page is
-     served by the Worker, before any bundle exists, and it is the only thing a friend
-     sees before trusting a client with their archive. Keep the two in step by hand. */
+     served by the Worker, before any bundle exists. Keep the two in step by hand. */
   :root {
     color-scheme: dark;
     --canvas: #0b0b0b;
@@ -68,75 +93,121 @@ const page = (client: string, handle: string, state: string) => `<!doctype html>
     --ink-3: #757575;
     --accent: #ff6a1f;
     --accent-ink: #140702;
+    --danger: #ff5347;
   }
   * { box-sizing: border-box; }
+  ::selection { background: rgba(255, 106, 31, 0.28); color: var(--ink); }
   body {
     margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
     background: var(--canvas); color: var(--ink);
-    font: 400 14px/1.55 "Geist", system-ui, sans-serif;
+    font: 400 14px/1.6 "Geist", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  main {
-    width: 100%; max-width: 400px; background: var(--surface);
-    border: 1px solid var(--line-soft); border-radius: 14px; padding: 28px;
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.34);
+  main { width: 100%; max-width: 352px; }
+
+  /* The two ends of the connection, with the account it is being granted for sitting
+     on the join. The mark is doing work here rather than sitting in a corner. */
+  .pair { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 30px; }
+  .tile {
+    width: 52px; height: 52px; border-radius: 13px; flex: none;
+    display: grid; place-items: center; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--line-soft);
+    font-size: 19px; font-weight: 500; color: var(--ink-2);
   }
-  .mark { display: block; height: 26px; width: auto; margin-bottom: 22px; }
-  h1 {
-    font-family: "Instrument Serif", Georgia, serif; font-weight: 400;
-    font-size: 26px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em;
+  .tile { position: relative; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .over { position: absolute; inset: 0; }
+  .tile.reelm { background: #0f0f0f; }
+  .tile.reelm img { width: 32px; height: 32px; object-fit: contain; }
+  .link {
+    flex: 1; height: 1px; max-width: 46px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 7px);
   }
-  h1 em { font-style: normal; color: var(--accent); }
-  .who { color: var(--ink-2); margin: 0 0 22px; }
-  .who b { color: var(--ink); font-weight: 500; }
-  h2 {
-    font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
-    color: var(--ink-3); margin: 0 0 10px;
+
+  h1 { font-size: 21px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 8px; }
+  .lede { color: var(--ink-2); margin: 0 0 22px; }
+
+  /* Who is being connected. Named plainly, because this is the fact that decides
+     whether the answer should be yes. */
+  .who {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 24px;
+    padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px;
+    background: var(--surface);
   }
+  .who img, .who .fallback {
+    width: 30px; height: 30px; border-radius: 50%; flex: none; display: block;
+    background: var(--raised);
+  }
+  .who .fallback { display: grid; place-items: center; font-size: 13px; color: var(--ink-3); }
+  .who .name { font-weight: 500; letter-spacing: -0.01em; }
+  .who .label { color: var(--ink-2); font-size: 12px; line-height: 1.3; }
+
   ul { list-style: none; margin: 0 0 26px; padding: 0; }
-  li {
-    display: flex; gap: 10px; align-items: flex-start;
-    color: var(--ink-2); padding: 5px 0;
-  }
-  li svg { flex: none; margin-top: 3px; }
-  li.warn { color: var(--ink-2); }
+  li { display: flex; align-items: center; gap: 11px; color: var(--ink-2); padding: 7px 0; }
+  li svg { width: 16px; height: 16px; flex: none; color: var(--ink-3); }
+  li.risk { color: var(--ink-2); }
+  li.risk svg { color: var(--danger); }
+
   form { display: flex; gap: 8px; }
   button {
-    flex: 1; height: 40px; border-radius: 8px; cursor: pointer;
+    flex: 1; height: 40px; border-radius: 9px; cursor: pointer;
     font: 500 13px "Geist", system-ui, sans-serif;
-    border: 1px solid var(--line); background: var(--raised); color: var(--ink);
-    transition: filter 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms;
+    border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+    transition: filter 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms, color 150ms;
   }
+  button:hover { color: var(--ink); }
   button.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  button:hover { filter: brightness(1.12); }
+  button.go:hover { filter: brightness(1.12); }
   button:active { transform: scale(0.98); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  footer { margin-top: 18px; color: var(--ink-3); font-size: 11px; line-height: 1.5; }
+
+  .fine { margin: 16px 0 0; text-align: center; color: var(--ink-2); font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
-  <img src="/favicon.svg" alt="reelm" class="mark">
-  <h1>Connect <em>${escape(client)}</em></h1>
-  <p class="who">Signed in as <b>${escape(handle)}</b>.</p>
+  <div class="pair">
+    <span class="tile reelm"><img src="/icon.svg" alt="reelm" width="32" height="32"></span>
+    <span class="link" aria-hidden="true"></span>
+    <span class="tile">${monogram(opts.client)}${
+      logo
+        ? `<img class="over" src="${logo}" alt="" width="52" height="52" referrerpolicy="no-referrer" onerror="this.remove()">`
+        : ""
+    }</span>
+  </div>
 
-  <h2>It will be able to</h2>
+  <h1>Connect ${escape(opts.client)} to reelm</h1>
+  <p class="lede">It will act on your archive as you.</p>
+
+  <div class="who">
+    ${
+      avatar
+        ? `<img src="${avatar}" alt="" width="30" height="30" referrerpolicy="no-referrer" onerror="this.remove()">`
+        : `<span class="fallback">${monogram(opts.handle)}</span>`
+    }
+    <span>
+      <span class="label">Signed in as</span><br>
+      <span class="name">${escape(opts.handle)}</span>
+    </span>
+  </div>
+
   <ul>
-    <li>${TICK} Read your archive, lists, stats and recommendations</li>
-    <li>${TICK} Add and update titles, and log what you watch</li>
-    <li class="warn">${WARN} Delete titles, lists and watch history</li>
+    <li>${EYE} Read your archive, lists and stats</li>
+    <li>${PENCIL} Add titles and log what you watch</li>
+    <li class="risk">${TRASH} Delete titles, lists and history</li>
   </ul>
 
   <form method="post">
-    <input type="hidden" name="state" value="${escape(state)}">
+    <input type="hidden" name="state" value="${escape(opts.state)}">
     <button name="decision" value="deny">Cancel</button>
     <button name="decision" value="allow" class="go">Allow</button>
   </form>
 
-  <footer>You can disconnect this at any time from reelm.</footer>
+  <p class="fine">You can disconnect it later from reelm.</p>
 </main>
 </body>
 </html>`;
+};
 
 /**
  * Where the client sends the browser. The request is parsed by the provider, parked in a
@@ -162,7 +233,13 @@ app.get("/authorize", async (c) => {
   const client = await c.env.OAUTH_PROVIDER.lookupClient(request.clientId);
 
   return c.html(
-    page(client?.clientName || request.clientId, user.handle, btoa(JSON.stringify(request))),
+    page({
+      client: client?.clientName?.trim() || "an app",
+      clientLogo: client?.logoUri ?? null,
+      handle: user.handle,
+      avatar: user.avatarUrl,
+      state: btoa(JSON.stringify(request)),
+    }),
   );
 });
 

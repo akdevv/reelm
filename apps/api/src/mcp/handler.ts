@@ -53,7 +53,13 @@ export default {
         version: "1.0.0",
         description: "A personal film and TV archive.",
         websiteUrl: origin,
-        icons: [{ src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] }],
+        // PNG first: the square cut of the mark, because a client drawing an avatar
+        // wants a square and SVG is not rendered everywhere. favicon.svg is the wide
+        // ticket and was being dropped on both counts.
+        icons: [
+          { src: `${origin}/icon.png`, mimeType: "image/png", sizes: ["512x512"] },
+          { src: `${origin}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+        ],
       },
       { instructions: INSTRUCTIONS },
     );
