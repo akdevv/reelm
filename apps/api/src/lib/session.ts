@@ -50,17 +50,34 @@ const put = (c: Context<App>, id: string, expiresAt: string) =>
     expires: new Date(expiresAt),
   });
 
-export async function startSession(c: Context<App>, database: DB, userId: number) {
+/**
+ * A session row, and the token that opens it. No cookie, no request.
+ *
+ * Approving an MCP client is the other caller: an OAuth grant is a long-lived session by
+ * another name, so it gets a real one rather than a second kind of credential. The token
+ * is handed to the grant instead of to a browser, and the rolling renewal below keeps it
+ * alive for as long as the client keeps using it.
+ */
+export async function issueSession(database: DB, userId: number) {
   const id = token();
   const expiresAt = expiry();
 
   await database.insert(sessions).values({ id: await key(id), userId, expiresAt });
-  // Signing in is the natural moment to sweep: one row per login otherwise accumulates
+  // Issuing one is the natural moment to sweep: a row per login otherwise accumulates
   // for the life of the account, and nothing else ever runs.
   await database
     .delete(sessions)
     .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date().toISOString())));
 
+  return { id, expiresAt };
+}
+
+/** Drops a session, by the token rather than by the hash the table holds. */
+export const dropSession = async (database: DB, id: string) =>
+  database.delete(sessions).where(eq(sessions.id, await key(id)));
+
+export async function startSession(c: Context<App>, database: DB, userId: number) {
+  const { id, expiresAt } = await issueSession(database, userId);
   put(c, id, expiresAt);
 }
 
