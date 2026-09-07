@@ -21,6 +21,17 @@
   //     "bucket_name": "my-bucket"
   //   }
   // ],
+  // The site and the API are one Worker on one origin, which is what lets the browser
+  // send the session cookie to /api without a CORS story. A path matching a built file
+  // is served from Cloudflare's edge and never reaches the Worker; everything else falls
+  // through to Hono. run_worker_first keeps a stray file from shadowing the API, and the
+  // SPA handling is what makes React Router's client routes answer with index.html
+  // instead of a 404 on a hard refresh.
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health"],
+  },
   "d1_databases": [
     {
       "binding": "DB",
