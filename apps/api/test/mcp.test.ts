@@ -1,7 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { anon, reset } from "./helpers";
+import { api, anon, reset, seed } from "./helpers";
 
 beforeEach(reset);
 
@@ -48,6 +48,41 @@ describe("mcp endpoint", () => {
     expect(res.headers.get("location")).toBe("/api/auth/github");
     // Parked so the client's request survives the detour through GitHub.
     expect(res.headers.get("set-cookie")).toContain("mcp_return=");
+  });
+
+  /**
+   * The regression that shipped: the session middleware ran on /api/* only, so this
+   * route read every visitor as signed out and bounced them to GitHub, which bounced
+   * them back, until GitHub started refusing. The signed-out test above passes either
+   * way — only a signed-in one can tell the difference.
+   */
+  it("shows the consent screen to somebody already signed in", async () => {
+    await seed([{ tmdbKey: "movie:550", type: "film", title: "Fight Club" }]);
+
+    const client = await SELF.fetch("http://test/oauth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Test Client",
+        redirect_uris: ["https://example.com/callback"],
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code"],
+        response_types: ["code"],
+      }),
+    });
+    const { client_id } = await client.json<{ client_id: string }>();
+
+    const res = await api(
+      `/oauth/authorize?response_type=code&client_id=${client_id}` +
+        "&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback" +
+        "&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256",
+      { redirect: "manual" },
+    );
+
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Test Client");
+    expect(html).toContain("Allow");
   });
 
   it("still hands everything else to the app", async () => {
