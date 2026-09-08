@@ -23,14 +23,14 @@ export default function Close() {
         </p>
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="max-sm:w-full">
             <a href={api.auth.githubUrl}>
               <SiGithub size={16} aria-hidden="true" />
               Continue with GitHub
             </a>
           </Button>
 
-          <Button asChild variant="outline" size="lg">
+          <Button asChild variant="outline" size="lg" className="max-sm:w-full">
             <Link to="/login">Sign in</Link>
           </Button>
         </div>

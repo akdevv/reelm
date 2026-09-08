@@ -56,7 +56,7 @@ export default function Navbar() {
   const waiting = friends?.incoming.length ?? 0;
 
   return (
-    <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
+    <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/94 px-4 backdrop-blur-2xl sm:mb-12 sm:px-5 lg:-mx-6">
       <NavLink
         to="/"
         className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
