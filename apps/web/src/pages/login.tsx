@@ -1,31 +1,93 @@
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
+import { FcGoogle } from "react-icons/fc";
 import { SiGithub } from "react-icons/si";
-import { LuLock, LuTriangleAlert } from "react-icons/lu";
+import { LuEye, LuEyeOff, LuLock, LuTriangleAlert } from "react-icons/lu";
 
 import AuthShell from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 
 const REASONS: Record<string, string> = {
   denied: "Sign-in was cancelled. Nothing was shared.",
   state: "That link went stale. Try again.",
   github: "GitHub didn't answer. Try again in a moment.",
+  google: "Google didn't answer. Try again in a moment.",
+  "google-off": "Google sign-in isn't set up on this server yet.",
+  "email-password":
+    "That email already has a password here. Sign in with it, then connect Google or GitHub from Settings.",
 };
 
+/** Boxed, unlike the ruled fields in dialogs: this is a form, and it should look like one. */
+const FIELD =
+  "h-11 w-full rounded-sm border border-line bg-canvas/50 px-3.5 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:text-ink-3/70 focus:border-ink-3 focus-visible:ring-2 focus-visible:ring-accent/25 light:bg-surface";
+
+type Mode = "signin" | "signup";
+
+/**
+ * Three ways in, one card. The two providers lead because they are one tap and need no
+ * password to remember; the form is under them for everyone who would rather not hand
+ * reelm to a big account.
+ *
+ * Signing in and signing up are the same card with a different headline and one extra
+ * field, rather than two pages: the person deciding which one they are should not have
+ * to navigate to find out.
+ */
 export default function Login() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const mode: Mode = params.get("mode") === "signup" ? "signup" : "signin";
   const error = params.get("error");
-  const reason = error ? (REASONS[error] ?? REASONS.github) : null;
+  const redirected = error ? (REASONS[error] ?? REASONS.github) : null;
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const alert = problem ?? redirected;
+
+  const switchMode = (next: Mode) => {
+    setProblem(null);
+    setParams(next === "signup" ? { mode: "signup" } : {}, { replace: true });
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const { redirect } =
+        mode === "signup"
+          ? await api.auth.signup({ email, password, name: name.trim() || undefined })
+          : await api.auth.login({ email, password });
+      // A full load, not a route change: the session is a cookie the app reads at boot,
+      // and the redirect may be the MCP consent page, which is not part of the app.
+      window.location.assign(redirect);
+    } catch (cause) {
+      setProblem(
+        cause instanceof ApiRequestError && cause.status !== 0
+          ? cause.message
+          : "Couldn't reach reelm. Check your connection.",
+      );
+      setBusy(false);
+    }
+  };
 
   return (
     <AuthShell>
-      <title>Sign in | Reelm.</title>
+      <title>{mode === "signup" ? "Create an account | Reelm." : "Sign in | Reelm."}</title>
 
-      <h1 className="group -ml-0.5 font-display text-[38px] leading-[0.95] tracking-[-0.02em] text-ink max-sm:text-[32px]">
+      <h1
+        key={mode}
+        className="group -ml-0.5 font-display text-[38px] leading-[0.95] tracking-[-0.02em] text-ink max-sm:text-[32px]"
+      >
         <span className="inline-block animate-[unveil_760ms_var(--ease-out)_120ms_backwards]">
-          Welcome{" "}
+          {mode === "signup" ? "Start your " : "Welcome "}
           <span className="whitespace-nowrap">
-            back
+            {mode === "signup" ? "archive" : "back"}
             <span className="inline-block text-accent-text transition-transform duration-300 ease-out group-hover:scale-125 motion-reduce:transition-none">
               .
             </span>
@@ -34,10 +96,12 @@ export default function Login() {
       </h1>
 
       <p className="mt-2.5 animate-[rise_620ms_var(--ease-out)_200ms_backwards] text-[14px] leading-relaxed text-ink-2">
-        Your archive is where you left it.
+        {mode === "signup"
+          ? "Every film and show you've seen, in one place."
+          : "Your archive is where you left it."}
       </p>
 
-      {reason && (
+      {alert && (
         <p
           role="alert"
           className="mt-6 flex animate-[rise_400ms_var(--ease-out)_backwards] items-start gap-2.5 rounded-sm border border-danger/25 bg-danger/10 px-3.5 py-3 text-[13px] leading-relaxed text-ink-2"
@@ -48,24 +112,110 @@ export default function Login() {
             aria-hidden="true"
             className="mt-0.5 flex-none text-danger"
           />
-          {reason}
+          {alert}
         </p>
       )}
 
-      <Button
-        asChild
-        size="lg"
-        className="mt-7 w-full animate-[rise_620ms_var(--ease-out)_280ms_backwards]"
-      >
-        <a href={api.auth.githubUrl}>
-          <SiGithub size={16} aria-hidden="true" />
-          Continue with GitHub
-        </a>
-      </Button>
+      <div className="mt-7 flex animate-[rise_620ms_var(--ease-out)_280ms_backwards] flex-col gap-2.5">
+        <Button asChild variant="secondary" size="lg" className="w-full">
+          <a href={api.auth.googleUrl}>
+            <FcGoogle size={17} aria-hidden="true" />
+            Continue with Google
+          </a>
+        </Button>
+        <Button asChild variant="secondary" size="lg" className="w-full">
+          <a href={api.auth.githubUrl}>
+            <SiGithub size={16} aria-hidden="true" />
+            Continue with GitHub
+          </a>
+        </Button>
+      </div>
 
-      <p className="mt-4 flex animate-[rise_620ms_var(--ease-out)_360ms_backwards] items-center gap-2 text-[12px] text-ink-3">
+      <div
+        aria-hidden="true"
+        className="my-6 flex animate-[rise_620ms_var(--ease-out)_320ms_backwards] items-center gap-3 font-mono text-[10px] tracking-[0.11em] text-ink-3 uppercase"
+      >
+        <span className="h-px flex-1 bg-line-soft" />
+        or with email
+        <span className="h-px flex-1 bg-line-soft" />
+      </div>
+
+      <form
+        onSubmit={submit}
+        className="flex animate-[rise_620ms_var(--ease-out)_360ms_backwards] flex-col gap-2.5"
+      >
+        {mode === "signup" && (
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Your name (optional)"
+            aria-label="Name"
+            autoComplete="name"
+            maxLength={80}
+            className={FIELD}
+          />
+        )}
+
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="you@example.com"
+          aria-label="Email"
+          autoComplete="email"
+          className={FIELD}
+        />
+
+        <div className="relative">
+          <input
+            type={reveal ? "text" : "password"}
+            required
+            minLength={mode === "signup" ? 8 : undefined}
+            maxLength={128}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={mode === "signup" ? "Password, 8 or more characters" : "Password"}
+            aria-label="Password"
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            className={`${FIELD} pr-11`}
+          />
+          <button
+            type="button"
+            onClick={() => setReveal((on) => !on)}
+            aria-label={reveal ? "Hide password" : "Show password"}
+            aria-pressed={reveal}
+            className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center text-ink-3 outline-none transition-colors duration-150 hover:text-ink focus-visible:text-ink"
+          >
+            {reveal ? <LuEyeOff size={15} /> : <LuEye size={15} />}
+          </button>
+        </div>
+
+        <Button type="submit" size="lg" disabled={busy} className="mt-1.5 w-full">
+          {busy
+            ? mode === "signup"
+              ? "Creating your archive…"
+              : "Signing in…"
+            : mode === "signup"
+              ? "Create account"
+              : "Sign in"}
+        </Button>
+      </form>
+
+      <p className="mt-5 animate-[rise_620ms_var(--ease-out)_400ms_backwards] text-center text-[13px] text-ink-3">
+        {mode === "signup" ? "Already have an archive? " : "New to reelm? "}
+        <button
+          type="button"
+          onClick={() => switchMode(mode === "signup" ? "signin" : "signup")}
+          className="cursor-pointer text-ink-2 underline decoration-line underline-offset-4 outline-none transition-colors duration-150 hover:text-ink hover:decoration-ink-3 focus-visible:text-ink"
+        >
+          {mode === "signup" ? "Sign in" : "Create an account"}
+        </button>
+      </p>
+
+      <p className="mt-6 flex animate-[rise_620ms_var(--ease-out)_440ms_backwards] items-center justify-center gap-2 text-[12px] text-ink-3">
         <LuLock size={12} strokeWidth={2} aria-hidden="true" className="mt-px flex-none" />
-        Reads your public profile. Nothing else.
+        Google and GitHub share your name, email and picture. Nothing else.
       </p>
     </AuthShell>
   );

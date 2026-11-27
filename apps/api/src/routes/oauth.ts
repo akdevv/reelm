@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { setCookie } from "hono/cookie";
 
 import { db } from "@/db";
+import { RETURN_COOKIE } from "@/lib/login";
 import { issueSession, type App } from "@/lib/session";
 
 /**
@@ -19,9 +20,8 @@ import { issueSession, type App } from "@/lib/session";
  */
 const app = new Hono<App>();
 
-/** Long enough to sign in with GitHub and read the page, short enough not to linger. */
+/** Long enough to sign in and read the page, short enough not to linger. */
 const RETURN_MAX_AGE = 900;
-export const RETURN_COOKIE = "mcp_return";
 
 const escape = (value: string) =>
   value.replace(
@@ -211,7 +211,7 @@ const page = (opts: {
 
 /**
  * Where the client sends the browser. The request is parsed by the provider, parked in a
- * cookie, and picked back up after GitHub if there is nobody signed in yet.
+ * cookie, and picked back up after signing in if there is nobody signed in yet.
  */
 app.get("/authorize", async (c) => {
   const user = c.get("user");
@@ -226,7 +226,9 @@ app.get("/authorize", async (c) => {
       path: "/",
       maxAge: RETURN_MAX_AGE,
     });
-    return c.redirect("/api/auth/github");
+    // The login page, not a provider: there is more than one way in now, and picking
+    // one is the person's call. Every one of them reads the parked address on the way out.
+    return c.redirect("/login");
   }
 
   const request = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
@@ -246,7 +248,7 @@ app.get("/authorize", async (c) => {
 /** Allow or cancel. Nothing is written until somebody presses a button. */
 app.post("/authorize", async (c) => {
   const user = c.get("user");
-  if (!user) return c.redirect("/api/auth/github");
+  if (!user) return c.redirect("/login");
 
   const form = await c.req.formData();
   const state = String(form.get("state") ?? "");

@@ -36,6 +36,25 @@ So make a second one. GitHub, Settings, Developer settings, OAuth Apps, New OAut
 Keep the client id and secret to hand. Your `.dev.vars` keeps the localhost pair, so
 `pnpm dev` carries on working.
 
+## 2b. Make a Google OAuth client (optional)
+
+Skip this and the Google button says it is switched off; GitHub and email keep working.
+
+Google Cloud console, APIs & Services:
+
+1. OAuth consent screen: External, app name `reelm`, your email as support contact.
+   Scopes are the three defaults (`openid`, `email`, `profile`), so no review is needed.
+   Publish it, or only test users you list can sign in.
+2. Credentials, Create credentials, OAuth client ID, type Web application. Unlike GitHub,
+   one Google client holds several callbacks, so add both:
+   - `https://reelm.akdevv.workers.dev/api/auth/google/callback`
+   - `http://localhost:5173/api/auth/google/callback`
+
+Put the client id and secret in `.dev.vars` as `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`, along with `PUBLIC_ORIGIN = "http://localhost:5173"`. That last
+one is dev only: the browser is on Vite's port while the Worker hears wrangler's, and
+Google must be sent the address the cookies live on. Production leaves it unset.
+
 ## 3. Log wrangler in
 
 ```bash
@@ -71,7 +90,7 @@ pnpm --filter @reelm/api exec wrangler d1 create reelm
 pnpm --filter @reelm/api db:migrate
 ```
 
-This is `wrangler d1 migrations apply reelm --remote`. Five migrations, and it prints each
+This is `wrangler d1 migrations apply reelm --remote`. Six migrations, and it prints each
 one. Without `--remote` it writes to the local copy and production stays empty, which is
 why there is a separate `db:migrate:local`.
 
@@ -105,6 +124,9 @@ one value each. Nothing is echoed back.
 pnpm --filter @reelm/api exec wrangler secret put TMDB_API_KEY
 pnpm --filter @reelm/api exec wrangler secret put GITHUB_CLIENT_ID
 pnpm --filter @reelm/api exec wrangler secret put GITHUB_CLIENT_SECRET
+# Only if you made a Google client in step 2b.
+pnpm --filter @reelm/api exec wrangler secret put GOOGLE_CLIENT_ID
+pnpm --filter @reelm/api exec wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
 TMDB is the same key as local. The two GitHub values are the ones from step 2, not the
@@ -161,6 +183,15 @@ you have added a migration.
 **Login bounces to `/login?error=state`.** The callback URL on the OAuth app does not
 match, or the `gh_state` cookie was dropped. Check the app from step 2 has the exact
 callback URL including `/api/auth/callback`.
+
+**Google says `redirect_uri_mismatch`.** The callback on the Google client is not the
+address the browser is on. In dev, check `PUBLIC_ORIGIN` is set; in production, check it
+is not.
+
+**Password sign-in fails with error 1102 on the free plan.** Hashing a password costs
+PBKDF2 100,000 rounds, which can run past the free plan's 10 ms CPU budget. The paid
+plan's limit is far above it. Lowering `ITERATIONS` in `src/lib/password.ts` also works,
+and existing hashes keep verifying because each one records its own count.
 
 **Login bounces to `/login?error=github`.** GitHub refused the token exchange. Usually the
 client id and secret in the secrets do not belong to the same OAuth app.

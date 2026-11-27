@@ -1,9 +1,7 @@
 import { Link } from "react-router";
-import { SiGithub } from "react-icons/si";
 
 import Reveal from "@/components/landing/reveal";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
 
 /**
  * The second ask. Anyone still reading has scrolled past seven features, and sending
@@ -18,16 +16,13 @@ export default function Close() {
         </h2>
 
         <p className="mx-auto mt-6 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
-          Sign in with GitHub and file one title. The hours, the shelves and the friends can wait
-          until there is something in there worth counting.
+          Sign up with Google, GitHub or an email and file one title. The hours, the shelves and the
+          friends can wait until there is something in there worth counting.
         </p>
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
           <Button asChild size="lg">
-            <a href={api.auth.githubUrl}>
-              <SiGithub size={16} aria-hidden="true" />
-              Continue with GitHub
-            </a>
+            <Link to="/login?mode=signup">Start your archive</Link>
           </Button>
 
           <Button asChild variant="outline" size="lg">
