@@ -266,6 +266,12 @@ export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): 
       director: null,
       imdbId: tmdb.imdb_id ?? tmdb.external_ids?.imdb_id ?? null,
       tmdbStatus: tmdb.status ?? null,
+      // A preview reads TMDB live and never asks what is next, so these stay empty.
+      lastAiredSeason: null,
+      lastAiredEpisode: null,
+      nextAirDate: null,
+      nextAirSeason: null,
+      nextAirEpisode: null,
       refreshedAt: "",
     },
     genres: (tmdb.genres ?? []).map((genre) => genre.name),

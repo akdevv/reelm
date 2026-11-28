@@ -7,6 +7,13 @@ const MONTH = 30 * DAY;
 
 type AppContext = Context<{ Bindings: CloudflareBindings }>;
 
+/** An episode as TMDB's show payload names it: just enough to place it. */
+export interface TmdbAiring {
+  air_date?: string | null;
+  season_number?: number;
+  episode_number?: number;
+}
+
 export interface TmdbPayload {
   id: number;
   title?: string;
@@ -24,6 +31,8 @@ export interface TmdbPayload {
   original_language?: string;
   vote_average?: number;
   status?: string;
+  last_episode_to_air?: TmdbAiring | null;
+  next_episode_to_air?: TmdbAiring | null;
   imdb_id?: string | null;
   external_ids?: { imdb_id?: string | null };
   credits?: { crew?: { job?: string; name?: string }[] };

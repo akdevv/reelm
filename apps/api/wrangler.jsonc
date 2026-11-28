@@ -51,6 +51,11 @@
       "migrations_dir": "drizzle",
     },
   ],
+  // Every three hours, off the hour: refreshes air dates for shows people are watching.
+  // See src/lib/refresh.ts for why it is a few shows a run and not all of them.
+  "triggers": {
+    "crons": ["17 */3 * * *"],
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

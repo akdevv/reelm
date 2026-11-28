@@ -192,6 +192,11 @@ export interface Meta {
   director: string | null;
   imdbId: string | null;
   tmdbStatus: string | null;
+  lastAiredSeason: number | null;
+  lastAiredEpisode: number | null;
+  nextAirDate: string | null;
+  nextAirSeason: number | null;
+  nextAirEpisode: number | null;
   refreshedAt: string;
 }
 
@@ -236,7 +241,21 @@ export interface WatchingRow extends ItemRow {
   next: { season: number; episode: number } | null;
   /** When you last logged an episode. Null when the row was set to watching by hand. */
   lastAt: string | null;
+  /**
+   * Where the show stands for you:
+   * - `ready`: aired episodes you haven't seen, and you've been at it lately.
+   * - `waiting`: you've seen everything that has aired. `nextAir` says when more comes.
+   * - `paused`: aired episodes waiting, but nothing logged for a month.
+   */
+  state: WatchingState;
+  /** Aired episodes you haven't logged. What "3 new" counts. */
+  available: number;
+  /** TMDB's next scheduled episode, when it has one. */
+  nextAir: { date: string | null; season: number; episode: number } | null;
 }
+
+export const WATCHING_STATES = ["ready", "waiting", "paused"] as const;
+export type WatchingState = (typeof WATCHING_STATES)[number];
 
 /** GET /api/items/:id. */
 export interface ItemDetail extends Item {

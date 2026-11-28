@@ -193,6 +193,13 @@ export const meta = sqliteTable("meta", {
   director: text("director"),
   imdbId: text("imdb_id"),
   tmdbStatus: text("tmdb_status"),
+  /** The newest episode that has aired. "Caught up" means you have seen this one. */
+  lastAiredSeason: integer("last_aired_season"),
+  lastAiredEpisode: integer("last_aired_episode"),
+  /** The next one TMDB has scheduled, when it has. Kept fresh by the cron in index.ts. */
+  nextAirDate: text("next_air_date"),
+  nextAirSeason: integer("next_air_season"),
+  nextAirEpisode: integer("next_air_episode"),
   refreshedAt: text("refreshed_at").notNull().default(now),
 });
 

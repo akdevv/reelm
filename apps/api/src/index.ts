@@ -1,6 +1,8 @@
 import OAuthProvider from "@cloudflare/workers-oauth-provider";
 
 import app from "@/app";
+import { db } from "@/db";
+import { refreshAiring } from "@/lib/refresh";
 import mcp from "@/mcp/handler";
 
 /**
@@ -16,7 +18,7 @@ import mcp from "@/mcp/handler";
  *
  * Writing this by hand was the alternative. OAuth is not the place to save a dependency.
  */
-export default new OAuthProvider({
+const provider = new OAuthProvider({
   apiRoute: "/mcp",
   apiHandler: mcp,
   defaultHandler: app,
@@ -24,3 +26,16 @@ export default new OAuthProvider({
   tokenEndpoint: "/oauth/token",
   clientRegistrationEndpoint: "/oauth/register",
 });
+
+export default {
+  fetch: (request, env, ctx) => provider.fetch(request, env, ctx),
+
+  /** The cron in wrangler.jsonc: keeps air dates fresh for shows in progress. */
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      refreshAiring(db(env.DB), env.TMDB_API_KEY).then((keys) =>
+        console.log(`refreshed ${keys.length} airing shows`),
+      ),
+    );
+  },
+} satisfies ExportedHandler<CloudflareBindings>;

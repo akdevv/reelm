@@ -14,6 +14,7 @@ import {
   type Sort,
   type Status,
   type WatchingRow,
+  type WatchingState,
 } from "@reelm/shared";
 
 import { db } from "@/db";
@@ -30,6 +31,9 @@ const app = new Hono<App>();
 const DEFAULT_LIMIT = 24;
 /** The front page shows a handful; nobody is part-way through forty things. */
 const WATCHING_LIMIT = 8;
+
+/** A month without logging anything, and a show is set aside rather than in progress. */
+const PAUSED_AFTER_MS = 30 * 86_400_000;
 /** A page of TMDB results is twenty; this is asked about one page at a time. */
 const HAVE_MAX = 60;
 const MAX_LIMIT = 100;
@@ -226,6 +230,13 @@ app.get("/watching", async (c) => {
       runtime: meta.runtime,
       seasons: meta.seasons,
       episodes: meta.episodes,
+      airing: {
+        lastSeason: meta.lastAiredSeason,
+        lastEpisode: meta.lastAiredEpisode,
+        nextDate: meta.nextAirDate,
+        nextSeason: meta.nextAirSeason,
+        nextEpisode: meta.nextAirEpisode,
+      },
     })
     .from(items)
     .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
@@ -249,7 +260,8 @@ app.get("/watching", async (c) => {
   const tagsOf = new Map<number, string[]>();
   for (const { itemId, tag } of tagged) tagsOf.set(itemId, [...(tagsOf.get(itemId) ?? []), tag]);
 
-  const body: WatchingRow[] = rows.map(({ item, ...m }) => {
+  const own = ownerId(c) === viewer(c).id;
+  const body: WatchingRow[] = rows.map(({ item, airing, ...m }) => {
     const mine = logged.filter((row) => row.itemId === item.id);
 
     // Season 0 is specials: trackable, never part of "how far in are you".
@@ -265,26 +277,53 @@ app.get("/watching", async (c) => {
       seen.set(row.season, episodes);
     }
 
+    // TMDB lists announced episodes in a season's count before they air, so "unseen" is
+    // not "watchable". The last aired episode is the line between the two; without it,
+    // every listed episode is taken to have aired.
+    const aired = (season: number, episode: number) =>
+      airing?.lastSeason == null ||
+      season < airing.lastSeason ||
+      (season === airing.lastSeason && episode <= (airing.lastEpisode ?? Infinity));
+
     let watched = 0;
+    let available = 0;
     let next: WatchingRow["next"] = null;
     for (const season of seasons) {
       const episodes = seen.get(season.season) ?? new Set<number>();
       for (let episode = 1; episode <= season.episodes; episode++) {
         if (episodes.has(episode)) watched++;
-        else if (!next) next = { season: season.season, episode };
+        else {
+          if (!next) next = { season: season.season, episode };
+          if (aired(season.season, episode)) available++;
+        }
       }
     }
 
     const stamps = mine.map((row) => row.watchedOn ?? row.createdAt).sort();
+    const lastAt = stamps.at(-1) ?? null;
+    const touched = Date.parse(lastAt ?? item.updatedAt);
+
+    const state: WatchingState =
+      item.type === "show" && available === 0
+        ? "waiting"
+        : Date.now() - touched > PAUSED_AFTER_MS
+          ? "paused"
+          : "ready";
 
     return {
-      ...item,
+      ...forViewer(item, own),
       ...m,
       tags: tagsOf.get(item.id) ?? [],
       watched: item.type === "show" ? watched : 0,
       total: item.type === "show" ? seasons.reduce((sum, s) => sum + s.episodes, 0) : 0,
       next: item.type === "show" ? next : null,
-      lastAt: stamps.at(-1) ?? null,
+      lastAt,
+      state,
+      available: item.type === "show" ? available : 0,
+      nextAir:
+        airing?.nextSeason != null && airing.nextEpisode != null
+          ? { date: airing.nextDate, season: airing.nextSeason, episode: airing.nextEpisode }
+          : null,
     };
   });
 

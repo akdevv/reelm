@@ -6,6 +6,7 @@ import {
   LuLibrary,
   LuListVideo,
   LuSettings,
+  LuTv,
   LuUser,
   LuUsers,
 } from "react-icons/lu";
@@ -20,9 +21,11 @@ import { FRIENDS_PATH, listsPath, profilePath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
-const LINKS: { to: string; label: string; end: boolean; icon: ReactNode }[] = [
+/** `wide`: only in the top bar. Five tabs is what a phone's bottom bar holds comfortably. */
+const LINKS: { to: string; label: string; end: boolean; icon: ReactNode; wide?: boolean }[] = [
   { to: "/", label: "Home", end: true, icon: <LuHouse size={19} /> },
   { to: "/archive", label: "Archive", end: false, icon: <LuLibrary size={19} /> },
+  { to: "/watching", label: "Watching", end: false, icon: <LuTv size={19} />, wide: true },
   { to: listsPath(), label: "Lists", end: false, icon: <LuListVideo size={19} /> },
   { to: "/stats", label: "Stats", end: false, icon: <LuChartColumn size={19} /> },
   { to: FRIENDS_PATH, label: "Friends", end: false, icon: <LuUsers size={19} /> },
@@ -173,7 +176,7 @@ function TabBar({ waiting }: { waiting: number }) {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
-        {LINKS.map(({ to, label, end, icon }) => (
+        {LINKS.filter((link) => !link.wide).map(({ to, label, end, icon }) => (
           <li key={to}>
             <NavLink
               to={to}
