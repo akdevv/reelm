@@ -1,5 +1,14 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { LuSettings, LuUser } from "react-icons/lu";
+import type { ReactNode } from "react";
+import {
+  LuChartColumn,
+  LuHouse,
+  LuLibrary,
+  LuListVideo,
+  LuSettings,
+  LuUser,
+  LuUsers,
+} from "react-icons/lu";
 
 import Logo from "@/components/layout/logo";
 import ThemeToggle from "@/components/layout/theme-toggle";
@@ -11,12 +20,12 @@ import { FRIENDS_PATH, listsPath, profilePath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
-const LINKS = [
-  { to: "/", label: "Home", end: true },
-  { to: "/archive", label: "Archive", end: false },
-  { to: listsPath(), label: "Lists", end: false },
-  { to: "/stats", label: "Stats", end: false },
-  { to: FRIENDS_PATH, label: "Friends", end: false },
+const LINKS: { to: string; label: string; end: boolean; icon: ReactNode }[] = [
+  { to: "/", label: "Home", end: true, icon: <LuHouse size={19} /> },
+  { to: "/archive", label: "Archive", end: false, icon: <LuLibrary size={19} /> },
+  { to: listsPath(), label: "Lists", end: false, icon: <LuListVideo size={19} /> },
+  { to: "/stats", label: "Stats", end: false, icon: <LuChartColumn size={19} /> },
+  { to: FRIENDS_PATH, label: "Friends", end: false, icon: <LuUsers size={19} /> },
 ];
 
 /**
@@ -55,93 +64,159 @@ export default function Navbar() {
   const waiting = friends?.incoming.length ?? 0;
 
   return (
-    <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
-      <NavLink
-        to="/"
-        className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-      >
-        <Logo className="h-4.75 w-7.75 flex-none text-accent transition-transform duration-200 ease-out group-hover:rotate-[-4deg] motion-reduce:transition-none" />
-        <span
-          className={`font-wordmark text-[25px] leading-none text-ink transition-opacity duration-150 ease-out group-hover:opacity-80 sm:inline ${
-            // Signed in, the links need the room on a phone; signed out, nothing else
-            // is in the bar and hiding the name leaves a stray glyph in a wide rule.
-            user ? "hidden" : "inline"
-          }`}
+    <>
+      <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
+        <NavLink
+          to="/"
+          className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          Reelm<span className="text-accent-text">.</span>
-        </span>
-      </NavLink>
-
-      {user && (
-        <>
+          <Logo className="h-4.75 w-7.75 flex-none text-accent transition-transform duration-200 ease-out group-hover:rotate-[-4deg] motion-reduce:transition-none" />
           <span
-            aria-hidden="true"
-            className="mx-5 hidden h-6 w-px flex-none bg-line-soft sm:block"
-          />
-
-          {/* The negative margin pays back the links' own padding, so the row still starts
-              where it did against the divider. */}
-          <nav className="ml-1.5 flex items-center gap-0.5 sm:-ml-2.5">
-            {LINKS.map(({ to, label, end }) => (
-              <NavLink key={to} to={to} end={end} className={navLink}>
-                {label}
-                {to === FRIENDS_PATH && waiting > 0 && (
-                  <span
-                    aria-label={`${waiting} waiting on you`}
-                    className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] leading-4 text-accent-ink tabular-nums"
-                  >
-                    {waiting}
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </>
-      )}
-
-      <ThemeToggle />
-
-      {/* Nothing while the session is still unknown: a Sign in button that turns into an
-          avatar a moment later reads as the bar changing its mind. */}
-      {!loading &&
-        (user ? (
-          <Popover
-            label="Your account"
-            trigger={<Avatar user={user} />}
-            triggerClassName="ml-2 flex-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-            className="w-52 p-1.5"
+            className={`font-wordmark text-[25px] leading-none text-ink transition-opacity duration-150 ease-out group-hover:opacity-80 ${
+              // On a phone the links live in the tab bar, so the name has the room. From
+              // sm up they share this bar, and the mark alone carries the brand.
+              user ? "inline sm:hidden lg:inline" : "inline"
+            }`}
           >
-            <p className="truncate px-2 pt-1 pb-2 text-[13px] text-ink">
-              {user.name ?? user.handle}
-              <span className="block truncate font-mono text-[11px] text-ink-3">
-                @{user.handle}
-              </span>
-            </p>
+            Reelm<span className="text-accent-text">.</span>
+          </span>
+        </NavLink>
 
-            <hr className="mx-1 mb-1.5 border-line-soft" />
+        {user && (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-5 hidden h-6 w-px flex-none bg-line-soft sm:block"
+            />
 
-            {/* navigate, not href: a menu row shouldn't reload the app to move one route. */}
-            <MenuItem
-              icon={<LuUser size={14} />}
-              onClick={() => void navigate(profilePath(user.handle))}
+            {/* The negative margin pays back the links' own padding, so the row still starts
+              where it did against the divider. */}
+            <nav aria-label="Main" className="-ml-2.5 hidden items-center gap-0.5 sm:flex">
+              {LINKS.map(({ to, label, end }) => (
+                <NavLink key={to} to={to} end={end} className={navLink}>
+                  {label}
+                  {to === FRIENDS_PATH && waiting > 0 && (
+                    <span
+                      aria-label={`${waiting} waiting on you`}
+                      className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] leading-4 text-accent-ink tabular-nums"
+                    >
+                      {waiting}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+          </>
+        )}
+
+        <ThemeToggle />
+
+        {/* Nothing while the session is still unknown: a Sign in button that turns into an
+          avatar a moment later reads as the bar changing its mind. */}
+        {!loading &&
+          (user ? (
+            <Popover
+              label="Your account"
+              trigger={<Avatar user={user} />}
+              triggerClassName="ml-2 flex-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="w-52 p-1.5"
             >
-              Profile
-            </MenuItem>
+              <p className="truncate px-2 pt-1 pb-2 text-[13px] text-ink">
+                {user.name ?? user.handle}
+                <span className="block truncate font-mono text-[11px] text-ink-3">
+                  @{user.handle}
+                </span>
+              </p>
 
-            {/* Logging out moved to Settings with the rest of the account. A menu that
+              <hr className="mx-1 mb-1.5 border-line-soft" />
+
+              {/* navigate, not href: a menu row shouldn't reload the app to move one route. */}
+              <MenuItem
+                icon={<LuUser size={14} />}
+                onClick={() => void navigate(profilePath(user.handle))}
+              >
+                Profile
+              </MenuItem>
+
+              {/* Logging out moved to Settings with the rest of the account. A menu that
                 offers it beside Profile invites the mis-click. */}
-            <MenuItem icon={<LuSettings size={14} />} onClick={() => void navigate("/settings")}>
-              Settings
-            </MenuItem>
-          </Popover>
-        ) : (
-          /* The page, not the OAuth hop: a bar button that leaves for a provider before the
+              <MenuItem icon={<LuSettings size={14} />} onClick={() => void navigate("/settings")}>
+                Settings
+              </MenuItem>
+            </Popover>
+          ) : (
+            /* The page, not the OAuth hop: a bar button that leaves for a provider before the
              visitor has read anything is a redirect, not a choice. */
-          <Button asChild size="sm" className="ml-2">
-            <Link to="/login">Sign in</Link>
-          </Button>
+            <Button asChild size="sm" className="ml-2">
+              <Link to="/login">Sign in</Link>
+            </Button>
+          ))}
+      </header>
+
+      {/* Outside the header: its backdrop-filter makes it the containing block for
+          anything fixed inside it, which would pin the tab bar to the header, not the screen. */}
+      {user && <TabBar waiting={waiting} />}
+    </>
+  );
+}
+
+/**
+ * The links, on a phone. Five words and a logo never fitted a 390px bar — every page
+ * scrolled sideways by 49px — and shrinking them until they did would have made five
+ * targets nobody can hit. At the bottom they are under the thumb, and the top bar keeps
+ * only what you reach for rarely.
+ */
+function TabBar({ waiting }: { waiting: number }) {
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
+    >
+      <ul className="mx-auto grid max-w-md grid-cols-5">
+        {LINKS.map(({ to, label, end, icon }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                [
+                  "relative flex h-15 flex-col items-center justify-center gap-1 text-[10.5px] outline-none",
+                  "transition-[color,transform] duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none",
+                  "focus-visible:bg-raised/60",
+                  isActive ? "text-accent-text" : "text-ink-3 hover:text-ink",
+                ].join(" ")
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {/* A rule over the current tab, the same signal the top bar draws under it. */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-5 top-0 h-0.5 rounded-b-full bg-accent transition-transform duration-200 ease-out ${
+                      isActive ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                  <span className="relative" aria-hidden="true">
+                    {icon}
+                    {to === FRIENDS_PATH && waiting > 0 && (
+                      <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9.5px] leading-4 text-accent-ink tabular-nums">
+                        {waiting}
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    {label}
+                    {to === FRIENDS_PATH && waiting > 0 && (
+                      <span className="sr-only">, {waiting} waiting on you</span>
+                    )}
+                  </span>
+                </>
+              )}
+            </NavLink>
+          </li>
         ))}
-    </header>
+      </ul>
+    </nav>
   );
 }
 

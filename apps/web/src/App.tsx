@@ -24,7 +24,12 @@ export default function App() {
   useScrollTop();
 
   return (
-    <div className="mx-auto max-w-350 px-4 pt-6 pb-20 sm:px-7">
+    // On a phone, signed in, the tab bar covers the bottom 60px plus the home indicator.
+    <div
+      className={`mx-auto max-w-350 px-4 pt-6 sm:px-7 sm:pb-20 ${
+        user ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-20"
+      }`}
+    >
       <Navbar />
 
       <main>
