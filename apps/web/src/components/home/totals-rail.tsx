@@ -3,6 +3,7 @@ import type { ProfileTotals } from "@reelm/shared";
 import { fmt } from "@/components/stats/format";
 import Rail, { Cell } from "@/components/stats/rail";
 import Skeleton from "@/components/ui/skeleton";
+import { plural } from "@/lib/plural";
 
 const hours = (minutes: number) => Math.round(minutes / 60);
 
@@ -51,12 +52,12 @@ export default function TotalsRail({
       <Cell
         label="titles"
         value={totals.items.toLocaleString()}
-        sub={`${totals.films} films · ${totals.shows} shows`}
+        sub={`${plural(totals.films, "film")} · ${plural(totals.shows, "show")}`}
       />
       <Cell
         label="episodes"
         value={totals.episodes.toLocaleString()}
-        sub={totals.shows > 0 ? `across ${totals.shows} shows` : undefined}
+        sub={totals.shows > 0 ? `across ${plural(totals.shows, "show")}` : undefined}
       />
     </Rail>
   );
