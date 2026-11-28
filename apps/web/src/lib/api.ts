@@ -157,6 +157,9 @@ export const api = {
     add: (input: WatchInput) => request<Watch>("/watch", { method: "POST", body: input }),
     remove: (query: { itemId: number; season?: number; episode?: number }) =>
       request<{ deleted: number }>("/watch", { method: "DELETE", query }),
+    /** Date one watch after the fact, or clear it with null. */
+    date: (id: number, watchedOn: string | null) =>
+      request<Watch>(`/watch/${id}`, { method: "PATCH", body: { watchedOn } }),
     season: (input: WatchInput) =>
       request<{ marked: number } | { deleted: number }>("/watch/season", {
         method: "POST",

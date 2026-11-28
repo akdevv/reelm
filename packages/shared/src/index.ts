@@ -260,6 +260,11 @@ export interface ItemInput {
   liked?: boolean | null;
   note?: string | null;
   tags?: unknown[];
+  /**
+   * A film's viewing day, `YYYY-MM-DD`, or null to forget it. Optional everywhere: a
+   * title with no date still counts, it just has no place on a calendar.
+   */
+  watchedOn?: string | null;
 }
 
 /** POST /api/watch, POST /api/watch/season. */

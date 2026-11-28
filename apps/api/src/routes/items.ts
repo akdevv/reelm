@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   ITEM_TYPES,
@@ -19,6 +19,7 @@ import {
 import { db } from "@/db";
 import { ownerId, viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
+import { readDay, setFilmDay } from "@/lib/dates";
 import { ingestMeta } from "@/lib/meta";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { itemTags, items, meta, metaGenres, metaKeywords, metaSeasons, watches } from "@/schema";
@@ -39,6 +40,17 @@ const isSort = (v: unknown): v is Sort => SORTS.includes(v as Sort);
 const isLiked = (v: unknown): v is LikedFilter => LIKED_FILTERS.includes(v as LikedFilter);
 const isScore = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10;
 
+/** Room for a paragraph, not for pasting a review site into a column. */
+const NOTE_MAX = 2000;
+
+/** Undefined to leave alone, null to clear, the trimmed text, or false when it won't do. */
+function readNote(v: unknown): string | null | undefined | false {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  if (typeof v !== "string" || v.length > NOTE_MAX) return false;
+  return v.trim() || null;
+}
+
 const yearOf = (releaseDate: string | null) =>
   releaseDate ? Number(releaseDate.slice(0, 4)) || null : null;
 
@@ -51,8 +63,23 @@ const ORDER = {
 } satisfies Record<Sort, unknown[]>;
 
 /** `%` and `_` are LIKE wildcards — a title search for "50%" means the literal. */
-const titleLike = (q: string) =>
-  sql`${items.title} like ${`%${q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`;
+const like = (column: typeof items.title | typeof items.note, q: string) =>
+  sql`${column} like ${`%${q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`;
+
+/**
+ * The search box: the title, and on your own archive your notes too — "flight" should
+ * find the film you noted you saw on one. A friend's notes are theirs, so their archive
+ * is searched by title only.
+ */
+const textLike = (q: string, own: boolean) =>
+  own ? or(like(items.title, q), like(items.note, q)) : like(items.title, q);
+
+/**
+ * Notes are written to yourself. A friend can read your archive — status, score, tags —
+ * but not what you wrote in the margin.
+ */
+const forViewer = <T extends { note: string | null }>(item: T, own: boolean): T =>
+  own ? item : { ...item, note: null };
 
 /** The homepage grid. */
 app.get("/", async (c) => {
@@ -75,7 +102,7 @@ app.get("/", async (c) => {
     status ? eq(items.status, status) : undefined,
     type ? eq(items.type, type) : undefined,
     liked === "none" ? isNull(items.liked) : liked ? eq(items.liked, liked === "true") : undefined,
-    q?.trim() ? titleLike(q.trim()) : undefined,
+    q?.trim() ? textLike(q.trim(), ownerId(c) === viewer(c).id) : undefined,
     tag
       ? inArray(
           items.id,
@@ -122,7 +149,11 @@ app.get("/", async (c) => {
   for (const { itemId, tag } of tagged) tagsOf.set(itemId, [...(tagsOf.get(itemId) ?? []), tag]);
 
   const body: Page<ItemRow> = {
-    items: rows.map(({ item, ...m }) => ({ ...item, ...m, tags: tagsOf.get(item.id) ?? [] })),
+    items: rows.map(({ item, ...m }) => ({
+      ...forViewer(item, ownerId(c) === viewer(c).id),
+      ...m,
+      tags: tagsOf.get(item.id) ?? [],
+    })),
     page,
     limit,
     total,
@@ -283,7 +314,7 @@ app.get("/:id", async (c) => {
   ]);
 
   const body: ItemDetail = {
-    ...row.item,
+    ...forViewer(row.item, ownerId(c) === viewer(c).id),
     meta: row.meta,
     tags: tags.map((t) => t.tag),
     genres: genres.map((g) => g.genre),
@@ -303,13 +334,17 @@ app.post("/", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== "object") return c.json({ error: "invalid body" }, 400);
 
-  const { tmdbKey, status, score, liked, note, tags } = body as ItemInput;
+  const { tmdbKey, status, score, liked, tags } = body as ItemInput;
+  const note = readNote((body as ItemInput).note);
+  const watchedOn = readDay((body as ItemInput).watchedOn);
 
   if (status !== undefined && !isStatus(status)) return c.json({ error: "invalid status" }, 400);
   if (score !== undefined && score !== null && !isScore(score))
     return c.json({ error: "score must be 1-10" }, 400);
   if (tags !== undefined && !Array.isArray(tags))
     return c.json({ error: "tags must be array" }, 400);
+  if (note === false) return c.json({ error: `note must be text under ${NOTE_MAX}` }, 400);
+  if (watchedOn === false) return c.json({ error: "watchedOn must be a past YYYY-MM-DD" }, 400);
 
   const database = db(c.env.DB);
 
@@ -363,6 +398,9 @@ app.post("/", async (c) => {
       .values([...new Set<string>(clean)].map((tag) => ({ itemId: item.id, tag })));
   }
 
+  // Optional, and only a film's: a show is dated episode by episode, in /api/watch.
+  if (watchedOn && item.type === "film") await setFilmDay(database, item.id, watchedOn);
+
   return c.json(item, 201);
 });
 
@@ -373,11 +411,15 @@ app.patch("/:id", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== "object") return c.json({ error: "invalid body" }, 400);
 
-  const { status, score, liked, note, title, year, tags } = body as ItemInput;
+  const { status, score, liked, title, year, tags } = body as ItemInput;
+  const note = readNote((body as ItemInput).note);
+  const watchedOn = readDay((body as ItemInput).watchedOn);
 
   if (status !== undefined && !isStatus(status)) return c.json({ error: "invalid status" }, 400);
   if (score !== undefined && score !== null && !isScore(score))
     return c.json({ error: "score must be 1-10" }, 400);
+  if (note === false) return c.json({ error: `note must be text under ${NOTE_MAX}` }, 400);
+  if (watchedOn === false) return c.json({ error: "watchedOn must be a past YYYY-MM-DD" }, 400);
 
   const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
   if (status !== undefined) patch.status = status;
@@ -404,6 +446,8 @@ app.patch("/:id", async (c) => {
         .values(clean.map((tag) => ({ itemId: id, tag })))
         .onConflictDoNothing();
   }
+
+  if (watchedOn !== undefined && item.type === "film") await setFilmDay(database, id, watchedOn);
 
   return c.json(item);
 });

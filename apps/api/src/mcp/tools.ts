@@ -220,6 +220,11 @@ export function registerTools(server: McpServer, call: Call) {
         liked: z.boolean().nullable().optional(),
         note: z.string().nullable().optional(),
         tags: z.array(z.string()).optional(),
+        watchedOn: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("A film's viewing day, YYYY-MM-DD. Optional; null clears it."),
       },
       annotations: WRITE,
     },
@@ -231,7 +236,8 @@ export function registerTools(server: McpServer, call: Call) {
     {
       title: "Update a title",
       description:
-        "Change what you said about a title — status, score, thumb, note, tags, or the " +
+        "Change what you said about a title — status, score, thumb, note, tags, the day " +
+        "you watched a film, or the " +
         "title and year themselves. Omitted fields are left alone; `tags` is a full " +
         "replacement, so send the whole set, not the additions.",
       inputSchema: {
@@ -243,6 +249,11 @@ export function registerTools(server: McpServer, call: Call) {
         title: z.string().optional(),
         year: z.number().int().nullable().optional(),
         tags: z.array(z.string()).optional().describe("Replaces every tag on the item."),
+        watchedOn: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("A film's viewing day, YYYY-MM-DD. Optional; null clears it."),
       },
       annotations: WRITE,
     },
@@ -276,7 +287,15 @@ export function registerTools(server: McpServer, call: Call) {
       description:
         "Mark every episode of a season watched, skipping the ones already logged. The " +
         "episode count comes from TMDB, so this needs a title that has metadata.",
-      inputSchema: { itemId: z.number().int(), season: z.number().int() },
+      inputSchema: {
+        itemId: z.number().int(),
+        season: z.number().int(),
+        watchedOn: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("YYYY-MM-DD, stamped on every episode it marks. Optional."),
+      },
       annotations: WRITE,
     },
     async (args) => json(await call.send<{ marked: number }>("POST", "/api/watch/season", args)),

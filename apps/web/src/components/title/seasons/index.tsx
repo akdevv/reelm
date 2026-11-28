@@ -44,7 +44,7 @@ export default function Seasons({
   const [loaded, setLoaded] = useState<Map<number, TmdbSeason>>(new Map());
   const inFlight = useRef<Set<number>>(new Set());
 
-  const { isOn, doneIn, markSeason, markEpisode, markAll } = useWatchMarks({
+  const { isOn, doneIn, dayOf, setDay, markSeason, markEpisode, markAll } = useWatchMarks({
     detail,
     run,
     onWritten,
@@ -143,6 +143,8 @@ export default function Seasons({
             busy={busy}
             readOnly={readOnly}
             isOn={(episode) => isOn(season.season, episode)}
+            dayOf={(episode) => dayOf(season.season, episode)}
+            onDay={(episode, day) => setDay(season.season, episode, day)}
             onToggleOpen={() => toggleOpen(season.season)}
             onMarkSeason={(next) => markSeason(season.season, season.episodes, next)}
             onMarkEpisode={(episode, next) => markEpisode(season.season, episode, next)}

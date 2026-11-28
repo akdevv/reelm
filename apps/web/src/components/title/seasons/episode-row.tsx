@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { LuCheck, LuStar } from "react-icons/lu";
+import { useRef, useState } from "react";
+import { LuCalendarPlus, LuCheck, LuStar } from "react-icons/lu";
+
+import { today } from "@/lib/day";
 
 import FactRow from "@/components/common/fact-row";
 import { runtime } from "@/lib/item";
@@ -72,6 +74,8 @@ function Still({ path, number, on }: { path: string | null; number: number; on: 
 export default function EpisodeRow({
   episode,
   on,
+  day,
+  onDay,
   busy,
   readOnly = false,
   index,
@@ -79,6 +83,9 @@ export default function EpisodeRow({
 }: {
   episode: TmdbEpisode;
   on: boolean;
+  /** When you watched it, if you said. */
+  day: string | null;
+  onDay: (day: string | null) => void;
   busy: boolean;
   /**
    * Somebody else's episode. Dimmed would be wrong — nothing is pending, there is simply
@@ -94,14 +101,14 @@ export default function EpisodeRow({
   return (
     <li
       style={{ animationDelay: `${Math.min(index, 12) * 20}ms` }}
-      className="animate-[rise_260ms_var(--ease-out)_backwards]"
+      className="flex animate-[rise_260ms_var(--ease-out)_backwards] items-stretch"
     >
       <button
         type="button"
         aria-pressed={readOnly ? undefined : on}
         disabled={busy || readOnly}
         onClick={onToggle}
-        className={`group/ep flex w-full gap-3.5 rounded-md p-2 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 ${
+        className={`group/ep flex min-w-0 flex-1 gap-3.5 rounded-md p-2 text-left outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 ${
           readOnly
             ? "cursor-default disabled:opacity-100"
             : "hover:bg-raised/50 disabled:opacity-60"
@@ -157,6 +164,73 @@ export default function EpisodeRow({
           />
         </span>
       </button>
+
+      {/* Beside the row, not in it: the row is one big button, and a control inside a
+          button is not a control. Only a ticked episode has a watch to put a date on. */}
+      {on && (!readOnly || day) && (
+        <DayStamp day={day} readOnly={readOnly} busy={busy} onDay={onDay} />
+      )}
     </li>
+  );
+}
+
+/**
+ * The day an episode was watched: a quiet calendar mark until you set one, then the
+ * date itself. The native picker does the choosing — it is the one every phone already
+ * knows how to drive.
+ */
+function DayStamp({
+  day,
+  readOnly,
+  busy,
+  onDay,
+}: {
+  day: string | null;
+  readOnly: boolean;
+  busy: boolean;
+  onDay: (day: string | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const label = day
+    ? new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+      })
+    : null;
+
+  if (readOnly)
+    return (
+      <span className="flex w-16 flex-none items-center justify-end pr-2 font-mono text-[10.5px] text-ink-3">
+        {label}
+      </span>
+    );
+
+  return (
+    <span className="relative flex w-16 flex-none items-center justify-end pr-1">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => input.current?.showPicker?.()}
+        aria-label={day ? `Watched ${label}. Change the date` : "Add the date you watched it"}
+        title={day ? "Change the date" : "Add the date you watched it"}
+        className={`flex h-8 items-center gap-1 rounded-sm px-2 font-mono text-[10.5px] outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 ${
+          day ? "text-ink-2 hover:text-ink" : "text-ink-3/60 hover:text-ink"
+        }`}
+      >
+        {day ? label : <LuCalendarPlus size={14} aria-hidden="true" />}
+      </button>
+      {/* Invisible, under the button: there for its picker, which showPicker opens. */}
+      <input
+        ref={input}
+        type="date"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={day ?? ""}
+        max={today()}
+        onChange={(event) => onDay(event.target.value || null)}
+        className="pointer-events-none absolute right-0 bottom-0 size-px opacity-0"
+      />
+    </span>
   );
 }

@@ -1,4 +1,4 @@
-import type { Status } from "@reelm/shared";
+import type { ItemType, Status } from "@reelm/shared";
 
 import type { Draft } from "@/lib/use-item-draft";
 import { ScorePicker, ScoreReadout } from "@/components/take/score";
@@ -6,6 +6,7 @@ import StatusTiles from "@/components/take/status-tiles";
 import Verdict from "@/components/take/verdict";
 import FieldLabel from "@/components/ui/label";
 import TagInput from "@/components/ui/tag-input";
+import DayField from "@/components/take/day-field";
 
 /**
  * The questions the app asks about a title, in one place.
@@ -16,11 +17,14 @@ import TagInput from "@/components/ui/tag-input";
  */
 export default function TakeForm({
   draft,
+  kind,
   statuses,
   busy,
   onChange,
 }: {
   draft: Draft;
+  /** Only a film is dated here; a show is dated episode by episode on its page. */
+  kind: ItemType;
   /** Which answers this kind of title can give to "where does it stand". */
   statuses: Status[];
   busy?: boolean;
@@ -63,6 +67,34 @@ export default function TakeForm({
           </div>
         </div>
       )}
+
+      {kind === "film" && draft.status === "watched" && (
+        <div>
+          <FieldLabel aside={<span className="text-[11.5px] text-ink-3">optional</span>}>
+            Watched on
+          </FieldLabel>
+          <DayField
+            value={draft.watchedOn}
+            disabled={busy}
+            onChange={(watchedOn) => onChange({ watchedOn })}
+          />
+        </div>
+      )}
+
+      <div>
+        <FieldLabel aside={<span className="text-[11.5px] text-ink-3">just for you</span>}>
+          Note
+        </FieldLabel>
+        <textarea
+          value={draft.note}
+          onChange={(event) => onChange({ note: event.target.value })}
+          disabled={busy}
+          rows={3}
+          maxLength={2000}
+          placeholder="Who you watched it with, what stuck, where you were…"
+          className="block w-full resize-y rounded-sm border border-line bg-canvas/40 px-3 py-2.5 text-[13.5px] leading-relaxed text-ink outline-none transition-colors duration-150 ease-out placeholder:text-ink-3/70 focus:border-ink-3 disabled:opacity-60 light:bg-surface"
+        />
+      </div>
 
       {/* Last, and never gated on status — how you file something is worth saying about a
           title you have only queued up, which a score is not. */}

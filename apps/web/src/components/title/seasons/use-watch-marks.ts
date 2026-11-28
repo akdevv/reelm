@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ItemDetail, MetaSeason } from "@reelm/shared";
+import type { ItemDetail, MetaSeason, Watch } from "@reelm/shared";
 
 import { api } from "@/lib/api";
 
@@ -38,6 +38,24 @@ export function useWatchMarks({
   for (const watch of detail.watches ?? []) {
     if (watch.season !== null && watch.episode !== null) seen.add(key(watch.season, watch.episode));
   }
+
+  /** The newest watch of an episode: the one a date belongs on. */
+  const latest = new Map<string, Watch>();
+  for (const watch of detail.watches ?? []) {
+    if (watch.season === null || watch.episode === null) continue;
+    const k = key(watch.season, watch.episode);
+    const held = latest.get(k);
+    if (!held || watch.createdAt >= held.createdAt) latest.set(k, watch);
+  }
+
+  const dayOf = (season: number, episode: number) =>
+    latest.get(key(season, episode))?.watchedOn ?? null;
+
+  /** Only an episode already ticked has a watch to date. */
+  const setDay = (season: number, episode: number, day: string | null) => {
+    const watch = latest.get(key(season, episode));
+    if (watch) run(() => api.watch.date(watch.id, day), onWritten);
+  };
 
   const isOn = (season: number, episode: number) =>
     pending.get(key(season, episode)) ?? seen.has(key(season, episode));
@@ -87,5 +105,5 @@ export function useWatchMarks({
     }, onWritten);
   };
 
-  return { isOn, doneIn, markSeason, markEpisode, markAll };
+  return { isOn, doneIn, dayOf, setDay, markSeason, markEpisode, markAll };
 }
