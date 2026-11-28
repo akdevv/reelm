@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8787",
-    "deploy": "wrangler deploy --minify",
+    "dev": "wrangler dev -c ../../wrangler.jsonc --port 8787",
+    "deploy": "wrangler deploy -c ../../wrangler.jsonc --minify",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply reelm --local",
-    "db:migrate": "wrangler d1 migrations apply reelm --remote",
+    "db:migrate:local": "wrangler d1 migrations apply DB -c ../../wrangler.jsonc --local",
+    "db:migrate": "wrangler d1 migrations apply DB -c ../../wrangler.jsonc --remote",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "cf-typegen": "wrangler types -c ../../wrangler.jsonc --env-interface CloudflareBindings",
     "seed:people": "node scripts/seed-people.mjs"
   },
   "dependencies": {

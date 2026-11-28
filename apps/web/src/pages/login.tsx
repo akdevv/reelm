@@ -15,6 +15,7 @@ const REASONS: Record<string, string> = {
   github: "GitHub didn't answer. Try again in a moment.",
   google: "Google didn't answer. Try again in a moment.",
   "google-off": "Google sign-in isn't set up on this server yet.",
+  "github-off": "GitHub sign-in isn't set up on this server yet.",
   "email-password":
     "That email already has a password here. Sign in with it, then connect Google or GitHub from Settings.",
 };
@@ -161,12 +162,14 @@ export default function Login() {
                 </a>
               </Button>
             )}
-            <Button asChild variant="secondary" size="lg" className="w-full">
-              <a href={api.auth.githubUrl}>
-                <SiGithub size={16} aria-hidden="true" />
-                Continue with GitHub
-              </a>
-            </Button>
+            {config?.github !== false && (
+              <Button asChild variant="secondary" size="lg" className="w-full">
+                <a href={api.auth.githubUrl}>
+                  <SiGithub size={16} aria-hidden="true" />
+                  Continue with GitHub
+                </a>
+              </Button>
+            )}
           </div>
 
           <div

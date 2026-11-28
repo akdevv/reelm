@@ -7,10 +7,14 @@ falls through to Hono, and D1 sits behind it. The address is
 Do the steps in order. Steps 1 to 3 are one-time setup in a browser; the rest is the
 command sequence you will repeat on every deploy.
 
+> **Shortcut:** the Deploy to Cloudflare button in the README does steps 4 to 7 for a new
+> copy, and only needs a TMDB key. This runbook is for the existing deployment, and for
+> anyone doing it by hand.
+
 ## Before you start
 
 You need a Cloudflare account, a TMDB API key, and the ability to make a GitHub OAuth
-app. Your local `apps/api/.dev.vars` already holds the three values you will need, though
+app. Your local `.dev.vars` (repo root) already holds the three values you will need, though
 two of them get replaced in step 2.
 
 ## 1. Claim the subdomain
@@ -74,7 +78,7 @@ pnpm --filter @reelm/api exec wrangler d1 list
 ```
 
 You want a database named `reelm` whose id matches `database_id` in
-`apps/api/wrangler.jsonc`. Checked on 2026-09-07: it is there, created 2026-08-01, id
+`wrangler.jsonc` (repo root since the Deploy button). Checked on 2026-09-07: it is there, created 2026-08-01, id
 `c0151acd-3ac8-4024-bb1a-8f58a4070177`, and `num_tables` is 0 because the migrations have
 never been applied remotely. So nothing to do here.
 
@@ -87,10 +91,10 @@ pnpm --filter @reelm/api exec wrangler d1 create reelm
 ## 5. Run the migrations
 
 ```bash
-pnpm --filter @reelm/api db:migrate
+pnpm db:migrate
 ```
 
-This is `wrangler d1 migrations apply reelm --remote`. Eight migrations, and it prints each
+This is `wrangler d1 migrations apply DB --remote`. Eight migrations, and it prints each
 one. Without `--remote` it writes to the local copy and production stays empty, which is
 why there is a separate `db:migrate:local`.
 
@@ -175,8 +179,8 @@ Everything after the first time is one command:
 pnpm run deploy
 ```
 
-Secrets persist across deploys. Run `pnpm --filter @reelm/api db:migrate` again only when
-you have added a migration.
+Secrets persist across deploys, and `pnpm run deploy` applies any new migrations before
+it deploys, so there is no separate step.
 
 Or from GitHub: Actions, Deploy, Run workflow. It runs the checks, the migrations and
 the deploy, and needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository

@@ -4,6 +4,8 @@ A private ledger for films and television: what you watched, what you made of it
 hours it came to. It runs on one Cloudflare Worker, and you can ask Claude or ChatGPT about
 your own archive through its MCP server.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/akdevv/reelm)
+
 ![Home: shows in progress, what's up next, and what you finished](docs/screenshots/home.webp)
 
 ## What it does
@@ -42,34 +44,40 @@ everything under `/api`, `/mcp` and `/oauth` reaches the Worker. Film and show d
 from [TMDB](https://www.themoviedb.org/) and is cached in D1. A cron keeps air dates current
 for shows people are watching.
 
+## Deploy your own
+
+**One click:** press **Deploy to Cloudflare** above. Cloudflare copies the repo to your
+GitHub, creates the D1 database and KV namespace, and asks for one secret: a free
+[TMDB API key](https://www.themoviedb.org/settings/api). It builds, runs the migrations
+and deploys. Email and password sign-in works straight away. GitHub, Google and email
+reset are optional secrets you can add later in the Worker's settings.
+
+**By hand:** [`notes/deploy.md`](notes/deploy.md) goes through it step by step. After the
+first time it's `pnpm run deploy`, or the **Deploy** workflow in GitHub Actions. CI runs
+on every push.
+
+It fits in Cloudflare's free plan for personal use.
+
 ## Run it locally
 
-You need Node 22, pnpm, a [TMDB API key](https://www.themoviedb.org/settings/api) and a
-[GitHub OAuth app](https://github.com/settings/developers) with the callback
-`http://localhost:5173/api/auth/callback`.
+You need Node 22, pnpm and a [TMDB API key](https://www.themoviedb.org/settings/api).
 
 ```bash
 git clone https://github.com/akdevv/reelm && cd reelm
 pnpm install
-cp apps/api/.dev.vars.example apps/api/.dev.vars   # fill in TMDB and GitHub
-pnpm --filter @reelm/api db:migrate:local
-pnpm dev                                           # web on :5173, API on :8787
+cp .dev.vars.example .dev.vars    # add your TMDB key; the rest is optional
+pnpm db:migrate:local
+pnpm dev                          # web on :5173, API on :8787
 ```
 
-Open http://localhost:5173. Google sign-in and email are optional; leave their variables
-empty and the app hides them. In dev, password-reset links are printed to the API console.
+Open http://localhost:5173 and create an account with an email and password. To add
+GitHub or Google sign-in, or email, uncomment their lines in `.dev.vars`. In dev,
+password-reset links are printed to the API console.
 
 ```bash
 pnpm test          # API (Workers runtime) and web tests
 pnpm lint && pnpm format:check
 ```
-
-## Deploy your own
-
-It fits in Cloudflare's free plan. [`notes/deploy.md`](notes/deploy.md) walks through it
-from a fresh account: the D1 database, secrets, migrations, the first deploy, and the
-optional Google and email setup. After that, either run `pnpm run deploy` or use the
-**Deploy** workflow in GitHub Actions. CI runs on every push.
 
 ## Licence
 

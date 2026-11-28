@@ -122,7 +122,7 @@ export const api = {
     methods: (signal?: AbortSignal) => request<SignInMethods>("/auth/methods", { signal }),
     /** Which optional pieces this server has switched on. */
     config: (signal?: AbortSignal) =>
-      request<{ google: boolean; mail: boolean }>("/auth/config", { signal }),
+      request<{ github: boolean; google: boolean; mail: boolean }>("/auth/config", { signal }),
     forgot: (email: string) =>
       request<{ ok: true }>("/auth/forgot", { method: "POST", body: { email } }),
     resetPassword: (token: string, password: string) =>
