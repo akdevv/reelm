@@ -90,7 +90,7 @@ pnpm --filter @reelm/api exec wrangler d1 create reelm
 pnpm --filter @reelm/api db:migrate
 ```
 
-This is `wrangler d1 migrations apply reelm --remote`. Six migrations, and it prints each
+This is `wrangler d1 migrations apply reelm --remote`. Eight migrations, and it prints each
 one. Without `--remote` it writes to the local copy and production stays empty, which is
 why there is a separate `db:migrate:local`.
 
@@ -177,6 +177,40 @@ pnpm run deploy
 
 Secrets persist across deploys. Run `pnpm --filter @reelm/api db:migrate` again only when
 you have added a migration.
+
+Or from GitHub: Actions, Deploy, Run workflow. It runs the checks, the migrations and
+the deploy, and needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository
+secrets. CI (`.github/workflows/ci.yml`) runs on every push and pull request on its own.
+
+## Optional: email
+
+Password reset and email confirmation go through [Resend](https://resend.com). Without
+it both are hidden and everything else works.
+
+1. Add and verify a sending domain in Resend (DNS records it shows you).
+2. Create an API key with sending access.
+3. Upload both:
+
+```bash
+pnpm --filter @reelm/api exec wrangler secret put RESEND_API_KEY
+pnpm --filter @reelm/api exec wrangler secret put MAIL_FROM   # Reelm <hello@your-domain>
+```
+
+In dev, leave them out of `.dev.vars` and the links are printed to the wrangler console.
+
+## What runs by itself
+
+- **Cron, every three hours.** Refreshes air dates for shows people are watching
+  (`src/lib/refresh.ts`). Cloudflare dashboard, Workers, reelm, Settings, Triggers shows it.
+- **Rate limits.** Declared under `ratelimits` in `wrangler.jsonc`, no setup needed.
+
+## Finding errors
+
+Every error, from the Worker, the cron or a browser, is one log line with
+`"event":"error"`. Cloudflare dashboard, Workers, reelm, Logs, then filter on
+`event = error`. Group by `message` to see what is happening most; `source` says whether
+it came from `api`, `browser` or `cron`. An alert on that query's count is the cheapest
+error tracker there is.
 
 ## When something breaks
 
