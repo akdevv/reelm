@@ -106,6 +106,7 @@ export const reset = async () => {
       "session",
       "password",
       "auth_throttle",
+      "email_token",
       "user",
       "meta_season",
       "meta_genre",

@@ -65,7 +65,7 @@ export interface SignInMethods {
   github: boolean;
   google: boolean;
   /** The login address when a password is set. Yours, so it is safe to show you. */
-  password: { email: string } | null;
+  password: { email: string; verified: boolean } | null;
 }
 
 /** What the API hands the browser about a person — never githubId, never email. */

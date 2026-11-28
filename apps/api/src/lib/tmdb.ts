@@ -1,11 +1,13 @@
 import type { Context } from "hono";
+
+import type { App } from "@/lib/session";
 import type { SearchResult } from "@reelm/shared";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 const DAY = 86_400;
 const MONTH = 30 * DAY;
 
-type AppContext = Context<{ Bindings: CloudflareBindings }>;
+type AppContext = Context<App>;
 
 /** An episode as TMDB's show payload names it: just enough to place it. */
 export interface TmdbAiring {

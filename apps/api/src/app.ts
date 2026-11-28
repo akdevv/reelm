@@ -13,10 +13,17 @@ import tmdb from "@/routes/tmdb";
 import users from "@/routes/users";
 import watch from "@/routes/watch";
 import oauth from "@/routes/oauth";
+import errors from "@/routes/errors";
+import { onError } from "@/lib/errors";
 import { archiveOwner } from "@/lib/owner";
 import { requireUser, session, type App } from "@/lib/session";
 
 const app = new Hono<App>();
+
+app.onError(onError);
+
+/** Open to signed-out visitors: auth itself, and error reports from any page. */
+const open = (path: string) => path.startsWith("/api/auth") || path.startsWith("/api/errors");
 
 // Resolves the cookie for every API route, including the open ones — /api/auth/me has
 // to be able to answer "nobody" rather than 401.
@@ -26,14 +33,10 @@ const app = new Hono<App>();
 // sends them to GitHub, which sends them back here, forever.
 app.use("/api/*", session);
 app.use("/oauth/*", session);
-app.use("/api/*", (c, next) =>
-  c.req.path.startsWith("/api/auth") ? next() : requireUser(c, next),
-);
+app.use("/api/*", (c, next) => (open(c.req.path) ? next() : requireUser(c, next)));
 // Reads may name a friend's archive with ?user=<handle>. Resolved once, here, so no
 // route has to ask the question and none of them can forget to.
-app.use("/api/*", (c, next) =>
-  c.req.path.startsWith("/api/auth") ? next() : archiveOwner(c, next),
-);
+app.use("/api/*", (c, next) => (open(c.req.path) ? next() : archiveOwner(c, next)));
 
 app.get("/", (c) =>
   c.json({
@@ -52,6 +55,7 @@ app.get("/health", async (c) => {
 // signed out is the normal case, not an error.
 app.route("/oauth", oauth);
 app.route("/api/auth", auth);
+app.route("/api/errors", errors);
 app.route("/api/connections", connections);
 app.route("/api/items", items);
 app.route("/api/watch", watch);

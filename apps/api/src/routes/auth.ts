@@ -4,6 +4,7 @@ import type { SignInMethods } from "@reelm/shared";
 
 import { db } from "@/db";
 import { hasGithub, methodCount, noGithub } from "@/lib/login";
+import { mailEnabled } from "@/lib/mail";
 import { publicUser, endSession, requireUser, type App } from "@/lib/session";
 import github from "@/routes/auth/github";
 import google from "@/routes/auth/google";
@@ -30,6 +31,14 @@ app.post("/logout", async (c) => {
   return c.json({ ok: true });
 });
 
+/** What this server can do, so the login page only offers what works. */
+app.get("/config", (c) =>
+  c.json({
+    google: !!c.env.GOOGLE_CLIENT_ID && !!c.env.GOOGLE_CLIENT_SECRET,
+    mail: mailEnabled(c.env),
+  }),
+);
+
 app.get("/methods", requireUser, async (c) => {
   const user = c.get("user")!;
   const [row] = await db(c.env.DB)
@@ -40,7 +49,12 @@ app.get("/methods", requireUser, async (c) => {
   return c.json<SignInMethods>({
     github: hasGithub(user),
     google: !!user.googleId,
-    password: row ? { email: row.email } : null,
+    password: row
+      ? {
+          email: row.email,
+          verified: user.emailVerified && user.email?.toLowerCase() === row.email,
+        }
+      : null,
   });
 });
 

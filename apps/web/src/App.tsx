@@ -6,6 +6,7 @@ import FilmPage from "@/pages/film";
 import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
+import Reset from "@/pages/reset";
 import Friends from "@/pages/friends";
 import Settings from "@/pages/settings";
 import Lists from "@/pages/lists";
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/discover/show/:id" element={<ShowPage preview />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/watching" element={<Watching />} />
+            <Route path="/reset" element={<Reset />} />
             {/* A list is not a fold of the archive: it can hold titles nobody has
                 archived, and more than one person can write to it. */}
             <Route path="/lists" element={<Lists />} />
@@ -74,6 +76,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/reset" element={<Reset />} />
             {/* `replace` keeps Back from bouncing off the guard into the page it refused. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

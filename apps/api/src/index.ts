@@ -2,6 +2,7 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 
 import app from "@/app";
 import { db } from "@/db";
+import { report } from "@/lib/errors";
 import { refreshAiring } from "@/lib/refresh";
 import mcp from "@/mcp/handler";
 
@@ -33,9 +34,9 @@ export default {
   /** The cron in wrangler.jsonc: keeps air dates fresh for shows in progress. */
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(
-      refreshAiring(db(env.DB), env.TMDB_API_KEY).then((keys) =>
-        console.log(`refreshed ${keys.length} airing shows`),
-      ),
+      refreshAiring(db(env.DB), env.TMDB_API_KEY)
+        .then((keys) => console.log(`refreshed ${keys.length} airing shows`))
+        .catch((error) => report("cron", error, { where: "refreshAiring" })),
     );
   },
 } satisfies ExportedHandler<CloudflareBindings>;

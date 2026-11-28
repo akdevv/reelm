@@ -3,16 +3,22 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import App from "@/App.tsx";
+import ErrorBoundary from "@/components/common/error-boundary";
+import { watchForErrors } from "@/lib/report";
 import SessionProvider from "@/lib/session-provider";
 import "@/index.css";
 
+watchForErrors();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <SessionProvider>
-        <App />
-      </SessionProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <SessionProvider>
+          <App />
+        </SessionProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 );
 
