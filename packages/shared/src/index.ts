@@ -35,9 +35,11 @@ export interface ApiError {
 export interface User {
   id: number;
   githubId: string;
+  googleId: string | null;
   handle: string;
   name: string | null;
   email: string | null;
+  emailVerified: boolean;
   avatarUrl: string | null;
   createdAt: string;
 }
@@ -53,6 +55,17 @@ export interface Friendship {
   requestedBy: number;
   createdAt: string;
   respondedAt: string | null;
+}
+
+/**
+ * GET /api/auth/methods. The ways the signed-in account can get back in, so Settings can
+ * offer to add one and refuse to remove the last.
+ */
+export interface SignInMethods {
+  github: boolean;
+  google: boolean;
+  /** The login address when a password is set. Yours, so it is safe to show you. */
+  password: { email: string } | null;
 }
 
 /** What the API hands the browser about a person — never githubId, never email. */

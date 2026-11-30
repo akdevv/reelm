@@ -45,7 +45,7 @@ describe("mcp endpoint", () => {
       { redirect: "manual" },
     );
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/api/auth/github");
+    expect(res.headers.get("location")).toBe("/login");
     // Parked so the client's request survives the detour through GitHub.
     expect(res.headers.get("set-cookie")).toContain("mcp_return=");
   });

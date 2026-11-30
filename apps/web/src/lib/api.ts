@@ -21,6 +21,7 @@ import type {
   Page,
   ReccRow,
   SearchResult,
+  SignInMethods,
   Sort,
   Stats,
   Status,
@@ -49,6 +50,7 @@ type QueryParams = Record<string, string | number | boolean | null | undefined>;
 type RequestOptions = Omit<RequestInit, "body"> & { query?: QueryParams; body?: unknown };
 type DataFormat = "json" | "csv";
 type PosterSize = "w185" | "w342" | "w500";
+export type Provider = "github" | "google";
 
 const queryString = (query: QueryParams = {}) => {
   const params = new URLSearchParams(
@@ -107,8 +109,23 @@ export const api = {
     /** Null rather than an error when signed out — "nobody" is a valid answer. */
     me: (signal?: AbortSignal) => request<PublicUser | null>("/auth/me", { signal }),
     logout: () => request<{ ok: true }>("/auth/logout", { method: "POST" }),
-    /** A full page load, not fetch: the browser has to follow GitHub's redirect. */
+    /** Full page loads, not fetch: the browser has to follow the provider's redirects. */
     githubUrl: "/api/auth/github",
+    googleUrl: "/api/auth/google",
+    /** The same flows, run from Settings to add a provider rather than to sign in. */
+    linkUrl: (provider: Provider) => `/api/auth/${provider}?link=1`,
+    /** Both answer with where to go next — usually home, sometimes a parked MCP consent. */
+    signup: (input: { email: string; password: string; name?: string }) =>
+      request<{ redirect: string }>("/auth/signup", { method: "POST", body: input }),
+    login: (input: { email: string; password: string }) =>
+      request<{ redirect: string }>("/auth/login", { method: "POST", body: input }),
+    methods: (signal?: AbortSignal) => request<SignInMethods>("/auth/methods", { signal }),
+    setPassword: (input: { password: string; current?: string; email?: string }) =>
+      request<Pick<SignInMethods, "password">>("/auth/password", { method: "PUT", body: input }),
+    removePassword: () =>
+      request<Pick<SignInMethods, "password">>("/auth/password", { method: "DELETE" }),
+    unlink: (provider: Provider) =>
+      request<{ ok: true }>(`/auth/${provider}`, { method: "DELETE" }),
   },
 
   items: {

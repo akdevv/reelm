@@ -1,3 +1,8 @@
 TMDB_API_KEY = ""
 GITHUB_CLIENT_ID = ""
 GITHUB_CLIENT_SECRET = ""
+# Optional. Leave empty and the Google button says it is switched off.
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
+# Dev only: the browser is on Vite's port, not wrangler's.
+PUBLIC_ORIGIN = "http://localhost:5173"

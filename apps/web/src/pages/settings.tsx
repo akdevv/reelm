@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
 import { LuDownload, LuLogOut, LuUpload } from "react-icons/lu";
-import { SiGithub } from "react-icons/si";
 
 import ImportDialog from "@/components/archive/toolbar/import-dialog";
 import Connections from "@/components/profile/connections";
+import SignInMethods from "@/components/profile/sign-in-methods";
 import { Button } from "@/components/ui/button";
 import Section from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
@@ -14,7 +14,7 @@ import { useSession } from "@/lib/use-session";
  * Your account, in three short lists.
  *
  * Ordered by consequence: which apps hold a key is the only thing here that can surprise
- * you later, so it leads; the handle and the sign-in method are facts you look up once a
+ * you later, so it leads; the handle and the sign-in methods are facts you look up once a
  * year, so they close.
  *
  * Almost every explanation is gone. A settings page earns its calm by saying the fact and
@@ -86,6 +86,10 @@ export default function Settings() {
       </div>
 
       <div className="mt-12 max-sm:mt-10">
+        <SignInMethods />
+      </div>
+
+      <div className="mt-12 max-sm:mt-10">
         <Section title="Account">
           <dl className="mt-4 border-t border-line-soft">
             <Row label="Handle">
@@ -94,13 +98,6 @@ export default function Settings() {
               ) : (
                 <Skeleton className="h-3.5 w-20" />
               )}
-            </Row>
-
-            <Row label="Sign-in">
-              <span className="flex items-center gap-2 text-[13px] text-ink-2">
-                <SiGithub size={13} aria-hidden="true" className="text-ink-3" />
-                GitHub
-              </span>
             </Row>
 
             {/* In the list rather than floating under it. Set apart, a lone ghost button

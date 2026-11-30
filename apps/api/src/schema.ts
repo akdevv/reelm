@@ -16,12 +16,30 @@ const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 // Accounts. Personal data hangs off these.
 export const users = sqliteTable("user", {
   id: integer("id").primaryKey({ autoIncrement: true }),
+  /**
+   * The GitHub account, or a `none:` placeholder for an account that has never had one.
+   *
+   * A placeholder rather than NULL because the column was born NOT NULL, and SQLite can
+   * only drop that by rebuilding the table. On D1 a rebuild of `user` is not safe: the
+   * DROP fires every ON DELETE CASCADE that points at it, and D1 offers no way to switch
+   * foreign keys off, so it would empty every archive on the way. `hasGithub` is the
+   * only question code should ask of it.
+   */
   githubId: text("github_id").notNull().unique(),
+  /** Google's `sub`. Stable for the life of the Google account, unlike its email. */
+  googleId: text("google_id").unique(),
   /** Seeded from the GitHub login. What a profile URL and, later, a friend search reads. */
   handle: text("handle").notNull().unique(),
   name: text("name"),
   /** GitHub hides it by default, so this is often null. Nothing depends on it. */
   email: text("email"),
+  /**
+   * Whether somebody proved they own `email`. True for what GitHub and Google hand over,
+   * false for an address typed into the sign-up form. Only a verified address may join
+   * a new sign-in to an existing account — otherwise anyone could register your email
+   * with a password first and be waiting inside when you arrive with Google.
+   */
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   avatarUrl: text("avatar_url"),
   createdAt: text("created_at").notNull().default(now),
 });
@@ -39,6 +57,36 @@ export const sessions = sqliteTable(
   },
   (table) => [index("session_user_idx").on(table.userId)],
 );
+
+/**
+ * Email and password, for an account that has one. Its own table so `user` stays the
+ * same shape whichever way somebody signs in, and so the hash never rides along on the
+ * `select().from(users)` every request makes.
+ *
+ * `email` is the login and is unique here even though `user.email` is not: two GitHub
+ * accounts can share a public address, but two passwords cannot share a login.
+ */
+export const passwords = sqliteTable("password", {
+  userId: integer("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Trimmed and lowercased on the way in. Compared exactly. */
+  email: text("email").notNull().unique(),
+  /** `pbkdf2-sha256$<iterations>$<salt>$<hash>`, so the cost can rise without a migration. */
+  hash: text("hash").notNull(),
+  createdAt: text("created_at").notNull().default(now),
+  updatedAt: text("updated_at").notNull().default(now),
+});
+
+/**
+ * Failed password attempts, counted per address and per IP in a fixed window. In D1
+ * rather than KV so there is no second store to provision for a self-hosted copy.
+ */
+export const authThrottle = sqliteTable("auth_throttle", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: text("window_start").notNull(),
+});
 
 /**
  * One row per pair, not one per direction: a friendship is a single fact, and two rows
