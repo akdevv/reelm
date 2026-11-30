@@ -14,7 +14,7 @@ import type { App } from "@/lib/session";
 type Limiter = "SEARCH_LIMIT" | "AUTH_LIMIT" | "REPORT_LIMIT";
 
 /** Who is asking: the account when there is one, otherwise the address. */
-export const requester = (c: Context<App>) => {
+const requester = (c: Context<App>) => {
   const user = c.get("user");
   return user ? `user:${user.id}` : `ip:${c.req.header("cf-connecting-ip") ?? "local"}`;
 };

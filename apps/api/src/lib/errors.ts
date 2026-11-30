@@ -13,7 +13,7 @@ import type { App } from "@/lib/session";
  *
  * Swap in Sentry later by replacing `report` and nothing else.
  */
-export type ErrorSource = "api" | "browser" | "cron";
+type ErrorSource = "api" | "browser" | "cron";
 
 export function report(source: ErrorSource, error: unknown, context: Record<string, unknown> = {}) {
   const err = error instanceof Error ? error : new Error(String(error));

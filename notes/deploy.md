@@ -14,7 +14,7 @@ command sequence you will repeat on every deploy.
 ## Before you start
 
 You need a Cloudflare account, a TMDB API key, and the ability to make a GitHub OAuth
-app. Your local `.dev.vars` (repo root) already holds the three values you will need, though
+app. Your local `.env` (repo root) already holds the three values you will need, though
 two of them get replaced in step 2.
 
 ## 1. Claim the subdomain
@@ -37,7 +37,7 @@ So make a second one. GitHub, Settings, Developer settings, OAuth Apps, New OAut
 - Homepage URL: `https://reelm.akdevv.workers.dev`
 - Authorization callback URL: `https://reelm.akdevv.workers.dev/api/auth/callback`
 
-Keep the client id and secret to hand. Your `.dev.vars` keeps the localhost pair, so
+Keep the client id and secret to hand. Your `.env` keeps the localhost pair, so
 `pnpm dev` carries on working.
 
 ## 2b. Make a Google OAuth client (optional)
@@ -54,7 +54,7 @@ Google Cloud console, APIs & Services:
    - `https://reelm.akdevv.workers.dev/api/auth/google/callback`
    - `http://localhost:5173/api/auth/google/callback`
 
-Put the client id and secret in `.dev.vars` as `GOOGLE_CLIENT_ID` and
+Put the client id and secret in `.env` as `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`, along with `PUBLIC_ORIGIN = "http://localhost:5173"`. That last
 one is dev only: the browser is on Vite's port while the Worker hears wrangler's, and
 Google must be sent the address the cookies live on. Production leaves it unset.
@@ -134,7 +134,7 @@ pnpm --filter @reelm/api exec wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
 TMDB is the same key as local. The two GitHub values are the ones from step 2, not the
-ones in `.dev.vars`.
+ones in `.env`.
 
 Check they all landed:
 
@@ -200,7 +200,7 @@ pnpm --filter @reelm/api exec wrangler secret put RESEND_API_KEY
 pnpm --filter @reelm/api exec wrangler secret put MAIL_FROM   # Reelm <hello@your-domain>
 ```
 
-In dev, leave them out of `.dev.vars` and the links are printed to the wrangler console.
+In dev, leave them out of `.env` and the links are printed to the wrangler console.
 
 ## What runs by itself
 
