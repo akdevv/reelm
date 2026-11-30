@@ -24,14 +24,14 @@ export default function Landing() {
     <div className="relative">
       <PosterWall pinned={false} />
 
-      <section className="relative z-[2] flex min-h-[calc(100dvh-11rem)] flex-col justify-center py-10 max-sm:min-h-[calc(100dvh-9.5rem)] max-sm:items-center max-sm:py-6 max-sm:text-center">
+      <section className="relative z-[2] flex min-h-[calc(100svh-11rem)] flex-col justify-center py-10 max-sm:min-h-[calc(100svh-14rem)] max-sm:py-6">
         <title>Reelm — a personal film and TV archive.</title>
         <meta
           name="description"
           content="Keep every film and show you've watched: scores, tags, episode progress and the hours behind them."
         />
 
-        <h1 className="group max-w-[11ch] animate-[rise_560ms_var(--ease-out)_backwards] font-display text-[clamp(56px,8vw,104px)] leading-[0.86] tracking-[-0.025em] text-ink max-sm:max-w-[13ch] max-sm:text-[44px]">
+        <h1 className="group max-w-[11ch] animate-[rise_560ms_var(--ease-out)_backwards] font-display text-[clamp(72px,8vw,104px)] leading-[0.86] tracking-[-0.025em] text-ink max-sm:max-w-none max-sm:text-[clamp(48px,16.5vw,72px)]">
           <span className="inline-block animate-[unveil_800ms_var(--ease-out)_100ms_backwards]">
             Everything
           </span>{" "}
@@ -54,16 +54,16 @@ export default function Landing() {
           hours they came to.
         </p>
 
-        <div className="mt-10 flex animate-[rise_620ms_var(--ease-out)_380ms_backwards] flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-center">
+        <div className="mt-10 flex animate-[rise_620ms_var(--ease-out)_380ms_backwards] flex-wrap items-center gap-3 max-sm:w-full">
           {/* To the card, not to a provider: there are three ways in, and picking one is
               the visitor's call. */}
-          <Button asChild size="lg" className="max-sm:flex-1">
+          <Button asChild size="lg" className="max-sm:w-full">
             <Link to="/login?mode=signup">Start your archive</Link>
           </Button>
 
           <a
             href="#what"
-            className="group inline-flex h-11 flex-none items-center justify-center gap-2 rounded-sm border border-ink/15 bg-ink/8 px-6 text-[14px] text-ink shadow-[0_10px_30px_-18px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[background-color,border-color,transform] duration-150 ease-out outline-none hover:border-ink/25 hover:bg-ink/14 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.97] motion-reduce:transition-none light:border-ink/12 light:bg-ink/6"
+            className="group inline-flex h-11 flex-none items-center justify-center gap-2 rounded-sm border border-ink/15 bg-ink/8 px-6 text-[14px] text-ink shadow-[0_10px_30px_-18px_rgba(0,0,0,0.9)] backdrop-blur-md transition-[background-color,border-color,transform] duration-150 ease-out outline-none hover:border-ink/25 hover:bg-ink/14 focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.97] motion-reduce:transition-none light:border-ink/12 light:bg-ink/6 max-sm:w-full"
           >
             See what it does
             <LuArrowDown
@@ -74,7 +74,7 @@ export default function Landing() {
           </a>
         </div>
 
-        <p className="mt-7 animate-[rise_620ms_var(--ease-out)_440ms_backwards] text-[13.5px] text-ink-3">
+        <p className="mt-7 animate-[rise_620ms_var(--ease-out)_440ms_backwards] text-[13.5px] text-ink-2">
           Free, and yours to export whenever you like.
         </p>
       </section>
@@ -88,7 +88,7 @@ export default function Landing() {
       {/* The page wrapper leaves 80px of padding under everything, and the canvas glow
           shows through it as a warm smudge below the footer. The footer swallows that
           padding so the page ends where the footer ends. */}
-      <footer className="relative z-[2] -mb-20 border-t border-line-soft bg-canvas pt-16 pb-20">
+      <footer className="relative z-[2] -mb-20 border-t border-line-soft bg-canvas pt-16 pb-20 max-sm:pt-11">
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1.2fr)_auto] gap-x-16 gap-y-12 max-lg:grid-cols-1 max-lg:gap-x-0">
           <div>
             <p className="flex items-center gap-2.5">

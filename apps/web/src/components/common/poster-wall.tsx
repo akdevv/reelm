@@ -63,7 +63,7 @@ export default function PosterWall({ pinned = true }: { pinned?: boolean }) {
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="aspect-2/3 w-full flex-none rounded-sm object-cover opacity-80 brightness-[0.62] saturate-[1.2] sm:opacity-72 sm:brightness-[0.58] light:opacity-52 light:brightness-[1.12] light:saturate-[0.9] sm:light:opacity-46"
+                  className="aspect-2/3 w-full flex-none rounded-sm object-cover opacity-72 brightness-[0.58] saturate-[1.2] light:opacity-46 light:brightness-[1.12] light:saturate-[0.9]"
                 />
               ))}
             </div>
@@ -74,12 +74,12 @@ export default function PosterWall({ pinned = true }: { pinned?: boolean }) {
       {/* Wide: a vignette rather than a side-weighted ramp. The card sits in the middle
           now, so the ground has to be quietest in the middle and open at the edges — the
           old ellipse hung its darkness off the left, where nothing is standing. */}
-      <div className="absolute inset-0 max-sm:hidden bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_54%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_52%,transparent)_45%,var(--color-canvas)_100%)] light:bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_70%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_66%,transparent)_45%,var(--color-canvas)_100%)]" />
+      <div className="absolute inset-0 max-sm:hidden bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_54%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_52%,transparent)_45%,var(--color-canvas)_100%)] light:bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_76%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_72%,transparent)_45%,var(--color-canvas)_100%)]" />
 
       {/* Narrow: the same ellipse covers a phone entirely at its darkest stop, so the wall
           disappears and the page is black with ghosts in it. A band instead — dark at the
           ends where the navbar and the fold are, open across the middle. */}
-      <div className="absolute inset-0 sm:hidden bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_62%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_58%,transparent)_66%,var(--color-canvas)_100%)] light:bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_74%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_72%,transparent)_66%,var(--color-canvas)_100%)]" />
+      <div className="absolute inset-0 sm:hidden bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_74%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_70%,transparent)_66%,var(--color-canvas)_100%)] light:bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_82%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_80%,transparent)_66%,var(--color-canvas)_100%)]" />
 
       {/* Only the ends: the navbar needs a ground to sit on, and the wall should leave the
           frame rather than stop at it. */}
