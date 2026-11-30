@@ -39,17 +39,16 @@ export default function DayField({
     <div className="flex flex-wrap items-center gap-2">
       {quick(today(), "Today")}
       {quick(yesterday(), "Yesterday")}
-      <span className="relative">
-        <input
-          type="date"
-          aria-label="Pick a day"
-          value={value ?? ""}
-          max={today()}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value || null)}
-          className="h-9 rounded-sm border border-line bg-canvas/40 px-2.5 font-mono text-[12px] text-ink outline-none transition-colors duration-150 ease-out [color-scheme:dark] focus:border-ink-3 disabled:opacity-50 light:bg-surface light:[color-scheme:light]"
-        />
-      </span>
+      <input
+        type="date"
+        aria-label="Pick a day"
+        value={value ?? ""}
+        max={today()}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value || null)}
+        className="h-9 rounded-sm border border-line bg-canvas/40 px-2.5 font-mono text-[12px] text-ink outline-none transition-colors duration-150 ease-out [color-scheme:dark] focus:border-ink-3 disabled:opacity-50 light:bg-surface light:[color-scheme:light]"
+      />
+
       {value && (
         <button
           type="button"

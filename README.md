@@ -65,13 +65,13 @@ You need Node 22, pnpm and a [TMDB API key](https://www.themoviedb.org/settings/
 ```bash
 git clone https://github.com/akdevv/reelm && cd reelm
 pnpm install
-cp .dev.vars.example .dev.vars    # add your TMDB key; the rest is optional
+cp .env.example .env            # add your TMDB key; the rest is optional
 pnpm db:migrate:local
 pnpm dev                          # web on :5173, API on :8787
 ```
 
 Open http://localhost:5173 and create an account with an email and password. To add
-GitHub or Google sign-in, or email, uncomment their lines in `.dev.vars`. In dev,
+GitHub or Google sign-in, or email, uncomment their lines in `.env`. In dev,
 password-reset links are printed to the API console.
 
 ```bash
