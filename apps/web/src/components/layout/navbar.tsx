@@ -68,7 +68,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/80 px-4 backdrop-blur-xl sm:mb-12 sm:px-5 lg:-mx-6">
+      <header className="sticky top-3 z-40 mb-5 flex h-14 items-center rounded-md border border-line-soft bg-surface/94 px-4 backdrop-blur-2xl sm:mb-12 sm:px-5 lg:-mx-6">
         <NavLink
           to="/"
           className="group flex flex-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -173,7 +173,7 @@ function TabBar({ waiting }: { waiting: number }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl sm:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {LINKS.filter((link) => !link.wide).map(({ to, label, end, icon }) => (

@@ -21,11 +21,11 @@ export default function Close() {
         </p>
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="max-sm:w-full">
             <Link to="/login?mode=signup">Start your archive</Link>
           </Button>
 
-          <Button asChild variant="outline" size="lg">
+          <Button asChild variant="outline" size="lg" className="max-sm:w-full">
             <Link to="/login">Sign in</Link>
           </Button>
         </div>

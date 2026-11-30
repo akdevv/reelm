@@ -9,14 +9,14 @@
  */
 
 const ALGORITHM = "pbkdf2-sha256";
-export const ITERATIONS = 100_000;
+const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 256;
 
 /** Long enough to stop the obvious, short enough to stop nobody's real password. */
-export const MIN_LENGTH = 8;
+const MIN_LENGTH = 8;
 /** PBKDF2 hashes whatever it is handed. A megabyte "password" is a CPU attack, not a login. */
-export const MAX_LENGTH = 128;
+const MAX_LENGTH = 128;
 
 const encoder = new TextEncoder();
 

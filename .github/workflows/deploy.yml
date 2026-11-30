@@ -1,5 +1,5 @@
 # Deploying stays a person's decision: this only runs when you press "Run workflow"
-# in the Actions tab. It does what `pnpm deploy` does by hand, migrations first.
+# in the Actions tab. It runs the root `deploy` script: build, migrations, deploy.
 #
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with Workers Scripts:Edit
 # and D1:Edit) and CLOUDFLARE_ACCOUNT_ID.
@@ -29,13 +29,8 @@ jobs:
       # The same gate as CI, so a manual deploy can't skip it.
       - run: pnpm lint && pnpm --filter @reelm/api typecheck && pnpm test
 
-      - name: Migrate D1
-        run: pnpm --filter @reelm/api exec wrangler d1 migrations apply reelm --remote
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Build and deploy
+      # Build, migrate, deploy: the root `deploy` script, same as by hand.
+      - name: Build, migrate and deploy
         run: pnpm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
