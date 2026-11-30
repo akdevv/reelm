@@ -15,7 +15,7 @@ export default function Rail({ children }: { children: ReactNode }) {
 
 export function Cell({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex flex-col border-l border-line-soft px-5 pt-4.5 pb-4.5 first:border-l-0 first:pl-0 max-sm:px-4 max-sm:odd:border-l-0 max-sm:odd:pl-0 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-line-soft">
+    <div className="flex flex-col border-l border-line-soft px-5 pt-4.5 pb-4.5 first:border-l-0 first:pl-0 max-sm:px-4 max-sm:odd:border-l-0 max-sm:odd:pl-0 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-line-soft max-sm:[&:last-child:nth-child(odd)]:col-span-2">
       <p className="font-mono text-[10.5px] tracking-[0.07em] text-ink-3 uppercase">{label}</p>
 
       <p className="mt-2.5 font-display text-[30px] leading-[1.1] tracking-[-0.01em] tabular-nums text-ink">

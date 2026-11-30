@@ -131,7 +131,7 @@ export default function Home() {
               title="Carry on"
               icon={<LuPlay size={14} strokeWidth={2} />}
               aside={
-                <Link to="/archive?status=watching" className={SECTION_LINK}>
+                <Link to="/watching" className={SECTION_LINK}>
                   All watching
                 </Link>
               }

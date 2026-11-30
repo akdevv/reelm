@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 
-import { db } from "@/db";
+import { db, type DB } from "@/db";
 import { emailTaken, landing, methodCount, noGithub, uniqueHandle } from "@/lib/login";
 import {
   burnTime,
@@ -11,17 +11,18 @@ import {
   passwordProblem,
   verifyPassword,
 } from "@/lib/password";
+import { rateLimit } from "@/lib/limit";
+import { mailEnabled, redeemToken, sendReset, sendVerify } from "@/lib/mail";
 import { requireUser, startSession, type App } from "@/lib/session";
 import { clearFailures, recordFailure, throttled, type ThrottleKey } from "@/lib/throttle";
-import { passwords, users } from "@/schema";
+import { passwords, sessions, users } from "@/schema";
 
 /**
  * Email and password: signing up, signing in, and setting one on an account that came
  * in through GitHub or Google.
  *
- * There is no "forgot password" yet, because there is nothing to send mail with. Until
- * there is, an account that also has GitHub or Google can always get back in that way
- * and set a new one from Settings.
+ * Forgetting it and proving the address both go by email (lib/mail.ts), and both are
+ * switched off cleanly when no mail sender is configured.
  */
 const app = new Hono<App>();
 
@@ -40,7 +41,7 @@ async function body(c: Context<App>) {
 
 const ip = (c: Context<App>) => c.req.header("cf-connecting-ip") ?? "local";
 
-app.post("/signup", async (c) => {
+app.post("/signup", rateLimit("AUTH_LIMIT"), async (c) => {
   const input = await body(c);
   if (!input) return c.json({ error: "expected a JSON body" }, 415);
 
@@ -74,6 +75,9 @@ app.post("/signup", async (c) => {
     await database.delete(users).where(eq(users.id, user.id));
     return c.json({ error: TAKEN }, 409);
   }
+
+  // After the response: a slow mail API should not hold up the sign-up.
+  if (mailEnabled(c.env)) c.executionCtx.waitUntil(sendVerify(c, database, user.id, email));
 
   await startSession(c, database, user.id);
   return c.json({ redirect: landing(c) }, 201);
@@ -173,5 +177,98 @@ app.delete("/password", requireUser, async (c) => {
   await database.delete(passwords).where(eq(passwords.userId, user.id));
   return c.json({ password: null });
 });
+
+/**
+ * "I forgot my password". Always the same answer, sent at the same speed, whether or
+ * not there is an account: the mail goes out after the response, so neither the words
+ * nor the timing say which addresses are registered.
+ */
+app.post("/forgot", rateLimit("AUTH_LIMIT"), async (c) => {
+  if (!mailEnabled(c.env))
+    return c.json({ error: "Password reset isn't set up on this server." }, 503);
+  const input = await body(c);
+  if (!input) return c.json({ error: "expected a JSON body" }, 415);
+  const email = normaliseEmail(input.email);
+  if (!email) return c.json({ error: "Enter a valid email address." }, 400);
+
+  const database = db(c.env.DB);
+  const [row] = await database.select().from(passwords).where(eq(passwords.email, email));
+  if (row) c.executionCtx.waitUntil(sendReset(c, database, row.userId, email));
+  return c.json({ ok: true });
+});
+
+/**
+ * The link from that email. Sets the new password, counts as proving the address, and
+ * signs out every other session — whoever knew the old password is now locked out,
+ * connected apps included, which is the point of resetting it.
+ */
+app.post("/reset", async (c) => {
+  const input = await body(c);
+  if (!input) return c.json({ error: "expected a JSON body" }, 415);
+  const problem = passwordProblem(input.password);
+  if (problem) return c.json({ error: problem }, 400);
+
+  const database = db(c.env.DB);
+  const token = await redeemToken(database, input.token, "reset");
+  if (!token)
+    return c.json({ error: "That link has expired or was already used. Ask for a new one." }, 400);
+
+  const [row] = await database
+    .update(passwords)
+    .set({
+      hash: await hashPassword(input.password as string),
+      updatedAt: new Date().toISOString(),
+    })
+    .where(and(eq(passwords.userId, token.userId), eq(passwords.email, token.email)))
+    .returning();
+  if (!row)
+    return c.json({ error: "That link has expired or was already used. Ask for a new one." }, 400);
+
+  await proveEmail(database, token.userId, token.email);
+  await database.delete(sessions).where(eq(sessions.userId, token.userId));
+  await clearFailures(database, { kind: "email", value: token.email });
+  await startSession(c, database, token.userId);
+  return c.json({ redirect: "/" });
+});
+
+/** The confirm link. A GET because it is clicked from a mail client. */
+app.get("/verify", async (c) => {
+  const database = db(c.env.DB);
+  const token = await redeemToken(database, c.req.query("token"), "verify");
+  if (!token) return c.redirect("/settings?error=verify-expired");
+  await proveEmail(database, token.userId, token.email);
+  return c.redirect("/settings?verified=1");
+});
+
+/** Send the confirm link again, from Settings. */
+app.post("/verify/send", requireUser, rateLimit("AUTH_LIMIT"), async (c) => {
+  if (!mailEnabled(c.env)) return c.json({ error: "Email isn't set up on this server." }, 503);
+  const user = c.get("user")!;
+  const database = db(c.env.DB);
+  const [row] = await database.select().from(passwords).where(eq(passwords.userId, user.id));
+  const email = row?.email ?? normaliseEmail(user.email);
+  if (!email) return c.json({ error: "There's no email on this account to confirm." }, 400);
+  if (user.emailVerified && normaliseEmail(user.email) === email) return c.json({ ok: true });
+
+  const sent = await sendVerify(c, database, user.id, email);
+  return sent
+    ? c.json({ ok: true })
+    : c.json({ error: "Couldn't send the email. Try again." }, 502);
+});
+
+/**
+ * Marks an address proven for the account — but only while it is still the account's
+ * address. A link for an email the account has since moved away from proves nothing.
+ */
+async function proveEmail(database: DB, userId: number, email: string) {
+  const [user] = await database.select().from(users).where(eq(users.id, userId));
+  if (!user) return;
+  const current = normaliseEmail(user.email);
+  if (current && current !== email) return;
+  await database
+    .update(users)
+    .set({ email: user.email ?? email, emailVerified: true })
+    .where(eq(users.id, userId));
+}
 
 export default app;

@@ -1,11 +1,20 @@
 import type { Context } from "hono";
+
+import type { App } from "@/lib/session";
 import type { SearchResult } from "@reelm/shared";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 const DAY = 86_400;
 const MONTH = 30 * DAY;
 
-type AppContext = Context<{ Bindings: CloudflareBindings }>;
+type AppContext = Context<App>;
+
+/** An episode as TMDB's show payload names it: just enough to place it. */
+export interface TmdbAiring {
+  air_date?: string | null;
+  season_number?: number;
+  episode_number?: number;
+}
 
 export interface TmdbPayload {
   id: number;
@@ -24,6 +33,8 @@ export interface TmdbPayload {
   original_language?: string;
   vote_average?: number;
   status?: string;
+  last_episode_to_air?: TmdbAiring | null;
+  next_episode_to_air?: TmdbAiring | null;
   imdb_id?: string | null;
   external_ids?: { imdb_id?: string | null };
   credits?: { crew?: { job?: string; name?: string }[] };

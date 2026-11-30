@@ -4,11 +4,12 @@ import { LuBookmark, LuThumbsDown, LuThumbsUp } from "react-icons/lu";
 import { itemPath } from "@/lib/paths";
 import Poster from "@/components/common/poster";
 import { runtime } from "@/lib/item";
+import { plural } from "@/lib/plural";
 
 const formatLength = (item: ItemRow) => {
   if (item.type === "show") {
     if (item.seasons) return `${item.seasons} season${item.seasons === 1 ? "" : "s"}`;
-    return item.episodes ? `${item.episodes} episodes` : null;
+    return item.episodes ? plural(item.episodes, "episode") : null;
   }
   return item.runtime ? runtime(item.runtime) : null;
 };

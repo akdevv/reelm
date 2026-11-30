@@ -65,7 +65,7 @@ export interface SignInMethods {
   github: boolean;
   google: boolean;
   /** The login address when a password is set. Yours, so it is safe to show you. */
-  password: { email: string } | null;
+  password: { email: string; verified: boolean } | null;
 }
 
 /** What the API hands the browser about a person — never githubId, never email. */
@@ -192,6 +192,11 @@ export interface Meta {
   director: string | null;
   imdbId: string | null;
   tmdbStatus: string | null;
+  lastAiredSeason: number | null;
+  lastAiredEpisode: number | null;
+  nextAirDate: string | null;
+  nextAirSeason: number | null;
+  nextAirEpisode: number | null;
   refreshedAt: string;
 }
 
@@ -236,7 +241,21 @@ export interface WatchingRow extends ItemRow {
   next: { season: number; episode: number } | null;
   /** When you last logged an episode. Null when the row was set to watching by hand. */
   lastAt: string | null;
+  /**
+   * Where the show stands for you:
+   * - `ready`: aired episodes you haven't seen, and you've been at it lately.
+   * - `waiting`: you've seen everything that has aired. `nextAir` says when more comes.
+   * - `paused`: aired episodes waiting, but nothing logged for a month.
+   */
+  state: WatchingState;
+  /** Aired episodes you haven't logged. What "3 new" counts. */
+  available: number;
+  /** TMDB's next scheduled episode, when it has one. */
+  nextAir: { date: string | null; season: number; episode: number } | null;
 }
+
+export const WATCHING_STATES = ["ready", "waiting", "paused"] as const;
+export type WatchingState = (typeof WATCHING_STATES)[number];
 
 /** GET /api/items/:id. */
 export interface ItemDetail extends Item {
@@ -260,6 +279,11 @@ export interface ItemInput {
   liked?: boolean | null;
   note?: string | null;
   tags?: unknown[];
+  /**
+   * A film's viewing day, `YYYY-MM-DD`, or null to forget it. Optional everywhere: a
+   * title with no date still counts, it just has no place on a calendar.
+   */
+  watchedOn?: string | null;
 }
 
 /** POST /api/watch, POST /api/watch/season. */

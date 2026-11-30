@@ -33,6 +33,10 @@ export default function ThemeToggle() {
 
     const apply = () => {
       document.documentElement.dataset.theme = next;
+      // The browser chrome around an installed app follows the theme too.
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", next === "light" ? "#ebebe9" : "#0b0b0b");
       try {
         localStorage.setItem(KEY, next);
       } catch {

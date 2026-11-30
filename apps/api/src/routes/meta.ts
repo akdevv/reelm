@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { ingestMeta } from "@/lib/meta";
 import { parseKey } from "@/lib/tmdb";
 import { meta, metaGenres, metaKeywords, metaSeasons } from "@/schema";
+import { rateLimit } from "@/lib/limit";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 
@@ -21,7 +22,7 @@ app.get("/keywords", async (c) => c.json(await db(c.env.DB).select().from(metaKe
 app.get("/seasons", async (c) => c.json(await db(c.env.DB).select().from(metaSeasons)));
 
 /** Re-fetch one title: picks up newly aired seasons, and fills in what an import skipped. */
-app.post("/:tmdbKey/refresh", async (c) => {
+app.post("/:tmdbKey/refresh", rateLimit("SEARCH_LIMIT"), async (c) => {
   const tmdbKey = c.req.param("tmdbKey");
   if (!parseKey(tmdbKey)) return c.json({ error: "invalid tmdbKey" }, 400);
 

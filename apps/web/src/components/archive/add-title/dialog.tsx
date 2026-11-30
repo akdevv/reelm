@@ -9,7 +9,7 @@ import Dialog from "@/components/ui/dialog";
 import Kbd from "@/components/ui/kbd";
 import Spinner from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import type { Draft } from "@/lib/use-item-draft";
+import { toInput, type Draft } from "@/lib/use-item-draft";
 import { useApi } from "@/lib/use-api";
 
 const SEARCH_DELAY = 220;
@@ -82,7 +82,7 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
     setSaving(true);
     setErrorMessage(null);
     try {
-      const item = await api.items.create({ tmdbKey: picked.tmdbKey, ...draft });
+      const item = await api.items.create({ tmdbKey: picked.tmdbKey, ...toInput(draft) });
 
       // A show you have watched means you watched the episodes, not that a row says so —
       // and the archive counts hours off the seasons. Marking them is what makes the

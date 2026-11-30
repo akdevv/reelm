@@ -11,6 +11,7 @@ import SplitBar from "@/components/stats/split-bar";
 import Rank from "@/components/stats/rank";
 import Spread from "@/components/stats/spread";
 import { titlePath } from "@/lib/paths";
+import { plural } from "@/lib/plural";
 
 type Scope = Status | "all";
 
@@ -55,7 +56,7 @@ export default function Report({
     {
       label: "titles",
       value: n(counts.items),
-      sub: `${n(counts.films)} films · ${n(counts.shows)} shows`,
+      sub: `${plural(counts.films, "film", "films", n(counts.films))} · ${plural(counts.shows, "show", "shows", n(counts.shows))}`,
     },
     // No "across N shows" underneath: the cell to its left has just said how many.
     ...(counts.episodes ? [{ label: "episodes", value: n(counts.episodes) }] : []),
@@ -190,7 +191,7 @@ export default function Report({
             rows={decades.map((decade) => ({
               key: String(decade.decade),
               label: `${decade.decade}s`,
-              value: `${n(decade.count)} titles`,
+              value: plural(decade.count, "title", "titles", n(decade.count)),
               fraction: decade.count / (peakDecade?.count || 1),
             }))}
           />

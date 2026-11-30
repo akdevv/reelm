@@ -12,6 +12,14 @@ interface CloudflareBindings {
    * :5173 callback because that is the one the cookies belong to.
    */
   PUBLIC_ORIGIN?: string;
+  /** Optional: Resend, for password resets and email confirmation. See lib/mail.ts. */
+  RESEND_API_KEY?: string;
+  /** The sender, e.g. `Reelm <hello@your-domain.com>`, on a domain Resend has verified. */
+  MAIL_FROM?: string;
+  /** Rate limiters, see lib/limit.ts. Optional so a copy without them still runs. */
+  SEARCH_LIMIT?: RateLimit;
+  AUTH_LIMIT?: RateLimit;
+  REPORT_LIMIT?: RateLimit;
   /**
    * Injected at runtime by the OAuth provider wrapping the app, not by wrangler, so
    * cf-typegen never sees it. The import is inline on purpose: a top-level one would

@@ -306,6 +306,7 @@ describe("managing sign-in methods", () => {
     expect(set.status).toBe(200);
     expect((await json(await api("/api/auth/methods"))).password).toEqual({
       email: "t@example.com",
+      verified: false,
     });
 
     const without = await sendJson(
@@ -350,7 +351,7 @@ describe("managing sign-in methods", () => {
     expect(await json(await api("/api/auth/methods"))).toEqual({
       github: false,
       google: false,
-      password: { email: "t@example.com" },
+      password: { email: "t@example.com", verified: false },
     });
   });
 });

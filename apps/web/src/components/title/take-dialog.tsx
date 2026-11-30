@@ -1,4 +1,4 @@
-import type { Status } from "@reelm/shared";
+import type { ItemType, Status } from "@reelm/shared";
 
 import Poster from "@/components/common/poster";
 import PosterWash from "@/components/common/poster-wash";
@@ -20,6 +20,7 @@ export default function TakeDialog({
   title,
   posterPath,
   draft,
+  kind,
   statuses,
   busy,
   dirty,
@@ -32,6 +33,7 @@ export default function TakeDialog({
   title: string;
   posterPath: string | null;
   draft: Draft;
+  kind: ItemType;
   statuses: Status[];
   busy: boolean;
   dirty: boolean;
@@ -77,7 +79,7 @@ export default function TakeDialog({
               already divides the dialog once, and a second line turned the poster into a
               banner sitting in its own compartment. */}
           <div className="px-5 pt-1 pb-5 max-sm:px-4">
-            <TakeForm draft={draft} statuses={statuses} busy={busy} onChange={edit} />
+            <TakeForm draft={draft} kind={kind} statuses={statuses} busy={busy} onChange={edit} />
           </div>
         </div>
 

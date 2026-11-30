@@ -51,6 +51,21 @@
       "migrations_dir": "drizzle",
     },
   ],
+  // Per-minute limits, counted per edge location. See src/lib/limit.ts. The namespace
+  // ids only have to be unique within the account.
+  "ratelimits": [
+    // TMDB search and lookups: generous for a person, a wall for a script.
+    { "name": "SEARCH_LIMIT", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
+    // Sign-up and password-reset requests, per IP.
+    { "name": "AUTH_LIMIT", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } },
+    // Error reports from browsers, per IP: one broken page shouldn't flood the logs.
+    { "name": "REPORT_LIMIT", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } },
+  ],
+  // Every three hours, off the hour: refreshes air dates for shows people are watching.
+  // See src/lib/refresh.ts for why it is a few shows a run and not all of them.
+  "triggers": {
+    "crons": ["17 */3 * * *"],
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
