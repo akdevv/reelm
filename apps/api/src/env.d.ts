@@ -3,6 +3,15 @@ interface CloudflareBindings {
   TMDB_API_KEY: string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
+  /** Optional: without them the Google button explains that it is switched off. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /**
+   * Where the browser actually is, when that is not where the Worker hears it. Only dev
+   * needs it: Vite on :5173 proxies to wrangler on :8787, and Google must be told the
+   * :5173 callback because that is the one the cookies belong to.
+   */
+  PUBLIC_ORIGIN?: string;
   /**
    * Injected at runtime by the OAuth provider wrapping the app, not by wrangler, so
    * cf-typegen never sees it. The import is inline on purpose: a top-level one would

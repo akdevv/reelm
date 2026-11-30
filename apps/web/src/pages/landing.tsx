@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { SiGithub } from "react-icons/si";
+import { Link } from "react-router";
 import { LuArrowDown } from "react-icons/lu";
 
 import PosterWall from "@/components/common/poster-wall";
@@ -8,7 +8,6 @@ import Close from "@/components/landing/close";
 import Mcp from "@/components/landing/mcp";
 import Showcase from "@/components/landing/showcase";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
 
 export default function Landing() {
   // For anyone who opens the console on a film archive at two in the morning.
@@ -56,11 +55,10 @@ export default function Landing() {
         </p>
 
         <div className="mt-10 flex animate-[rise_620ms_var(--ease-out)_380ms_backwards] flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-center">
+          {/* To the card, not to a provider: there are three ways in, and picking one is
+              the visitor's call. */}
           <Button asChild size="lg" className="max-sm:flex-1">
-            <a href={api.auth.githubUrl}>
-              <SiGithub size={16} aria-hidden="true" />
-              Continue with GitHub
-            </a>
+            <Link to="/login?mode=signup">Start your archive</Link>
           </Button>
 
           <a

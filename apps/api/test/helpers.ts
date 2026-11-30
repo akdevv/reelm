@@ -104,6 +104,8 @@ export const reset = async () => {
       "list",
       "friendship",
       "session",
+      "password",
+      "auth_throttle",
       "user",
       "meta_season",
       "meta_genre",

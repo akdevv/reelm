@@ -15,6 +15,11 @@ export default defineConfig({
           MIGRATIONS: migrations,
           // Every TMDB call is stubbed; a real key is never needed.
           TMDB_API_KEY: "test-key",
+          // Google is optional in production; the tests exercise it switched on.
+          GOOGLE_CLIENT_ID: "google-client",
+          GOOGLE_CLIENT_SECRET: "google-secret",
+          // Blanked so a developer's .dev.vars can't leak a dev origin into the tests.
+          PUBLIC_ORIGIN: "",
         },
       },
     }),
