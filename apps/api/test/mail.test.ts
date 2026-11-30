@@ -37,7 +37,11 @@ const sid = (res: Response) => /sid=([^;]+)/.exec(res.headers.get("set-cookie") 
 
 describe("config", () => {
   it("says what this server can do", async () => {
-    expect(await json(await anon("/api/auth/config"))).toEqual({ google: true, mail: true });
+    expect(await json(await anon("/api/auth/config"))).toEqual({
+      github: true,
+      google: true,
+      mail: true,
+    });
   });
 });
 

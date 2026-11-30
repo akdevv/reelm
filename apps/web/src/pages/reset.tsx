@@ -2,12 +2,10 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { LuTriangleAlert } from "react-icons/lu";
 
+import { AUTH_FIELD as FIELD } from "@/components/layout/auth-field";
 import AuthShell from "@/components/layout/auth-shell";
 import { Button } from "@/components/ui/button";
 import { api, ApiRequestError } from "@/lib/api";
-
-const FIELD =
-  "h-11 w-full rounded-sm border border-line bg-canvas/50 px-3.5 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:text-ink-3/70 focus:border-ink-3 focus-visible:ring-2 focus-visible:ring-accent/25 light:bg-surface";
 
 /** Where the reset email lands: one field, and then you're in. */
 export default function Reset() {

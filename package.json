@@ -1,18 +1,20 @@
 {
   "name": "reelm",
   "version": "1.0.0",
-  "description": "A personal movie archive.",
+  "description": "A private ledger for films and television, with an MCP server. Runs on one Cloudflare Worker.",
   "main": "index.js",
   "private": true,
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
     "build": "pnpm --filter @reelm/web build",
-    "deploy": "pnpm build && pnpm --filter @reelm/api run deploy",
+    "deploy": "pnpm build && pnpm db:migrate && wrangler deploy --minify",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "keywords": [],
   "author": "akdevv",
@@ -26,6 +28,32 @@
     "globals": "^17.8.0",
     "playwright": "^1.63.0",
     "prettier": "^3.9.6",
-    "typescript-eslint": "^8.65.0"
+    "typescript-eslint": "^8.65.0",
+    "wrangler": "4.118.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "TMDB_API_KEY": {
+        "description": "Required. A free API key (v3) from [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api). Every title, poster and air date comes from TMDB."
+      },
+      "GITHUB_CLIENT_ID": {
+        "description": "Optional. From a [GitHub OAuth app](https://github.com/settings/developers) whose callback is `https://<your-worker>/api/auth/callback`. Leave out and the GitHub button is hidden."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "Optional, with the GitHub client id."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional. From a [Google OAuth client](https://console.cloud.google.com/apis/credentials) with the callback `https://<your-worker>/api/auth/google/callback`."
+      },
+      "GOOGLE_CLIENT_SECRET": {
+        "description": "Optional, with the Google client id."
+      },
+      "RESEND_API_KEY": {
+        "description": "Optional. A [Resend](https://resend.com) key, for password reset and email confirmation."
+      },
+      "MAIL_FROM": {
+        "description": "Optional, with Resend: the sender, e.g. `Reelm <hello@your-domain.com>`, on a domain Resend has verified."
+      }
+    }
   }
 }

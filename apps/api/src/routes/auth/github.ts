@@ -23,6 +23,7 @@ interface GithubUser {
 
 /** `?link=1` from Settings adds GitHub to the signed-in account instead of signing in. */
 app.get("/github", (c) => {
+  if (!c.env.GITHUB_CLIENT_ID || !c.env.GITHUB_CLIENT_SECRET) return c.redirect(fail("github-off"));
   const state = crypto.randomUUID();
   putFlowCookie(c, STATE, state);
   if (c.req.query("link") && c.get("user")) putFlowCookie(c, LINK_COOKIE, "github");

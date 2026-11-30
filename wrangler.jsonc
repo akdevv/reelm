@@ -1,7 +1,10 @@
+// At the repo root rather than in apps/api so the whole monorepo is one deployable
+// unit: Cloudflare's Deploy button only builds from the root of a repository, and the
+// Worker needs both apps/api (the code) and apps/web/dist (the site it serves).
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "apps/api/node_modules/wrangler/config-schema.json",
   "name": "reelm",
-  "main": "src/index.ts",
+  "main": "apps/api/src/index.ts",
   "compatibility_date": "2026-08-01",
   // "compatibility_flags": [
   //   "nodejs_compat"
@@ -30,7 +33,7 @@
   // SPA handling is what makes React Router's client routes answer with index.html
   // instead of a 404 on a hard refresh.
   "assets": {
-    "directory": "../web/dist",
+    "directory": "apps/web/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
       "/api/*",
@@ -48,7 +51,7 @@
       "binding": "DB",
       "database_name": "reelm",
       "database_id": "c0151acd-3ac8-4024-bb1a-8f58a4070177",
-      "migrations_dir": "drizzle",
+      "migrations_dir": "apps/api/drizzle",
     },
   ],
   // Per-minute limits, counted per edge location. See src/lib/limit.ts. The namespace

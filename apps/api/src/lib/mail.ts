@@ -23,7 +23,7 @@ interface Mail {
   html: string;
 }
 
-export async function sendMail(env: CloudflareBindings, mail: Mail) {
+async function sendMail(env: CloudflareBindings, mail: Mail) {
   if (!mailEnabled(env)) {
     console.log(`mail off, would send to ${mail.to}: ${mail.subject}\n${mail.text}`);
     return false;
@@ -52,7 +52,7 @@ export async function sendMail(env: CloudflareBindings, mail: Mail) {
 }
 
 const LIFETIME = { reset: 60 * 60_000, verify: 7 * 24 * 60 * 60_000 } as const;
-export type Purpose = keyof typeof LIFETIME;
+type Purpose = keyof typeof LIFETIME;
 
 const sha256 = async (text: string) =>
   Array.from(
@@ -61,7 +61,7 @@ const sha256 = async (text: string) =>
   ).join("");
 
 /** A fresh link token. Any earlier unused one for the same purpose stops working. */
-export async function issueToken(database: DB, userId: number, purpose: Purpose, email: string) {
+async function issueToken(database: DB, userId: number, purpose: Purpose, email: string) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const token = btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")

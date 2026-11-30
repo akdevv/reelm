@@ -1,8 +1,9 @@
 /** cf-typegen can't see secrets on a fresh clone, so declare them by merging. */
 interface CloudflareBindings {
   TMDB_API_KEY: string;
-  GITHUB_CLIENT_ID: string;
-  GITHUB_CLIENT_SECRET: string;
+  /** Optional: without them the GitHub button is hidden. Email always works. */
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
   /** Optional: without them the Google button explains that it is switched off. */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

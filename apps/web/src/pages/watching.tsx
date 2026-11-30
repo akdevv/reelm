@@ -14,7 +14,7 @@ import { runtime } from "@/lib/item";
 import { itemPath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 
-const stamp = (season: number, episode: number) => `S${season} E${episode}`;
+const episodeLabel = (season: number, episode: number) => `S${season} E${episode}`;
 
 /** "Thu 12 Mar", or "in 3 days" when that says more. Air dates are calendar days. */
 function airs(date: string | null) {
@@ -51,8 +51,9 @@ const GROUPS: { state: WatchingState; title: string; icon: React.ReactNode; empt
  * you drifted away from a month or more ago.
  */
 export default function Watching() {
-  const [stamp_, setStamp] = useState(0);
-  const { data, loading, error } = useApi((signal) => api.items.watching(100, signal), [stamp_]);
+  // Bumped after logging an episode, so the list refetches with it ticked.
+  const [version, setVersion] = useState(0);
+  const { data, loading, error } = useApi((signal) => api.items.watching(100, signal), [version]);
   const rows = data ?? [];
 
   return (
@@ -109,7 +110,7 @@ export default function Watching() {
                       key={row.id}
                       row={row}
                       index={index}
-                      onLogged={() => setStamp((n) => n + 1)}
+                      onLogged={() => setVersion((n) => n + 1)}
                     />
                   ))}
                 </ul>
@@ -162,7 +163,7 @@ function WatchingCard({
       : row.state === "waiting"
         ? [
             row.nextAir
-              ? `${stamp(row.nextAir.season, row.nextAir.episode)} ${airs(row.nextAir.date)}`
+              ? `${episodeLabel(row.nextAir.season, row.nextAir.episode)} ${airs(row.nextAir.date)}`
               : "no new episodes announced",
             `${row.watched} of ${row.total} seen`,
           ]
@@ -197,7 +198,7 @@ function WatchingCard({
             </span>
             {row.next && row.state !== "waiting" && (
               <span className="flex-none font-mono text-[12px] text-accent-text tabular-nums">
-                {stamp(row.next.season, row.next.episode)}
+                {episodeLabel(row.next.season, row.next.episode)}
               </span>
             )}
           </span>
@@ -235,8 +236,8 @@ function WatchingCard({
           type="button"
           onClick={() => void log()}
           disabled={busy}
-          aria-label={`Mark ${row.title} ${stamp(row.next!.season, row.next!.episode)} watched`}
-          title={`Mark ${stamp(row.next!.season, row.next!.episode)} watched`}
+          aria-label={`Mark ${row.title} ${episodeLabel(row.next!.season, row.next!.episode)} watched`}
+          title={`Mark ${episodeLabel(row.next!.season, row.next!.episode)} watched`}
           className="grid size-10 flex-none cursor-pointer place-items-center rounded-full border border-line text-ink-2 outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-accent/60 hover:bg-accent/12 hover:text-accent-text focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.92] disabled:opacity-50"
         >
           <LuCheck size={16} strokeWidth={2.4} />

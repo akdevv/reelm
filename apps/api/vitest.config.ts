@@ -9,16 +9,18 @@ const migrations = await readD1Migrations("./drizzle");
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "../../wrangler.jsonc" },
       miniflare: {
         bindings: {
           MIGRATIONS: migrations,
           // Every TMDB call is stubbed; a real key is never needed.
           TMDB_API_KEY: "test-key",
           // Google is optional in production; the tests exercise it switched on.
+          GITHUB_CLIENT_ID: "github-client",
+          GITHUB_CLIENT_SECRET: "github-secret",
           GOOGLE_CLIENT_ID: "google-client",
           GOOGLE_CLIENT_SECRET: "google-secret",
-          // Blanked so a developer's .dev.vars can't leak a dev origin into the tests.
+          // Blanked so a developer's .env can't leak a dev origin into the tests.
           PUBLIC_ORIGIN: "",
           // Mail on, with fetch stubbed per test: the reset and verify flows need it.
           RESEND_API_KEY: "re_test",

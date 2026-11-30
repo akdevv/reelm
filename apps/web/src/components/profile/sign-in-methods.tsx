@@ -73,25 +73,28 @@ export default function SignInMethods() {
     }
   };
 
-  const provider = (id: Provider, icon: ReactNode) => (
-    <Row
-      icon={icon}
-      label={NAMES[id]}
-      detail={data ? (data[id] ? "Connected" : "Not connected") : null}
-    >
-      {!data ? null : data[id] ? (
-        count > 1 && (
-          <Button variant="outline" size="sm" onClick={() => setRemoving(id)}>
-            Disconnect
+  // A provider this server hasn't set up has nothing to connect to. One you're already
+  // connected to still shows, so it can be disconnected.
+  const provider = (id: Provider, icon: ReactNode) =>
+    config && !config[id] && !data?.[id] ? null : (
+      <Row
+        icon={icon}
+        label={NAMES[id]}
+        detail={data ? (data[id] ? "Connected" : "Not connected") : null}
+      >
+        {!data ? null : data[id] ? (
+          count > 1 && (
+            <Button variant="outline" size="sm" onClick={() => setRemoving(id)}>
+              Disconnect
+            </Button>
+          )
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <a href={api.auth.linkUrl(id)}>Connect</a>
           </Button>
-        )
-      ) : (
-        <Button asChild variant="outline" size="sm">
-          <a href={api.auth.linkUrl(id)}>Connect</a>
-        </Button>
-      )}
-    </Row>
-  );
+        )}
+      </Row>
+    );
 
   return (
     <Section title="Sign-in methods">

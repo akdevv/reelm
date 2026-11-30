@@ -23,7 +23,7 @@ import { passwords, users } from "@/schema";
 
 export type Provider = "github" | "google";
 
-export interface Identity {
+interface Identity {
   provider: Provider;
   id: string;
   email: string | null;
@@ -42,7 +42,7 @@ const holds = (user: User, provider: Provider) =>
 const attach = (identity: Identity) =>
   identity.provider === "github" ? { githubId: identity.id } : { googleId: identity.id };
 
-export async function byProvider(database: DB, provider: Provider, id: string) {
+async function byProvider(database: DB, provider: Provider, id: string) {
   const [user] = await database.select().from(users).where(eq(column[provider], id));
   return user ?? null;
 }

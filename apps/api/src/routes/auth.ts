@@ -34,6 +34,7 @@ app.post("/logout", async (c) => {
 /** What this server can do, so the login page only offers what works. */
 app.get("/config", (c) =>
   c.json({
+    github: !!c.env.GITHUB_CLIENT_ID && !!c.env.GITHUB_CLIENT_SECRET,
     google: !!c.env.GOOGLE_CLIENT_ID && !!c.env.GOOGLE_CLIENT_SECRET,
     mail: mailEnabled(c.env),
   }),
