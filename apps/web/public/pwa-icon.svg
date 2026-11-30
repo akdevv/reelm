@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- The installed-app icon. Square and unrounded, because the phone rounds it; the
+       mark sits inside the middle 60% so a circular or squircle mask never clips it.
+       Source for the PNGs beside it (pwa-192.png, pwa-512.png, apple-touch-icon.png). -->
+  <rect width="64" height="64" fill="#0b0b0b" />
+  <g transform="translate(12.8 20.13) scale(0.4315)">
+    <mask id="stub" maskUnits="userSpaceOnUse" x="0" y="0" width="89" height="55">
+      <rect width="89" height="55" rx="5" fill="#fff" />
+      <g fill="#000">
+        <circle cx="0" cy="13.75" r="5" />
+        <circle cx="0" cy="27.5" r="5" />
+        <circle cx="0" cy="41.25" r="5" />
+        <circle cx="89" cy="13.75" r="5" />
+        <circle cx="89" cy="27.5" r="5" />
+        <circle cx="89" cy="41.25" r="5" />
+      </g>
+      <path d="M32 25.1 41.9 35 57.9 19" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+    </mask>
+    <rect width="89" height="55" rx="5" fill="#ff6a1f" mask="url(#stub)" />
+  </g>
+</svg>

@@ -22,7 +22,7 @@ import { STATUSES_FOR } from "@/lib/item";
 import { archivePath, titlePath } from "@/lib/paths";
 import { filmTmdbId, previewDetail, showTmdbId } from "@/lib/tmdb";
 import { useApi } from "@/lib/use-api";
-import { useItemDraft } from "@/lib/use-item-draft";
+import { filmDay, useItemDraft } from "@/lib/use-item-draft";
 
 /**
  * A title's own page. A film is one sitting: where it stands, what you made of it, what
@@ -186,7 +186,10 @@ export default function TitlePage({
                     liked: detail.liked,
                     score: detail.score,
                     tags: detail.tags,
+                    note: detail.note ?? "",
+                    watchedOn: filmDay(detail),
                   }}
+                  kind={kind}
                   statuses={STATUSES_FOR(kind)}
                   heading={user ? `@${user}'s take` : "My take"}
                   readOnly={readOnly}

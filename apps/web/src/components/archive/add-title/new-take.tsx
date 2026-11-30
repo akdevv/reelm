@@ -44,6 +44,8 @@ export default function NewTake({
     liked: null,
     score: null,
     tags: [],
+    note: "",
+    watchedOn: null,
   });
 
   const show = result.type === "show";
@@ -141,6 +143,7 @@ export default function NewTake({
             that used to be here read as a black bar wherever the wash ended above. */}
         <div className="border-t border-line-soft px-5 py-5 max-sm:px-4">
           <TakeForm
+            kind={result.type}
             draft={draft}
             statuses={STATUSES_FOR(result.type)}
             busy={busy}

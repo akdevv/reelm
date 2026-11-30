@@ -79,6 +79,27 @@ export const passwords = sqliteTable("password", {
 });
 
 /**
+ * One-time links sent by email: resetting a password, proving an address. Only the
+ * SHA-256 of the token is kept, the way sessions are, so a leaked table opens nothing.
+ * Used means deleted.
+ */
+export const emailTokens = sqliteTable(
+  "email_token",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose", { enum: ["reset", "verify"] }).notNull(),
+    /** The address the link was sent to. Verifying proves this one, not whatever is current. */
+    email: text("email").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (table) => [index("email_token_user_idx").on(table.userId)],
+);
+
+/**
  * Failed password attempts, counted per address and per IP in a fixed window. In D1
  * rather than KV so there is no second store to provision for a self-hosted copy.
  */
@@ -193,6 +214,13 @@ export const meta = sqliteTable("meta", {
   director: text("director"),
   imdbId: text("imdb_id"),
   tmdbStatus: text("tmdb_status"),
+  /** The newest episode that has aired. "Caught up" means you have seen this one. */
+  lastAiredSeason: integer("last_aired_season"),
+  lastAiredEpisode: integer("last_aired_episode"),
+  /** The next one TMDB has scheduled, when it has. Kept fresh by the cron in index.ts. */
+  nextAirDate: text("next_air_date"),
+  nextAirSeason: integer("next_air_season"),
+  nextAirEpisode: integer("next_air_episode"),
   refreshedAt: text("refreshed_at").notNull().default(now),
 });
 

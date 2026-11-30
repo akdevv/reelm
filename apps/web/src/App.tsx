@@ -6,12 +6,14 @@ import FilmPage from "@/pages/film";
 import ShowPage from "@/pages/show";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
+import Reset from "@/pages/reset";
 import Friends from "@/pages/friends";
 import Settings from "@/pages/settings";
 import Lists from "@/pages/lists";
 import ListPage from "@/pages/list";
 import Profile from "@/pages/profile";
 import Stats from "@/pages/stats";
+import Watching from "@/pages/watching";
 import NotFound from "@/pages/not-found";
 import { Loader } from "@/components/common";
 import { Navbar } from "@/components/layout";
@@ -24,7 +26,12 @@ export default function App() {
   useScrollTop();
 
   return (
-    <div className="mx-auto max-w-350 px-4 pt-6 pb-20 sm:px-7">
+    // On a phone, signed in, the tab bar covers the bottom 60px plus the home indicator.
+    <div
+      className={`mx-auto max-w-350 px-4 pt-6 sm:px-7 sm:pb-20 ${
+        user ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "pb-20"
+      }`}
+    >
       <Navbar />
 
       <main>
@@ -45,6 +52,8 @@ export default function App() {
             <Route path="/discover/film/:id" element={<FilmPage preview />} />
             <Route path="/discover/show/:id" element={<ShowPage preview />} />
             <Route path="/stats" element={<Stats />} />
+            <Route path="/watching" element={<Watching />} />
+            <Route path="/reset" element={<Reset />} />
             {/* A list is not a fold of the archive: it can hold titles nobody has
                 archived, and more than one person can write to it. */}
             <Route path="/lists" element={<Lists />} />
@@ -67,6 +76,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/reset" element={<Reset />} />
             {/* `replace` keeps Back from bouncing off the guard into the page it refused. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

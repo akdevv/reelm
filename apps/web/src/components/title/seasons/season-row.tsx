@@ -15,6 +15,8 @@ export default function SeasonRow({
   busy,
   readOnly = false,
   isOn,
+  dayOf,
+  onDay,
   onToggleOpen,
   onMarkSeason,
   onMarkEpisode,
@@ -28,6 +30,8 @@ export default function SeasonRow({
   /** Somebody else's progress: readable, not tickable. */
   readOnly?: boolean;
   isOn: (episode: number) => boolean;
+  dayOf: (episode: number) => string | null;
+  onDay: (episode: number, day: string | null) => void;
   onToggleOpen: () => void;
   onMarkSeason: (next: boolean) => void;
   onMarkEpisode: (episode: number, next: boolean) => void;
@@ -118,6 +122,8 @@ export default function SeasonRow({
                   index={index}
                   episode={episode}
                   on={isOn(episode.episode_number)}
+                  day={dayOf(episode.episode_number)}
+                  onDay={(day) => onDay(episode.episode_number, day)}
                   busy={busy}
                   readOnly={readOnly}
                   onToggle={() =>

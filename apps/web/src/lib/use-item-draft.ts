@@ -9,7 +9,23 @@ export interface Draft {
   liked: boolean | null;
   score: number | null;
   tags: string[];
+  /** Free text, yours. Empty rather than null so a textarea can hold it. */
+  note: string;
+  /** A film's viewing day, `YYYY-MM-DD`. Optional: most people won't remember it. */
+  watchedOn: string | null;
 }
+
+/** The day on a film's watch row, if it has one. Shows are dated per episode instead. */
+export const filmDay = (detail: ItemDetail) =>
+  detail.type === "film"
+    ? (detail.watches.find((w) => w.season === null && w.episode === null)?.watchedOn ?? null)
+    : null;
+
+/** What the API wants: an empty note is no note. */
+export const toInput = (patch: Partial<Draft>) => ({
+  ...patch,
+  ...(patch.note !== undefined ? { note: patch.note.trim() || null } : {}),
+});
 
 /**
  * Loads one item and holds the edits as a patch on top of it, so what gets PATCHed
@@ -35,6 +51,8 @@ export function useItemDraft(id: number, user?: string) {
     liked: patch.liked !== undefined ? patch.liked : data.liked,
     score: patch.score !== undefined ? patch.score : data.score,
     tags: patch.tags ?? data.tags,
+    note: patch.note ?? data.note ?? "",
+    watchedOn: patch.watchedOn !== undefined ? patch.watchedOn : filmDay(data),
   };
 
   const edit = (change: Partial<Draft>) => setPatch((previous) => ({ ...previous, ...change }));
@@ -51,6 +69,8 @@ export function useItemDraft(id: number, user?: string) {
     (draft.status !== data.status ||
       draft.liked !== data.liked ||
       draft.score !== data.score ||
+      draft.note.trim() !== (data.note ?? "") ||
+      draft.watchedOn !== filmDay(data) ||
       draft.tags.length !== data.tags.length ||
       draft.tags.some((tag, index) => tag !== data.tags[index]));
 
@@ -99,7 +119,7 @@ export function useItemDraft(id: number, user?: string) {
      */
     save: (done?: () => void) =>
       run(
-        () => api.items.update(id, patch),
+        () => api.items.update(id, toInput(patch)),
         () => {
           setPatch({});
           setStamp((n) => n + 1);

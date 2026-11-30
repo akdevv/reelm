@@ -20,6 +20,9 @@ export default defineConfig({
           GOOGLE_CLIENT_SECRET: "google-secret",
           // Blanked so a developer's .dev.vars can't leak a dev origin into the tests.
           PUBLIC_ORIGIN: "",
+          // Mail on, with fetch stubbed per test: the reset and verify flows need it.
+          RESEND_API_KEY: "re_test",
+          MAIL_FROM: "Reelm <hello@reelm.test>",
         },
       },
     }),

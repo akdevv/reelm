@@ -6,26 +6,16 @@ Everything shipped has been dropped from this file; the git history is the recor
 
 ## Now
 
-1. **Navbar overflow.** Every page scrolls sideways on a 390px phone — `scrollWidth` 433
-   against a 390 viewport. Five links plus the logo, theme toggle and avatar do not fit and
-   nothing collapses. First, because polish is judged against it.
-2. **UI and UX pass.** The archive grid, title page, stats and home shelves have not had
-   one. Settings, the consent screen, the import dialog and the profile have.
-3. **README.** One line long, on a repo meant to be public and self-hostable. Needs what
-   reelm is, setup from a clone, and a screenshot — last, so it can show finished screens.
+1. **Deploy the auth and platform branches.** Two new migrations (0006, 0007), optional
+   Google and Resend secrets. Steps in deploy.md.
 
 ## Later
 
-- **Watched dates.** `watch.watched_on` exists and the API accepts it, but nothing in the
-  web sets it, so every row has a null date. A date you never recorded cannot be backfilled.
-- **Shows in progress.** A page of its own rather than the home shelf, and air dates so
-  "nothing left to watch yet" reads differently from "you stopped". `next` and `lastAt`
-  already come back from `GET /api/items/watching`.
-- **Notifications.** A friend request only reaches you when you open the app.
+- **Notifications.** A friend request only reaches you when you open the app. Email now
+  exists, so a digest is a template and a cron away.
 - **Import reporting.** A show whose episode history cannot be rebuilt is counted as
   `skipped` in `routes/data.ts` even though the item was created.
 - **Letterboxd and Trakt import.** Column mapping onto the import route that exists. Only
   worth it if there is history to bring across.
-- **CI/CD.** Typecheck, lint and the 273 tests on every push, and a deploy on merge to
-  `main`. Deliberately last: deploying by hand is still a person choosing to, and that is
-  worth keeping until the pace demands otherwise.
+- **Episode dates in bulk.** Ticking a whole season leaves every episode undated; the
+  season endpoint accepts a day, but nothing in the web offers one yet.

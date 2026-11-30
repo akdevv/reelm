@@ -7,6 +7,7 @@ import { ownerId, viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
 import { chunked } from "@/lib/chunk";
 import { items, metaSeasons, watches } from "@/schema";
+import { readDay } from "@/lib/dates";
 import { syncStatus } from "@/lib/status";
 
 const app = new Hono<App>();
@@ -31,8 +32,10 @@ app.get("/", async (c) =>
 /** A film or one episode. Repeats are rewatches, so no dedupe. */
 app.post("/", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const { itemId, season, episode, watchedOn, note } = (body ?? {}) as WatchInput;
+  const { itemId, season, episode, note } = (body ?? {}) as WatchInput;
   if (!isId(itemId)) return c.json({ error: "itemId required" }, 400);
+  const watchedOn = readDay((body as WatchInput | null)?.watchedOn);
+  if (watchedOn === false) return c.json({ error: "watchedOn must be a past YYYY-MM-DD" }, 400);
 
   const database = db(c.env.DB);
   const [item] = await database
@@ -54,6 +57,31 @@ app.post("/", async (c) => {
 
   await syncStatus(database, itemId);
   return c.json(row, 201);
+});
+
+/** Date one watch after the fact, or clear its date. The only thing about it you can change. */
+app.patch("/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
+  const body = await c.req.json().catch(() => null);
+  const watchedOn = readDay((body as WatchInput | null)?.watchedOn);
+  if (watchedOn === undefined || watchedOn === false)
+    return c.json({ error: "watchedOn must be a past YYYY-MM-DD, or null" }, 400);
+
+  const database = db(c.env.DB);
+  const [owned] = await database
+    .select({ id: watches.id })
+    .from(watches)
+    .innerJoin(items, eq(watches.itemId, items.id))
+    .where(and(eq(watches.id, id), eq(items.userId, viewer(c).id)));
+  if (!owned) return c.json({ error: "not found" }, 404);
+
+  const [row] = await database
+    .update(watches)
+    .set({ watchedOn })
+    .where(eq(watches.id, id))
+    .returning();
+  return c.json(row);
 });
 
 /** Drops every row for the episode, rewatches included. */
@@ -90,6 +118,8 @@ app.post("/season", async (c) => {
   const body = await c.req.json().catch(() => null);
   const { itemId, season, watched = true } = (body ?? {}) as WatchInput;
   if (!isId(itemId) || !isId(season)) return c.json({ error: "itemId and season required" }, 400);
+  const watchedOn = readDay((body as WatchInput | null)?.watchedOn);
+  if (watchedOn === false) return c.json({ error: "watchedOn must be a past YYYY-MM-DD" }, 400);
 
   const database = db(c.env.DB);
   const [item] = await database
@@ -126,8 +156,11 @@ app.post("/season", async (c) => {
   const missing = Array.from({ length: meta.episodes }, (_, i) => i + 1).filter(
     (episode) => !already.has(episode),
   );
-  for (const batch of chunked(missing, 3)) {
-    await database.insert(watches).values(batch.map((episode) => ({ itemId, season, episode })));
+  // Four bound values a row now: item, season, episode and the day.
+  for (const batch of chunked(missing, 4)) {
+    await database
+      .insert(watches)
+      .values(batch.map((episode) => ({ itemId, season, episode, watchedOn: watchedOn ?? null })));
   }
 
   await syncStatus(database, itemId);

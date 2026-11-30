@@ -1,0 +1,43 @@
+# Deploying stays a person's decision: this only runs when you press "Run workflow"
+# in the Actions tab. It does what `pnpm deploy` does by hand, migrations first.
+#
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with Workers Scripts:Edit
+# and D1:Edit) and CLOUDFLARE_ACCOUNT_ID.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The same gate as CI, so a manual deploy can't skip it.
+      - run: pnpm lint && pnpm --filter @reelm/api typecheck && pnpm test
+
+      - name: Migrate D1
+        run: pnpm --filter @reelm/api exec wrangler d1 migrations apply reelm --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Build and deploy
+        run: pnpm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_RELEASE: ${{ github.sha }}

@@ -120,6 +120,14 @@ export const api = {
     login: (input: { email: string; password: string }) =>
       request<{ redirect: string }>("/auth/login", { method: "POST", body: input }),
     methods: (signal?: AbortSignal) => request<SignInMethods>("/auth/methods", { signal }),
+    /** Which optional pieces this server has switched on. */
+    config: (signal?: AbortSignal) =>
+      request<{ google: boolean; mail: boolean }>("/auth/config", { signal }),
+    forgot: (email: string) =>
+      request<{ ok: true }>("/auth/forgot", { method: "POST", body: { email } }),
+    resetPassword: (token: string, password: string) =>
+      request<{ redirect: string }>("/auth/reset", { method: "POST", body: { token, password } }),
+    sendVerify: () => request<{ ok: true }>("/auth/verify/send", { method: "POST" }),
     setPassword: (input: { password: string; current?: string; email?: string }) =>
       request<Pick<SignInMethods, "password">>("/auth/password", { method: "PUT", body: input }),
     removePassword: () =>
@@ -157,6 +165,9 @@ export const api = {
     add: (input: WatchInput) => request<Watch>("/watch", { method: "POST", body: input }),
     remove: (query: { itemId: number; season?: number; episode?: number }) =>
       request<{ deleted: number }>("/watch", { method: "DELETE", query }),
+    /** Date one watch after the fact, or clear it with null. */
+    date: (id: number, watchedOn: string | null) =>
+      request<Watch>(`/watch/${id}`, { method: "PATCH", body: { watchedOn } }),
     season: (input: WatchInput) =>
       request<{ marked: number } | { deleted: number }>("/watch/season", {
         method: "POST",

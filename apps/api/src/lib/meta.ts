@@ -27,6 +27,11 @@ function normalize(kind: Kind, d: TmdbPayload) {
       : d.created_by?.map((p) => p.name).join(", ") || null,
     imdbId: (isMovie ? d.imdb_id : d.external_ids?.imdb_id) ?? null,
     tmdbStatus: d.status ?? null,
+    lastAiredSeason: isMovie ? null : (d.last_episode_to_air?.season_number ?? null),
+    lastAiredEpisode: isMovie ? null : (d.last_episode_to_air?.episode_number ?? null),
+    nextAirDate: isMovie ? null : (d.next_episode_to_air?.air_date ?? null),
+    nextAirSeason: isMovie ? null : (d.next_episode_to_air?.season_number ?? null),
+    nextAirEpisode: isMovie ? null : (d.next_episode_to_air?.episode_number ?? null),
     refreshedAt: new Date().toISOString(),
   };
 }
