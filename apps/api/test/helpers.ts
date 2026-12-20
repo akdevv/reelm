@@ -8,22 +8,16 @@ import tv1399 from "./fixtures/tv-1399.json";
 
 export const fixtures = { movie550, tv1399, tv1399Seasons, searchMulti };
 
-/** The session `seed` issues. Tests ride it so every request is signed in. */
+/** The session token `seed` creates, so every `api()` call is signed in. */
 export const SESSION = "test-session";
 
-/** The table stores the hash, not the cookie — so seeding one has to hash it too. */
-export const sessionKey = async (id: string) =>
-  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)))]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
+/** Signed in with a bearer token, like an MCP call. auth.test.ts covers cookies. */
 export const api = (path: string, init?: RequestInit) =>
   SELF.fetch(`http://test${path}`, {
     ...init,
-    headers: { cookie: `sid=${SESSION}`, ...init?.headers },
+    headers: { authorization: `Bearer ${SESSION}`, ...init?.headers },
   });
 
-/** Signed out, for the routes that must refuse one. */
 export const anon = (path: string, init?: RequestInit) => SELF.fetch(`http://test${path}`, init);
 
 export async function json<T = any>(res: Response) {
@@ -50,7 +44,6 @@ export const post = async <T = any>(
     }),
   );
 
-/** Look an item up by title, so tests don't have to thread ids around. */
 export const idOf = async (title: string) => {
   const { results } = await env.DB.prepare("select id from item where title = ?")
     .bind(title)
@@ -87,16 +80,13 @@ interface SeedMeta {
   seasonRows?: [number, number, number | null][];
 }
 
-/**
- * The pool has no isolated per-test storage, so nothing rolls back on its own.
- *
- * Leaves the signed-in user behind: a reset means an empty archive, not a logged-out
- * one, so a test can reset mid-suite and keep making requests.
- */
+/** Tests share storage and nothing rolls back, so this clears it. The signed-in user is kept. */
 export const reset = async () => {
   await env.DB.batch(
-    // Children first: item and session both point at user.
+    // Children first: they reference user.
     [
+      "import_chunk",
+      "import_job",
       "watch",
       "item_tag",
       "item",
@@ -104,9 +94,9 @@ export const reset = async () => {
       "list",
       "friendship",
       "session",
-      "password",
-      "auth_throttle",
-      "email_token",
+      "account",
+      "verification",
+      "rate_limit",
       "user",
       "meta_season",
       "meta_genre",
@@ -117,29 +107,23 @@ export const reset = async () => {
   return addUser();
 };
 
-/** A user with a live session, so `api()` can act as them. Returns the user id. */
-export async function addUser(handle = "tester", sessionId = SESSION) {
-  const { results } = await env.DB.prepare(
-    "insert into user (github_id, handle, name) values (?, ?, ?) returning id",
-  )
-    .bind(`gh-${handle}`, handle, handle)
-    .all<{ id: number }>();
-
-  const id = results[0].id;
-  await env.DB.prepare(
-    "insert into session (id, user_id, expires_at) values (?, ?, '2099-01-01T00:00:00.000Z')",
-  )
-    .bind(await sessionKey(sessionId), id)
-    .run();
+/** Adds a user with a live session. Returns the user id. */
+export async function addUser(handle = "tester", token = SESSION) {
+  // Unique per reset: OAuth grants in KV aren't cleared.
+  const id = `user-${handle}-${crypto.randomUUID()}`;
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(
+      "insert into user (id, name, email, email_verified, handle, created_at, updated_at) values (?, ?, ?, 1, ?, ?, ?)",
+    ).bind(id, handle, `${handle}@reelm.test`, handle, now, now),
+    env.DB.prepare(
+      "insert into session (id, token, user_id, expires_at, created_at, updated_at) values (?, ?, ?, ?, ?, ?)",
+    ).bind(`session-${token}`, token, id, Date.parse("2099-01-01"), now, now),
+  ]);
   return id;
 }
 
-/**
- * Inserts straight into D1: going through POST /api/items would need TMDB.
- *
- * Resets first and creates the signed-in user, so a suite gets one archive owned by
- * whoever `api()` is. `addItems` adds a second account's rows on top.
- */
+/** Resets, creates the signed-in user and inserts items straight into D1 (POST would need TMDB). */
 export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
   const userId = await reset();
   const stmts: D1PreparedStatement[] = [];
@@ -190,7 +174,7 @@ export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
         i.liked === undefined ? null : i.liked === null ? null : i.liked ? 1 : 0,
         i.score ?? null,
         i.note ?? null,
-        // Ascending in array order, so "recently added" is the array reversed.
+        // In array order, so "recently added" is the array reversed.
         i.addedAt ?? `2026-01-${String(++stamp).padStart(2, "0")}T00:00:00.000Z`,
         "2026-01-01T00:00:00.000Z",
       )
@@ -216,8 +200,8 @@ export async function seed(items: SeedItem[], metas: SeedMeta[] = []) {
   return userId;
 }
 
-/** Items belonging to someone else — what ownership tests check you can't see. */
-export async function addItems(userId: number, rows: SeedItem[]) {
+/** Items owned by another user, for ownership tests. */
+export async function addItems(userId: string, rows: SeedItem[]) {
   for (const i of rows) {
     await env.DB.prepare(
       `insert into item (user_id, tmdb_key, type, title, year, status, score, added_at, updated_at)
@@ -236,7 +220,7 @@ export async function addItems(userId: number, rows: SeedItem[]) {
   }
 }
 
-/** Routes TMDB calls to the fixtures. An unmapped URL throws rather than reaching the API. */
+/** Serves TMDB calls from fixtures. Unmapped URLs throw. */
 export function stubTmdb(overrides: Record<string, unknown> = {}) {
   const routes: Record<string, unknown> = {
     "/movie/550": fixtures.movie550,

@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { LuHash, LuX } from "react-icons/lu";
 
-/**
- * Type and Enter to add, × or Backspace on an empty field to remove.
- *
- * The tags carry the accent, because they are yours in a form where everything else is
- * TMDB's — and they are the same chip the rest of the app is built from, so a saved tag
- * looks the same here as it does on the title's own card. The × only appears on the tag
- * you are pointing at: five permanent delete buttons made a list of words look like a
- * row of controls.
- */
+/** Type and Enter to add; × or Backspace on an empty field to remove. */
 export default function TagInput({
   tags,
   onChange,
@@ -26,8 +18,7 @@ export default function TagInput({
   };
 
   return (
-    // The field is one tile tall when empty and grows with what you put in it, so it
-    // sits level with the controls beside it rather than being a shorter, thinner thing.
+    // One tile tall when empty, grows with content.
     <div className="flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-[7px] border border-line bg-raised px-2.5 py-1.5 transition-[border-color,box-shadow,background-color] duration-150 ease-out focus-within:border-accent/45 focus-within:bg-canvas/40 focus-within:ring-2 focus-within:ring-accent/15">
       <LuHash
         size={12}
@@ -36,14 +27,8 @@ export default function TagInput({
         className="flex-none text-ink-3 transition-colors duration-150 ease-out"
       />
 
-      {/* A tag is a word you filed something under, so it is set as a word on a tint —
-          not as an outlined box. Bordered and washed and 28px tall, three of them read as
-          a row of buttons sitting inside a field, and the field's own border had to
-          compete with theirs.
-
-          The × is always there, at a quarter's worth of ink. Showing it on hover alone
-          made every chip a different width to the eye — one with a glyph, one with a
-          hole — and left no way to see the control on a touch screen at all. */}
+      {/* Tags as words on a tint, with a faint × that's always visible (touch screens
+         can't hover). */}
       {tags.map((tag) => (
         <span
           key={tag}
@@ -78,7 +63,7 @@ export default function TagInput({
         aria-label="Add a tag"
         autoComplete="off"
         spellCheck={false}
-        // 16px on phones: anything smaller and iOS Safari zooms the page on focus.
+        // 16px on phones: smaller makes iOS Safari zoom in on focus.
         className="h-7 min-w-24 flex-1 bg-transparent px-0.5 text-[13px] text-ink outline-none placeholder:text-ink-3 max-sm:text-[16px]"
       />
     </div>

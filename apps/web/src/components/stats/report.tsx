@@ -15,7 +15,7 @@ import { plural } from "@/lib/plural";
 
 type Scope = Status | "all";
 
-/** One 10/10 title is a fluke, not a favourite genre — the server holds the same floor. */
+/** One 10/10 title isn't a favourite genre. The server uses the same minimum. */
 const FLOOR = 3;
 const TOP = 8;
 
@@ -30,7 +30,7 @@ export default function Report({
 }) {
   const { counts, minutes, genres, decades, topRated, topByMinutes } = data;
 
-  // A watchlist has no verdicts and no scores worth charting — it is a list of intentions.
+  // Watchlists have no verdicts or scores to chart.
   const seen = scope !== "watchlist";
   const perTitle = counts.items ? Math.round(minutes.total / counts.items) : 0;
 
@@ -44,21 +44,13 @@ export default function Report({
     decades[0],
   );
 
-  /**
-   * The rail: the counts, and only the counts.
-   *
-   * It also carried "most time in" and "best rated genre", which were the first row of
-   * the two genre charts a screen below, restated in orange. A summary that repeats the
-   * chart it introduces is not a summary — the charts answer those two, so the rail
-   * stopped answering them.
-   */
+  /** The totals row: counts only. The genre charts below answer the rest. */
   const cells: { label: string; value: string; sub?: string }[] = [
     {
       label: "titles",
       value: n(counts.items),
       sub: `${plural(counts.films, "film", "films", n(counts.films))} · ${plural(counts.shows, "show", "shows", n(counts.shows))}`,
     },
-    // No "across N shows" underneath: the cell to its left has just said how many.
     ...(counts.episodes ? [{ label: "episodes", value: n(counts.episodes) }] : []),
     ...(seen
       ? [
@@ -93,8 +85,7 @@ export default function Report({
             <Figure>{n(counts.items)}</Figure> titles
             {seen ? (
               <>
-                {" "}
-                — an average of <Figure>{fmt(perTitle)}</Figure> each.
+                , about <Figure>{fmt(perTitle)}</Figure> each.
               </>
             ) : (
               " waiting."
@@ -111,14 +102,11 @@ export default function Report({
         ))}
       </Rail>
 
-      {/* Two columns where there is width, one where there isn't — the blocks are
-          independent findings, so they wrap rather than pair off. */}
+      {/* Two columns where there's room, one otherwise. */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-x-11">
-        {/* One mark per finding, chosen for what the block measures rather than what it
-            is about: two of these are genres and would otherwise take the same glyph. */}
         <Block title="Time by genre" icon={<LuClock size={13} strokeWidth={2} />}>
           <Bars
-            empty="No genres yet — they arrive with a title's details."
+            empty="No genres yet. They show up as titles are added."
             rows={byTime.slice(0, TOP).map((genre) => ({
               key: genre.genre,
               label: genre.genre,
@@ -146,16 +134,14 @@ export default function Report({
           </Block>
         )}
 
-        {/* No "N rated" caption: the rail says it, and a count of the chart's own rows is
-            the furniture a note is supposed to outrank. */}
         {seen && (
           <Block title="Score spread" icon={<LuChartColumn size={13} strokeWidth={2} />}>
             <Spread counts={data.scoreSpread} />
           </Block>
         )}
 
-        {/* The payload does not say which kind a title is, and it does not need to:
-            the film route redirects to the show one when the server disagrees. */}
+        {/* The film route redirects to the show route when needed, so the kind isn't
+           needed here. */}
         {seen && (
           <Block title="Highest rated" icon={<LuTrophy size={13} strokeWidth={2} />}>
             <Rank

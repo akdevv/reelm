@@ -64,7 +64,6 @@ describe("ingest — show", () => {
     const real = seasons.filter((s) => s.season > 0).sort((a, b) => a.season - b.season);
 
     expect(real).toHaveLength(8);
-    // Straight from TMDB's episode runtimes.
     expect(real.map((s) => s.minutes)).toEqual([567, 549, 561, 552, 564, 564, 440, 435]);
     expect(real.reduce((n, s) => n + s.minutes, 0)).toBe(4232);
   });
@@ -95,7 +94,7 @@ describe("season minutes fallbacks", () => {
     });
     await refresh("tv:1399");
     const s1 = (await get("/api/meta/seasons")).find((s: any) => s.season === 1);
-    // The null episode is filled at the median of 60, not skipped.
+    // The missing episode uses the median of 60.
     expect(s1.minutes).toBe(180);
   });
 
@@ -103,7 +102,7 @@ describe("season minutes fallbacks", () => {
     stubTmdb({ "/tv/1399/season/1": { episodes: [] } });
     await refresh("tv:1399");
     const s1 = (await get("/api/meta/seasons")).find((s: any) => s.season === 1);
-    // episode_run_time is empty for GoT, so there is nothing to guess with.
+    // No episode_run_time for GoT, so nothing to estimate from.
     expect(s1.minutes).toBeNull();
   });
 

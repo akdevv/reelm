@@ -22,7 +22,6 @@ const app = new Hono<App>();
 
 const NAME_MAX = 80;
 const NOTE_MAX = 400;
-/** Enough art for a cover; the rest of a list is only ever seen on its own page. */
 const COVER = 4;
 
 const isVisibility = (v: unknown): v is ListVisibility =>
@@ -35,23 +34,19 @@ const yearOf = (releaseDate: string | null | undefined) =>
 
 /**
  * What this viewer may do with a list.
- *
- * Reading a friend's list needs both halves: the friendship, and the list saying
- * `friends`. `open` then decides whether they may add to it — renaming, re-scoping and
- * deleting never leave the owner, whatever `open` says.
+ * Friends can read a `friends` list, and add to it when it's `open`. Only the owner can rename, re-scope or delete.
  */
-async function reach(database: DB, list: List, me: number) {
+async function reach(database: DB, list: List, me: string) {
   if (list.userId === me) return { read: true, add: true, edit: true };
   const friend = list.visibility === "friends" && (await canRead(database, me, list.userId));
   return { read: friend, add: friend && list.open, edit: false };
 }
 
 /**
- * Lists plus their covers, in two reads rather than one per list.
+ * Lists plus their covers, in two reads.
  *
- * ponytail: the cover query pulls every entry of every list and slices in JS. At the size
- * one person's lists reach that is a few hundred rows; a window function per list is the
- * upgrade if a list ever holds thousands.
+ * ponytail: the cover query loads every entry and slices in JS. Fine for hundreds of rows;
+ * use a window function if lists get to thousands.
  */
 async function decorate(database: DB, rows: List[]): Promise<ListRow[]> {
   if (!rows.length) return [];
@@ -93,13 +88,7 @@ const load = async (database: DB, id: number) => {
   return row as List | undefined;
 };
 
-/**
- * Your lists, or a friend's when the address says `?user=<handle>`.
- *
- * The handle is resolved by `archiveOwner` before this runs, so an archive that isn't
- * open to you has already 404'd. What is left to decide here is the per-list rule: a
- * private list is invisible to everyone but its owner, friendship or not.
- */
+/** Your lists, or a friend's with `?user=<handle>`. Private lists are only shown to their owner. */
 app.get("/", async (c) => {
   const me = viewer(c).id;
   const owner = ownerId(c);
@@ -145,12 +134,7 @@ app.post("/", async (c) => {
   return c.json(row, 201);
 });
 
-/**
- * One list and everything in it.
- *
- * A list you may not read answers 404, not 403 — the same answer a stranger gets for
- * anything else that isn't theirs, so the id never confirms the list exists.
- */
+/** One list and its entries. No access answers 404, so the id doesn't confirm the list exists. */
 app.get("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
@@ -170,7 +154,7 @@ app.get("/:id", async (c) => {
     .where(eq(listEntries.listId, id))
     .orderBy(desc(listEntries.addedAt));
 
-  // Who added what, and which of these you already have — one read each, not per row.
+  // One read each for who added what and what you own, not one per row.
   const keys = entries.map((row) => row.entry.tmdbKey);
   const [people, mine] = await Promise.all([
     database
@@ -190,7 +174,7 @@ app.get("/:id", async (c) => {
 
   const titles: ListTitle[] = entries.map(({ entry, meta: m }) => ({
     tmdbKey: entry.tmdbKey,
-    // The key carries the kind, so a title with no meta row still knows what it is.
+    // The key holds the kind, so a title without meta still knows it.
     type: TYPE[parseKey(entry.tmdbKey)?.[0] ?? "movie"],
     title: m?.title ?? entry.tmdbKey,
     year: yearOf(m?.releaseDate),
@@ -205,7 +189,7 @@ app.get("/:id", async (c) => {
   return c.json(body);
 });
 
-/** Rename, re-note, re-scope, open or close. Owner only. */
+/** Owner only. */
 app.patch("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
@@ -238,7 +222,7 @@ app.patch("/:id", async (c) => {
   return row ? c.json(row) : c.json({ error: "not found" }, 404);
 });
 
-/** Owner only. Cascades to the entries; nobody's archive is touched. */
+/** Owner only. Deletes the entries; nobody's archive changes. */
 app.delete("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
@@ -251,10 +235,8 @@ app.delete("/:id", async (c) => {
 });
 
 /**
- * Put a title in a list. The owner always may; a friend may when the list is open.
- *
- * The meta row is fetched here if it is missing, so a list can hold a title nobody has
- * archived — that is the point of keying on `tmdbKey` — and still draw a poster.
+ * Add a title. The owner always can; friends can when the list is open.
+ * Fetches meta if missing, so a list can hold titles nobody has archived.
  */
 app.post("/:id/entries", async (c) => {
   const id = Number(c.req.param("id"));
@@ -278,7 +260,7 @@ app.post("/:id/entries", async (c) => {
   if (!known && !(await ingestMeta(database, c.env.TMDB_API_KEY, tmdbKey)))
     return c.json({ error: "tmdb unavailable" }, 502);
 
-  // Adding a title that is already in the list is not an error, and not a second row.
+  // Adding a title twice is not an error and doesn't add a second row.
   await database
     .insert(listEntries)
     .values({ listId: id, tmdbKey, addedBy: me })
@@ -288,7 +270,7 @@ app.post("/:id/entries", async (c) => {
   return c.json({ listId: id, tmdbKey }, 201);
 });
 
-/** The owner can remove anything; a collaborator only what they added themselves. */
+/** The owner can remove anything; others only what they added. */
 app.delete("/:id/entries/:tmdbKey", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);

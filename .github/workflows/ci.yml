@@ -1,4 +1,4 @@
-# Every push and pull request: the same checks you'd run by hand before deploying.
+# Lint, typecheck, test and build on every push and pull request.
 name: CI
 
 on:
@@ -6,7 +6,7 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push to the same branch makes the older run pointless.
+# A newer push cancels the older run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

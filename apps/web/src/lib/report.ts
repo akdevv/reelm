@@ -1,8 +1,6 @@
 /**
- * Sends a browser-side error to /api/errors, where it lands in Workers Logs beside the
- * server's own. sendBeacon when it can, so a report survives the page unloading.
- *
- * Deduplicated per page load: one bug in a render loop is one report, not a thousand.
+ * Sends browser errors to /api/errors (into Workers Logs). Uses sendBeacon so reports
+ * survive unload. One report per error per page load.
  */
 const sent = new Set<string>();
 
@@ -35,7 +33,7 @@ export function reportError(error: unknown, kind: string) {
   }).catch(() => {});
 }
 
-/** The errors nothing else caught. Dev keeps them in the console, where you are looking. */
+/** Uncaught errors. In dev they stay in the console. */
 export function watchForErrors() {
   if (!import.meta.env.PROD) return;
   window.addEventListener("error", (event) => reportError(event.error ?? event.message, "window"));

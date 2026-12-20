@@ -1,14 +1,7 @@
 /*
- * Just enough service worker to make reelm an app you can install and open on a train.
- *
- * What it caches is deliberately narrow:
- * - Built assets under /assets/. Their names carry a content hash, so a cached copy is
- *   never stale — a new deploy asks for new names.
- * - The app shell (index.html), network first. Online you always get the newest; offline
- *   you get the last one rather than the browser's dinosaur.
- *
- * Never the API, MCP or OAuth: an archive answered from a cache would be a lie about your
- * own data, and a cached sign-in is a security bug.
+ * Minimal service worker so reelm can be installed and opened offline.
+ * Caches hashed /assets/ files and the app shell (network first).
+ * Never the API, MCP or OAuth: cached data or sign-ins would be wrong or unsafe.
  */
 const CACHE = "reelm-v1";
 const SHELL = "/";

@@ -6,9 +6,8 @@ const QUICK =
   "h-9 cursor-pointer rounded-sm border px-3 text-[12.5px] outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50";
 
 /**
- * An optional day. Two taps cover nearly every real answer, the native picker covers
- * the rest, and leaving it alone is a perfectly good answer too — so there is always a
- * way back to "no date".
+ * An optional date: Today and Yesterday chips, a native picker, and a way back to no
+ * date.
  */
 export default function DayField({
   value,

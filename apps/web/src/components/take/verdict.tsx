@@ -3,12 +3,7 @@ import { LuThumbsDown, LuThumbsUp } from "react-icons/lu";
 
 import Tile from "@/components/ui/tile";
 
-/**
- * Liked and didn't are opposite answers, not two settings of one dial, so the thumb swings
- * and settles when its side takes over — a gesture, not a state change. The ring behind it
- * is mounted only while the answer is on, so it plays once per press and replays when you
- * change your mind.
- */
+/** Liked / didn't. The thumb swings when chosen; the ring plays once per press. */
 function VerdictTile({
   on,
   down,
@@ -17,7 +12,7 @@ function VerdictTile({
   children,
 }: {
   on: boolean;
-  /** Which way the thumb points, and therefore which way it swings. */
+  /** Which way the thumb points, and so which way it swings. */
   down?: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -35,8 +30,7 @@ function VerdictTile({
           />
         )}
 
-        {/* Written out in full both ways: Tailwind scans source for whole class names,
-            so an interpolated one compiles to nothing at all. */}
+        {/* Full class names both ways: Tailwind can't see interpolated ones. */}
         <Icon
           size={14}
           strokeWidth={2}
@@ -69,7 +63,7 @@ export default function Verdict({
       <VerdictTile
         on={value === true}
         disabled={disabled}
-        // Pressing the answer you already gave takes it back.
+        // Pressing the current answer clears it.
         onClick={() => onChange(value === true ? null : true)}
       >
         Liked it

@@ -3,8 +3,10 @@ import type { PublicUser } from "@reelm/shared";
 import { Link } from "react-router";
 import { LuInbox, LuSend, LuUserRoundSearch, LuUsers } from "react-icons/lu";
 
-import { Search } from "@/components/archive";
-import StateShell, { Badge } from "@/components/common/state-shell";
+import Search from "@/components/archive/toolbar/search";
+import CentralPerk from "@/components/common/illustrations/central-perk";
+import PageTitle from "@/components/common/page-title";
+import StateShell from "@/components/common/state-shell";
 import FriendButton from "@/components/friends/friend-button";
 import PersonRow from "@/components/friends/person-row";
 import { Button } from "@/components/ui/button";
@@ -14,11 +16,8 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 /**
- * Everyone you are connected to, and everyone you are halfway to.
- *
- * Waiting on you comes first: it is the only list on the page that is asking you a
- * question. Sent sits under it because it is the same fact from the other side, and the
- * friends themselves come last — a list you read, not one you act on.
+ * Friends and pending requests. Requests waiting on you come first, then sent, then
+ * friends.
  */
 export default function Friends() {
   const [query, setQuery] = useState("");
@@ -30,31 +29,21 @@ export default function Friends() {
     [query, stamp],
   );
 
-  // Any answered request reorders two of the three lists, so they all come back at once.
+  // Answering a request changes two lists, so all three reload.
   const refresh = () => setStamp((n) => n + 1);
 
   const { friends = [], incoming = [], outgoing = [] } = lists.data ?? {};
-  const nobody = !lists.loading && !friends.length && !incoming.length && !outgoing.length;
+  const nobody =
+    !lists.loading && lists.data && !friends.length && !incoming.length && !outgoing.length;
 
   return (
     <section className="mx-auto max-w-2xl">
-      <title>Friends | Reelm.</title>
-      <meta
-        name="description"
-        content="The people whose archives are open to you, and the requests waiting on an answer."
-      />
+      <title>Friends · Reelm</title>
+      <meta name="description" content="Your friends and friend requests." />
 
-      {/* The count lives on each section heading, where it says which of the three lists
-          it belongs to. Repeating the total up here said the same thing twice. */}
-      <header>
-        <h1 className="font-display text-[44px] leading-none text-ink max-sm:text-[32px]">
-          Friends<span className="text-accent-text">.</span>
-        </h1>
-      </header>
+      <PageTitle>Friends</PageTitle>
 
-      {/* Finding somebody is the reason you came here with nobody on the page yet, so the
-          field is above the lists rather than filed under them. */}
-      <div className="mt-7 flex items-center gap-3">
+      <div className="flex items-center gap-3">
         <Search onChange={setQuery} placeholder="Find someone by handle…" />
       </div>
 
@@ -76,17 +65,21 @@ export default function Friends() {
               </ul>
             ) : (
               <p className="border-t border-line-soft py-6 text-[13.5px] text-ink-3">
-                No handle contains “{query}”. A handle comes from GitHub, so it is usually the name
-                they push code under.
+                No handle or name contains “{query}”. A handle starts as the first part of their
+                email address.
               </p>
             )}
           </Section>
         </div>
+      ) : lists.error ? (
+        <p role="alert" className="mt-8 text-center text-sm text-danger">
+          {lists.error}
+        </p>
       ) : nobody ? (
         <StateShell
-          art={<Badge icon={<LuUsers size={20} strokeWidth={1.8} />} />}
-          title="Nobody yet"
-          hint="Search a handle to send the first request. Until somebody accepts, every archive here is only yours."
+          art={<CentralPerk />}
+          title="The couch is yours"
+          hint="Search for a friend by handle to send your first request."
         >
           <Button asChild variant="secondary">
             <Link to="/archive">Back to your archive</Link>
@@ -126,7 +119,7 @@ export default function Friends() {
   );
 }
 
-/** A list that isn't there is not a list with nothing in it — the whole block goes. */
+/** A missing list hides its whole section. */
 function People({
   title,
   icon,
@@ -150,9 +143,7 @@ function People({
       <ul className="border-t border-line-soft">
         {people.map((person) => (
           <PersonRow key={person.id} person={person}>
-            {/* An answered friendship needs no badge on the page called Friends — the
-                control is how you end one, so it waits until you reach for it. A phone
-                has no hover, so there it stays put. */}
+            {/* The unfriend control shows on hover; always on phones. */}
             <span
               className={
                 state === "friends"

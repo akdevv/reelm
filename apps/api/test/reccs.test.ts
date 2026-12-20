@@ -3,7 +3,6 @@ import type { ReccRow } from "@reelm/shared";
 
 import { addItems, addUser, api, get, seed, stubTmdb } from "./helpers";
 
-/** One TMDB result row, thin enough to read at a glance. */
 const result = (id: number, title: string) => ({
   id,
   title,
@@ -16,10 +15,7 @@ const result = (id: number, title: string) => ({
 
 const recommendations = (...rows: ReturnType<typeof result>[]) => ({ results: rows });
 
-/**
- * A distinct id per test, because the shelves cache at the edge under the seed's key and
- * the cache outlives the test that filled it.
- */
+/** A new id per test: shelves are edge-cached by seed, and the cache outlives the test. */
 let next = 1000;
 const freshKey = () => `movie:${++next}`;
 
@@ -44,7 +40,7 @@ describe("GET /api/reccs", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].seed?.title).toBe("Parasite");
     expect(rows[0].titles.map((t) => t.title)).toEqual(["Memories of Murder"]);
-    // The shape POST /api/items takes, so a card can add one without a second lookup.
+    // The shape POST /api/items takes.
     expect(rows[0].titles[0]).toMatchObject({ tmdbKey: "movie:1", type: "film", year: 2019 });
   });
 

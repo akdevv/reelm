@@ -9,7 +9,6 @@ import Tabs from "@/components/ui/tabs";
 const ON = "border-accent/35 bg-accent-wash text-accent-text";
 const OFF = "border-line-soft text-ink-2 hover:border-line hover:bg-raised/40 hover:text-ink";
 
-/** Divides the bar into groups. Only where there is a bar — a phone stacks instead. */
 const Rule = ({ className = "" }: { className?: string }) => (
   <span
     aria-hidden="true"
@@ -18,11 +17,8 @@ const Rule = ({ className = "" }: { className?: string }) => (
 );
 
 /**
- * One line on a desktop, three on a phone.
- *
- * Status leads on its own strip because it is the question people arrive with; everything
- * else folds into a sheet once the row runs out of width, with a count on the trigger so a
- * narrowed archive says so while its controls are hidden.
+ * One line on desktop. On phones, status gets its own row and the rest folds into a sheet
+ * with a count.
  */
 export default function FilterBar({
   value,

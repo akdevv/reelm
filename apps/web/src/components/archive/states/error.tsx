@@ -4,7 +4,7 @@ import LostSignal from "@/components/common/illustrations/lost-signal";
 import StateShell from "@/components/common/state-shell";
 import { Button } from "@/components/ui/button";
 
-/** The fetch failed, so we know nothing — never say the archive is empty from here. */
+/** The fetch failed: never claim the archive is empty here. */
 export default function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <StateShell art={<LostSignal />} title="Lost the signal" hint={message}>

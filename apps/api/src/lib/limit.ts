@@ -3,17 +3,12 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { App } from "@/lib/session";
 
 /**
- * Rate limits, on Cloudflare's built-in limiter (the `ratelimits` bindings in
- * wrangler.jsonc). Counted at the edge location that served the request, which is
- * looser than a global count and fine for what these are for: keeping one runaway
- * client or script from spending the TMDB quota or hammering sign-up.
- *
- * Missing binding means no limit, never an error — a self-hosted copy without the
- * binding, or a test run, keeps working.
+ * Rate limits on Cloudflare's built-in limiter, counted per edge location.
+ * No binding means no limit (self-hosted copies, tests).
  */
 type Limiter = "SEARCH_LIMIT" | "AUTH_LIMIT" | "REPORT_LIMIT";
 
-/** Who is asking: the account when there is one, otherwise the address. */
+/** Per account when signed in, otherwise per IP. */
 const requester = (c: Context<App>) => {
   const user = c.get("user");
   return user ? `user:${user.id}` : `ip:${c.req.header("cf-connecting-ip") ?? "local"}`;
@@ -26,7 +21,7 @@ export async function overLimit(c: Context<App>, limiter: Limiter, key = request
     const { success } = await binding.limit({ key });
     return !success;
   } catch {
-    // A limiter that fails is not a reason to fail the request it was guarding.
+    // Don't fail the request because the limiter failed.
     return false;
   }
 }

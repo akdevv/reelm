@@ -2,6 +2,7 @@ import type { ItemType } from "@reelm/shared";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { LuRotateCw, LuTriangleAlert } from "react-icons/lu";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
 import AddToListDialog from "@/components/lists/add-to-list-dialog";
@@ -25,17 +26,9 @@ import { useApi } from "@/lib/use-api";
 import { filmDay, useItemDraft } from "@/lib/use-item-draft";
 
 /**
- * A title's own page. A film is one sitting: where it stands, what you made of it, what
- * you filed it under. A show is all of that plus the one question a film never asks — how
- * far in are you — so it is the same page with one section wedged in where it belongs.
- *
- * They were two files for a while, and being 92% the same they drifted: one skeleton grew
- * a hard-coded pixel height the other had already replaced with a scale unit.
- *
- * `preview` is the same page for a title you have not archived — a recc you clicked. The
- * URL then carries TMDB's id rather than an item id, and there is no row to read, so the
- * archive call is skipped and TMDB's own payload stands in for it. Everything that would
- * write is gone; in its place is the offer to file the thing.
+ * A title's page, for films and shows (shows add seasons). `preview` is the same page for
+ * a title you haven't archived: the URL holds TMDB's id, no archive row is read, and
+ * writes are replaced by an offer to add it.
  */
 export default function TitlePage({
   kind,
@@ -45,10 +38,9 @@ export default function TitlePage({
   preview?: boolean;
 }) {
   const { id } = useParams();
-  // In preview the URL parameter is TMDB's id, not ours, and no archive row is fetched.
+  // In preview the URL param is TMDB's id, and no archive row is fetched.
   const itemId = preview ? 0 : Number(id);
-  // A friend's title, when the address says so. The page then reads and never writes:
-  // the same page, with everything that would change the row taken off it.
+  // A friend's title, when the URL says so: read-only.
   const [params] = useSearchParams();
   const user = params.get("user") ?? undefined;
   const readOnly = !!user;
@@ -74,8 +66,8 @@ export default function TitlePage({
     remove,
   } = useItemDraft(itemId, user);
 
-  // The archive answers first and TMDB fills in behind it, so the page never waits on the
-  // slower of the two. No key (a manual entry) means no second call at all.
+  // The archive answers first and TMDB fills in after. No key (a manual entry) means no
+  // TMDB call.
   const tmdbId = preview
     ? (id ?? null)
     : isShow
@@ -91,25 +83,23 @@ export default function TitlePage({
     [tmdbId, isShow],
   );
 
-  // In preview there is nothing to read the page off but TMDB, so the page waits on it.
+  // In preview, TMDB is the only source, so wait for it.
   const detail = preview ? (tmdb && tmdbId ? previewDetail(kind, tmdbId, tmdb) : null) : row;
   const loading = preview ? tmdbLoading : rowLoading;
 
-  // The URL only knows a number; the server knows which kind it is. The server wins.
+  // The URL only has a number; the server knows the kind, and wins.
   if (!preview && detail && detail.type !== kind) {
     return <Navigate to={titlePath(detail.type, itemId, user)} replace />;
   }
 
-  /** Imported rows carry a tmdbKey and nothing else; this fills the rest in. */
+  /** Imported rows only have a tmdbKey; this fills in the rest. */
   const refresh = () => {
     if (detail?.tmdbKey) run(() => api.meta.refresh(detail.tmdbKey!), reload);
   };
 
   return (
     <section className="mx-auto max-w-6xl">
-      <title>
-        {detail ? `${detail.title} | Reelm.` : isShow ? "Show | Reelm." : "Film | Reelm."}
-      </title>
+      <title>{detail ? `${detail.title} · Reelm` : isShow ? "Show · Reelm" : "Film · Reelm"}</title>
 
       {!detail || (!draft && !preview) ? (
         loading ? (
@@ -144,6 +134,10 @@ export default function TitlePage({
             tmdb={tmdb}
             loading={tmdbLoading}
             busy={busy}
+            onBack={() => {
+              if (window.history.state?.idx > 0) void navigate(-1);
+              else void navigate("/archive");
+            }}
             onRefresh={refresh}
             onEdit={() => setEditing(true)}
             onAddToList={detail.tmdbKey && !preview ? () => setFiling(true) : undefined}
@@ -151,7 +145,6 @@ export default function TitlePage({
             readOnly={readOnly || preview}
           />
 
-          {/* Whose page you are standing on, and the way back to the rest of it. */}
           {user && (
             <p className="mt-5 font-mono text-[11.5px] text-ink-3">
               from{" "}
@@ -165,15 +158,10 @@ export default function TitlePage({
           )}
 
           <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px] max-sm:mt-8">
-            {/* The main column reads in the order you'd tell someone about the title: what
-                it's about, what you made of it, then who made it. Yours sits second
-                because it answers the synopsis, and how far in you are is part of your
-                take, so it follows directly rather than sitting down with the credits. */}
             <div className="flex min-w-0 flex-col gap-10 max-sm:gap-8">
               <Synopsis detail={detail} tmdb={tmdb} loading={tmdbLoading} />
 
-              {/* No draft means no row to edit, which the gate above only lets through in
-                  preview — so this is `preview`, said in the form the compiler can check. */}
+              {/* No draft only gets past the gate above in preview. */}
               {!draft ? (
                 <NotYours tmdbKey={detail.tmdbKey!} type={kind} />
               ) : (
@@ -204,8 +192,7 @@ export default function TitlePage({
                 />
               )}
 
-              {/* Seasons commit on the toggle rather than on Save — the server re-derives
-                  the item's status from them, which is why this reloads after. */}
+              {/* Seasons save on toggle; the server re-derives status, hence the reload. */}
               {isShow && !preview && (
                 <Seasons
                   detail={detail}
@@ -220,18 +207,14 @@ export default function TitlePage({
               <Crew tmdb={tmdb} loading={tmdbLoading} />
             </div>
 
-            {/* The spec sheet keeps to the rail and follows you down the page — reference
-                you glance at, not prose you read. It carries its own header, so it starts
-                level with the first section beside it. */}
+            {/* The details rail, sticky. */}
             <aside className="flex flex-col gap-10 max-sm:gap-8 lg:sticky lg:top-22 lg:order-last lg:self-start">
-              {/* Above the spec sheet: where it is streaming is the one thing in the rail
-                  you might act on tonight. */}
               <WhereToWatch tmdb={tmdb} loading={tmdbLoading} />
               <Details detail={detail} tmdb={tmdb} loading={tmdbLoading} />
             </aside>
           </div>
 
-          {/* A list holds tmdbKeys, so only a title TMDB knows can go in one. */}
+          {/* Lists hold tmdbKeys, so only TMDB titles can go in one. */}
           {detail.tmdbKey && !preview && (
             <AddToListDialog
               open={filing}
@@ -241,8 +224,6 @@ export default function TitlePage({
             />
           )}
 
-          {/* Removing a title is not part of editing your take, so it does not live in that
-              dialog — it is a page-level action with a page-level confirmation. */}
           <ConfirmDialog
             open={confirming && !readOnly && !preview}
             busy={busy}
@@ -250,7 +231,12 @@ export default function TitlePage({
             body="It leaves your archive for good, along with your status, score and tags."
             confirmLabel="Remove"
             onCancel={() => setConfirming(false)}
-            onConfirm={() => remove(() => navigate("/archive"))}
+            onConfirm={() =>
+              remove(() => {
+                toast.success(`Removed ${detail?.title ?? "it"} from your archive`);
+                navigate("/archive");
+              })
+            }
           />
         </article>
       )}

@@ -1,13 +1,9 @@
 import type { ReactNode } from "react";
 
-/**
- * The mono caption. It names a control, a bay on a spec sheet, a column of numbers — one
- * voice for "what this is", so a form field and a fact label are never two different
- * sizes of the same idea.
- */
+/** The mono caption used for field labels and fact labels. */
 export const CAPTION = "font-mono text-[10px] tracking-[0.11em] text-ink-3 uppercase";
 
-/** The caption over a control, with room on its right for a live readout. */
+/** A caption over a control, with room on the right for a live value. */
 export default function FieldLabel({
   children,
   aside,

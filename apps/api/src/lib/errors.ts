@@ -4,14 +4,8 @@ import { HTTPException } from "hono/http-exception";
 import type { App } from "@/lib/session";
 
 /**
- * Error tracking on what the Worker already has: Workers Logs.
- *
- * Every error is one JSON line with a fixed `event` field, so the dashboard's log search
- * (`event = "error"`) is the error tracker — grouped by `message`, filterable by `where`
- * and `user`, with the stack on each row — and an alert can be set on its count. No SDK,
- * no account elsewhere, nothing to break when a vendor changes its API.
- *
- * Swap in Sentry later by replacing `report` and nothing else.
+ * Errors go to Workers Logs as one JSON line each, with `event: "error"`.
+ * Search and alert on them in the dashboard. To use Sentry instead, replace `report`.
  */
 type ErrorSource = "api" | "browser" | "cron";
 
@@ -29,7 +23,7 @@ export function report(source: ErrorSource, error: unknown, context: Record<stri
   );
 }
 
-/** Hono's last stop: log it with the request it came from, answer with a plain 500. */
+/** Logs the error with its request and answers with a plain 500. */
 export function onError(error: Error, c: Context<App>) {
   if (error instanceof HTTPException) return error.getResponse();
   report("api", error, {

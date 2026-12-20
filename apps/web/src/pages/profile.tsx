@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { LuChartColumn, LuChevronRight, LuClock, LuList, LuTriangleAlert } from "react-icons/lu";
+import {
+  LuChartColumn,
+  LuChevronRight,
+  LuClock,
+  LuList,
+  LuSlidersHorizontal,
+  LuTriangleAlert,
+} from "react-icons/lu";
 
 import Avatar from "@/components/common/avatar";
 import StateShell, { Badge } from "@/components/common/state-shell";
@@ -16,18 +23,13 @@ import { archivePath, listsPath, statsPath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 import { useSession } from "@/lib/use-session";
 
-/** "September 2026" — a join date is a season, not a timestamp. */
+/** "September 2026". */
 const joined = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
 /**
- * Who someone is, what their archive adds up to, and — on your own page — the account
- * controls that live nowhere else.
- *
- * Everyone sees the same top half: the name, the handle, the join date and the size of
- * the archive. Size is not taste, so it is public. What is *in* the archive — the titles,
- * the scores, the notes — needs an accepted friendship, and the two links that reach it
- * only appear once there is one.
+ * A profile: name, handle, join date and archive size for everyone. Titles, scores and
+ * lists need an accepted friendship.
  */
 export default function Profile() {
   const { handle = "" } = useParams();
@@ -42,12 +44,8 @@ export default function Profile() {
   const bare = !!person && person.totals.items === 0;
 
   /**
-   * Whose shelves to fetch, or nothing. An archive opens on an accepted friendship, so
-   * these calls wait until the profile above says there is one. Your own always opens.
-   *
-   * Your page used to skip this and carry an account block instead, which made it a
-   * different page wearing the same header. The account moved to /settings, so this is
-   * now one page that happens to be about you.
+   * Whose shelves to fetch, or nothing until the friendship is accepted. Your own always
+   * loads.
    */
   const shelf = (mine || friends) && !bare ? handle : null;
 
@@ -76,9 +74,9 @@ export default function Profile() {
 
   return (
     <section className="mx-auto max-w-3xl">
-      <title>{person ? `${person.name ?? person.handle} | Reelm.` : "Profile | Reelm."}</title>
+      <title>{person ? `${person.name ?? person.handle} · Reelm` : "Profile · Reelm"}</title>
 
-      <header className="flex items-center gap-5 max-sm:gap-4">
+      <header className="flex items-center gap-5 max-sm:flex-wrap max-sm:gap-x-4 max-sm:gap-y-4">
         {profile.loading || !person ? (
           <Skeleton className="size-20 flex-none rounded-full max-sm:size-16" />
         ) : (
@@ -91,7 +89,7 @@ export default function Profile() {
           />
         )}
 
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:order-last max-sm:basis-full">
           {profile.loading ? (
             <>
               <Skeleton className="h-9 w-52" />
@@ -99,14 +97,22 @@ export default function Profile() {
             </>
           ) : (
             <>
-              <h1 className="font-display text-[44px] leading-[1.05] text-balance wrap-break-word text-ink max-sm:text-[30px]">
-                {person?.name ?? handle}
-                <span className="text-accent-text">.</span>
-              </h1>
+              <div className="flex items-start gap-2">
+                <h1 className="min-w-0 font-display text-[44px] leading-[1.05] text-balance wrap-break-word text-ink max-sm:text-[30px]">
+                  {person?.name ?? handle}
+                  <span className="text-accent-text">.</span>
+                </h1>
+                {mine && (
+                  <Button asChild variant="ghost" size="icon-sm" className="max-sm:hidden sm:mt-1">
+                    <Link to="/settings" aria-label="Settings" title="Settings">
+                      <LuSlidersHorizontal size={17} aria-hidden="true" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
 
               {person && (
                 <p className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-                  {/* The handle is the identifier, so it gets an object; the rest is prose. */}
                   <span className="inline-flex items-center rounded-[5px] border border-line-soft bg-raised/50 px-2 py-0.5 font-mono text-[11.5px] leading-5 text-ink-2">
                     @{person.handle}
                   </span>
@@ -121,8 +127,15 @@ export default function Profile() {
           )}
         </div>
 
-        {/* The one control that changes anything about somebody else, at the top right of
-            the only page that is about them. */}
+        {mine && (
+          <Button asChild variant="outline" size="sm" className="ml-auto self-start sm:hidden">
+            <Link to="/settings">
+              <LuSlidersHorizontal size={15} aria-hidden="true" />
+              Settings
+            </Link>
+          </Button>
+        )}
+
         {person && !mine && (
           <span className="ml-auto flex-none self-start pt-1">
             <FriendButton
@@ -153,14 +166,12 @@ export default function Profile() {
         </div>
       )}
 
-      {/* One page, whoever is reading it. A friend's archive is browsable in the same
-          grid and the same numbers as your own. */}
       {!bare && person && (
         <div className="mt-9 max-sm:mt-8">
           {mine || friends ? (
             <div className="flex flex-col gap-10 max-sm:gap-8">
-              {/* Their titles, on the same shelf the home page sets its own on. The cards
-                  carry their handle, so a click opens their copy rather than yours. */}
+              {/* Their recent titles. Cards carry their handle, so a click opens their
+                 copy. */}
               <Section
                 title="Recently added"
                 icon={<LuClock size={14} strokeWidth={2} />}
@@ -177,8 +188,6 @@ export default function Profile() {
                 />
               </Section>
 
-              {/* The two other places of theirs worth opening. No heading over them: the
-                  rows say what they are, and a section title for two links was furniture. */}
               <div className="border-t border-line-soft">
                 <OpenRow
                   to={statsPath(person.handle)}
@@ -188,8 +197,8 @@ export default function Profile() {
                     person.totals.minutes > 0 ? `${fmt(person.totals.minutes)} watched` : undefined
                   }
                 />
-                {/* Their lists are a separate permission from their archive — a private
-                    one stays shut even here, and that page says so if there are none. */}
+                {/* Lists have their own permission; private ones stay hidden even from
+                   friends. */}
                 <OpenRow
                   to={listsPath(person.handle)}
                   icon={<LuList size={15} strokeWidth={2} />}
@@ -200,7 +209,7 @@ export default function Profile() {
           ) : (
             <p className="max-w-[46ch] border-t border-line-soft pt-5 text-[14px] leading-relaxed text-ink-2">
               {person.state === "incoming"
-                ? `@${person.handle} sent you a request. Accept it and their archive opens — and yours to them.`
+                ? `@${person.handle} sent you a request. Accept to see each other's archives.`
                 : person.state === "outgoing"
                   ? `Waiting on @${person.handle}. Nothing of theirs opens until they accept.`
                   : `What @${person.handle} has watched is private. Become friends to read it.`}
@@ -212,7 +221,7 @@ export default function Profile() {
   );
 }
 
-/** A way further in, set as a ruled row: what it is, how much of it, and a way through. */
+/** A link row: what it is, how many, and an arrow. */
 function OpenRow({
   to,
   icon,

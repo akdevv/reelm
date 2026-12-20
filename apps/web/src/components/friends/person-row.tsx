@@ -5,7 +5,7 @@ import { LuChevronRight } from "react-icons/lu";
 import Avatar from "@/components/common/avatar";
 import { profilePath } from "@/lib/paths";
 
-/** One person, one line: who they are on the left, what you can do about it on the right. */
+/** One person per line: who they are on the left, the action on the right. */
 export default function PersonRow({
   person,
   children,
@@ -14,7 +14,6 @@ export default function PersonRow({
   children?: React.ReactNode;
 }) {
   return (
-    // The whole row lights on hover, so the name and the control read as one target.
     <li className="group/row relative -mx-2.5 flex items-center gap-3.5 rounded-sm border-b border-line-soft px-2.5 py-3 transition-colors duration-150 ease-out hover:bg-raised/25">
       <Link
         to={profilePath(person.handle)}
@@ -38,10 +37,9 @@ export default function PersonRow({
         </span>
       </Link>
 
-      {/* Above the stretched link, or the control under it could not be pressed. */}
+      {/* Above the stretched link, or the control underneath can't be pressed. */}
       {children && <span className="relative flex-none">{children}</span>}
 
-      {/* Last thing in the row, so it lands on the row's own edge rather than the link's. */}
       <LuChevronRight
         size={15}
         strokeWidth={2}

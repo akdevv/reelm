@@ -13,10 +13,19 @@ pnpm dev
 The Worker starts on [http://localhost:8787](http://localhost:8787). The web app proxies local
 `/api/*` requests to it.
 
-## Deploy
+## Tests
 
 ```sh
-pnpm --filter @reelm/api deploy
+pnpm --filter @reelm/api test   # API tests, on Cloudflare's own runtime
+pnpm test:e2e                   # from the root: the whole app in a real browser
 ```
 
-Worker configuration lives in `wrangler.jsonc`.
+## Deploy
+
+From the repository root, so the web app is built first and migrations run:
+
+```sh
+pnpm run deploy
+```
+
+Worker configuration lives in `wrangler.jsonc` at the repository root.

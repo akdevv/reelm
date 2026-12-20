@@ -9,8 +9,7 @@ trim_trailing_whitespace = true
 insert_final_newline = true
 max_line_length = 100
 
-# Honoured by JetBrains IDEs only. Prettier and VS Code ignore it, so
-# prettier.config.mjs stays the source of truth for quotes and semicolons.
+# JetBrains only; prettier.config.mjs is the source of truth.
 quote_type = double
 
 [*.md]

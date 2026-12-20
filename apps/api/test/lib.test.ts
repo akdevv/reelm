@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseCsv } from "@reelm/shared";
 
 import { chunked } from "@/lib/chunk";
@@ -117,7 +117,7 @@ describe("watchedMinutes", () => {
     expect(watchedMinutes(show, seasons, new Map([[2, 10]]))).toBe(549);
   });
 
-  // Known-good totals, kept as regression anchors.
+  // Known-good totals, kept as regression checks.
   it("totals Game of Thrones watched whole", () => {
     const got = [567, 549, 561, 552, 564, 564, 440, 435];
     const rows = got.map((minutes, i) => ({
@@ -160,5 +160,28 @@ describe("seenBySeason", () => {
     ]);
     expect(seen.get(null)).toBe(1);
     expect(seen.get(0)).toBe(1);
+  });
+});
+
+describe("fetchTmdb retries", () => {
+  it("tries a 429 once more, and gives up on a 404 straight away", async () => {
+    const { fetchTmdb } = await import("@/lib/tmdb");
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        calls++;
+        if (String(input).includes("/gone")) return new Response("no", { status: 404 });
+        return calls === 1
+          ? new Response("slow down", { status: 429, headers: { "retry-after": "0" } })
+          : Response.json({ ok: true });
+      }),
+    );
+    expect(await fetchTmdb("k", "/busy?")).toEqual({ ok: true });
+    expect(calls).toBe(2);
+
+    calls = 0;
+    expect(await fetchTmdb("k", "/gone?")).toBeNull();
+    expect(calls).toBe(1);
   });
 });

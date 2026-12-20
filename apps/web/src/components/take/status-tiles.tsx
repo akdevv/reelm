@@ -3,7 +3,7 @@ import type { Status } from "@reelm/shared";
 import { STATUS_ICONS, STATUS_LABELS } from "@/lib/item";
 import Tile from "@/components/ui/tile";
 
-/** Where it stands. One tile per answer this kind of title can give. */
+/** One tile per status this kind of title can have. */
 export default function StatusTiles({
   value,
   options,

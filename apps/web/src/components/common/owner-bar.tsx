@@ -9,25 +9,15 @@ import { profilePath } from "@/lib/paths";
 import { useApi } from "@/lib/use-api";
 
 /**
- * Whose pages you are standing in, at the head of them.
- *
- * A bare handle read as a filter somebody had typed rather than as a person, so their
- * face and their name lead instead. The name is the way back to them — on a phone the
- * chip at the right is gone, and a page you cannot leave is worse than a plain heading.
- *
- * Beside the handle go facts, not a sentence: how much they have and how long it ran. A
- * line reading "their archive, open to you" explained what the nav and the toolbar had
- * already said, and left the bar looking like a heading nobody finished.
- *
- * The name and the numbers arrive on their own call, and nothing below waits on them: the
- * page renders with the handle it already has and fills in beside it.
+ * Header for someone else's pages: their face, name (a link back to them) and totals.
+ * Renders with the handle first; the rest fills in.
  */
 export default function OwnerBar({
   handle,
   facts,
 }: {
   handle: string;
-  /** Something truer to the page than their totals. `null` leaves the row bare. */
+  /** Replaces the totals; `null` shows nothing. */
   facts?: ReactNode;
 }) {
   const owner = useApi((signal) => api.users.get(handle, signal), [handle]);

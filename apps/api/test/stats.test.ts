@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { api, get, reset, seed } from "./helpers";
 
-/** Five watched films over three genres, one part-watched show, one watchlist entry. */
+/** Five watched films in three genres, one part-watched show, one watchlist entry. */
 const library = () =>
   seed(
     [
@@ -133,7 +133,7 @@ describe("GET /api/stats", () => {
   it("scopes to the watchlist", async () => {
     const s = await get("/api/stats?status=watchlist");
     expect(s.counts.items).toBe(1);
-    // Time you have not spent yet is not time watched.
+    // Watchlist time isn't watched time.
     expect(s.minutes.total).toBe(0);
   });
 

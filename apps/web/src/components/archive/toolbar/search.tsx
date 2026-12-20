@@ -7,10 +7,10 @@ const EDITABLE_ELEMENTS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
 
 type SearchProps = {
   onChange: (query: string) => void;
-  /** A ?q= arriving on the URL. Read once — after that the field owns its own text. */
+  /** A ?q= from the URL, read once. */
   initial?: string;
   delay?: number;
-  /** The friends page searches people with the same field, so the words are the caller's. */
+  /** Placeholder text; the friends page reuses this field. */
   placeholder?: string;
 };
 

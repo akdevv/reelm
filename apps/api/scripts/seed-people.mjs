@@ -1,29 +1,28 @@
 #!/usr/bin/env node
 /**
- * Three people with archives, and a live session for each — so the friends feature can be
- * exercised without a second GitHub account.
- *
- * Local D1 only. It writes a session whose token is printed in plain text, which is exactly
- * the thing that must never exist against a real database, so --remote is refused outright.
- *
- * Two phases, because the second one is not this script's to reimplement: the users and
- * their sessions go straight into D1, then the titles are added through the running API as
- * those users, so TMDB ingest, status derivation and every validation rule are the ones the
- * app actually uses.
+ * Adds three people with archives, a password and a session each, for testing friends locally.
+ * Local D1 only: it writes a known password, so --remote is refused.
+ * Users go straight into D1; titles are added through the running API so the real rules apply.
  *
  *   pnpm --filter @reelm/api dev                          # in another terminal
- *   pnpm --filter @reelm/api seed:people -- --me akdevv
+ *   pnpm --filter @reelm/api seed:people -- --me <handle>
  *
- * `--me <handle>` also wires them to your own account: two accepted, one still asking.
+ * `--me <handle>` also links them to your account: two friends, one pending request.
  */
-import { createHash } from "node:crypto";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const API = process.env.REELM_API ?? "http://localhost:8787";
 const DB = "reelm";
 
-/** The table stores the hash; the cookie carries the token. Same as `key()` in session.ts. */
-const sessionKey = (token) => createHash("sha256").update(token).digest("hex");
+/** Same format as hashPassword() in src/lib/password.ts. */
+const PASSWORD = "reelm-dev-password";
+function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = pbkdf2Sync(password, salt, 100_000, 32, "sha256");
+  return `pbkdf2-sha256$100000$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+const emailFor = (handle) => `${handle}@reelm.dev`;
 
 const PEOPLE = [
   {
@@ -64,13 +63,10 @@ const PEOPLE = [
   },
 ];
 
-/** `dev-ada`, and so on. Predictable on purpose: you have to be able to type it into DevTools. */
+/** Predictable on purpose, so you can paste it into DevTools. */
 const tokenFor = (handle) => `dev-${handle}`;
 
-/**
- * What the seeded people are to `--me <handle>`, so a real account lands on a friends page
- * with something on it: two archives already open, and one request still asking.
- */
+/** How each person relates to `--me`. */
 const RELATIONS = [
   { handle: "ada", status: "accepted", requester: "ada" },
   { handle: "grace", status: "accepted", requester: "me" },
@@ -83,7 +79,7 @@ const sql = (statement) =>
     stdio: ["ignore", "pipe", "pipe"],
   }).toString();
 
-/** wrangler prints a JSON envelope; the rows are one level down. */
+/** wrangler wraps rows in a JSON envelope. */
 const read = (statement) => {
   const out = execFileSync(
     "npx",
@@ -102,22 +98,28 @@ async function main() {
     process.exit(1);
   }
 
-  // One statement per person, so re-running is a no-op on the row and a refresh on the session.
+  // Safe to re-run: refreshes the password and session.
+  const now = Date.now();
+  const forever = Date.parse("2099-01-01");
   for (const { handle, name, avatarUrl } of PEOPLE) {
+    const id = `dev-${handle}`;
     sql(
-      `insert or ignore into user (github_id, handle, name, avatar_url) values ` +
-        `('dev-${handle}', ${q(handle)}, ${q(name)}, ${q(avatarUrl)});`,
+      `insert or ignore into user (id, name, email, email_verified, image, handle, created_at, updated_at) ` +
+        `values (${q(id)}, ${q(name)}, ${q(emailFor(handle))}, 1, ${q(avatarUrl)}, ${q(handle)}, ${now}, ${now});`,
     );
     sql(
-      `insert or replace into session (id, user_id, expires_at) ` +
-        `select '${sessionKey(tokenFor(handle))}', id, '2099-01-01T00:00:00.000Z' ` +
-        `from user where handle = ${q(handle)};`,
+      `insert or replace into account (id, account_id, provider_id, user_id, password, created_at, updated_at) ` +
+        `values ('dev-credential-${handle}', ${q(id)}, 'credential', ${q(id)}, ` +
+        `${q(hashPassword(PASSWORD))}, ${now}, ${now});`,
+    );
+    sql(
+      `insert or replace into session (id, token, user_id, expires_at, created_at, updated_at) ` +
+        `values ('dev-session-${handle}', ${q(tokenFor(handle))}, ${q(id)}, ${forever}, ${now}, ${now});`,
     );
   }
   console.log(`seeded ${PEOPLE.length} people into local D1`);
 
-  // Friendships are rows, not requests, so this half needs no API — and `min`/`max` put the
-  // pair in the order the table's CHECK insists on.
+  // Friendships go straight into D1; min/max give the order the table requires.
   const meIndex = process.argv.indexOf("--me");
   const me = meIndex === -1 ? null : process.argv[meIndex + 1];
   if (me) {
@@ -142,7 +144,7 @@ async function main() {
   }
   console.log("");
 
-  // Everything below needs the API up: adding a title is what pulls it from TMDB.
+  // The rest needs the API running, to fetch titles from TMDB.
   const reachable = await fetch(`${API}/health`).then(
     (r) => r.ok,
     () => false,
@@ -154,13 +156,13 @@ async function main() {
   }
 
   for (const person of PEOPLE) {
-    const cookie = `sid=${tokenFor(person.handle)}`;
+    const authorization = `Bearer ${tokenFor(person.handle)}`;
     let added = 0;
 
     for (const item of person.items) {
       const res = await fetch(`${API}/api/items`, {
         method: "POST",
-        headers: { "content-type": "application/json", cookie },
+        headers: { "content-type": "application/json", authorization },
         body: JSON.stringify(item),
       });
       if (res.ok) added++;
@@ -171,10 +173,9 @@ async function main() {
     console.log(`@${person.handle}: ${added}/${person.items.length} titles`);
   }
 
-  console.log("\nsign in as one of them by setting this cookie on the site:\n");
-  for (const { handle } of PEOPLE) console.log(`  sid=${tokenFor(handle)}    @${handle}`);
-  console.log("\nDevTools > Application > Cookies > http://localhost:5173 > add sid.");
-  console.log("Use a second browser profile so your own session stays signed in.");
+  console.log(`\nsign in as one of them on /login, password "${PASSWORD}":\n`);
+  for (const { handle } of PEOPLE) console.log(`  ${emailFor(handle)}    @${handle}`);
+  console.log("\nUse a second browser profile so your own session stays signed in.");
 }
 
 await main();

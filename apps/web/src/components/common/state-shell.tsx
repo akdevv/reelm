@@ -1,21 +1,28 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/cn";
+
 /** Every dead end gets the same shape: a mark, what happened, and one way out. */
 export default function StateShell({
   art,
   title,
   hint,
   children,
+  className,
 }: {
   art: ReactNode;
   title: string;
   hint: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
     <div
       role="status"
-      className="mx-auto my-24 flex max-w-[42ch] animate-[rise_320ms_var(--ease-out)_backwards] flex-col items-center text-center"
+      className={cn(
+        "mx-auto my-24 flex max-w-[42ch] animate-[rise_320ms_var(--ease-out)_backwards] flex-col items-center text-center",
+        className,
+      )}
     >
       {art}
 
@@ -31,7 +38,7 @@ export default function StateShell({
   );
 }
 
-/** The plain mark, for states that don't earn a drawing of their own. */
+/** A plain badge for states without their own illustration. */
 export function Badge({ icon }: { icon: ReactNode }) {
   return (
     <span

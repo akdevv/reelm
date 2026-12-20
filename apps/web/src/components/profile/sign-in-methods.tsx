@@ -2,33 +2,34 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { FcGoogle } from "react-icons/fc";
 import { LuKeyRound } from "react-icons/lu";
-import { SiGithub } from "react-icons/si";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
 import Dialog, { DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Section from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
 import { api, ApiRequestError, type Provider } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const NAMES: Record<Provider, string> = { github: "GitHub", google: "Google" };
+const NAMES: Record<Provider, string> = { google: "Google" };
 
+/** Better Auth error codes, as it appends them to Settings after a link or confirm. */
+const EXPIRED = "That confirmation link has expired or was already used. Send a new one below.";
 const RETURNED: Record<string, string> = {
-  "verify-expired": "That confirmation link has expired or was already used. Send a new one below.",
-  "github-taken": "That GitHub account is already signed in to a different reelm archive.",
-  "google-taken": "That Google account is already signed in to a different reelm archive.",
+  invalid_token: EXPIRED,
+  token_expired: EXPIRED,
 };
+const LINK_FAILED =
+  "Couldn't connect Google. It may already be signed in to a different reelm archive.";
 
 const FIELD =
   "h-10 w-full rounded-sm border border-line bg-canvas/50 px-3 text-[13.5px] text-ink outline-none transition-colors duration-150 ease-out placeholder:text-ink-3/70 focus:border-ink-3 light:bg-surface";
 
 /**
- * The ways back into this account, each with the one control that makes sense for it.
- *
- * The last one left cannot be removed — the API refuses too, but a button that is
- * guaranteed to fail should not be offered — so with a single method its row says so
- * instead of showing Disconnect.
+ * Ways to sign in, each with its control. The last one left can't be removed, so its row
+ * says so.
  */
 export default function SignInMethods() {
   const [params, setParams] = useSearchParams();
@@ -38,10 +39,11 @@ export default function SignInMethods() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const { data } = useApi((signal) => api.auth.methods(signal), [stamp]);
+  const { data } = useApi(() => api.auth.methods(), [stamp]);
   const { data: config } = useApi((signal) => api.auth.config(signal), []);
   const [confirm, setConfirm] = useState<"idle" | "sending" | "sent">("idle");
-  const verifiedNow = params.get("verified") === "1";
+  const returned = params.get("error")?.toLowerCase();
+  const verifiedNow = params.get("verified") === "1" && !returned;
 
   const sendConfirm = async () => {
     setConfirm("sending");
@@ -53,9 +55,17 @@ export default function SignInMethods() {
       setConfirm("idle");
     }
   };
-  const count = data ? Number(data.github) + Number(data.google) + Number(!!data.password) : 0;
-  const returned = params.get("error");
-  const banner = problem ?? (returned ? RETURNED[returned] : null);
+  const count = data ? Number(data.google) + Number(!!data.password) : 0;
+  const banner = problem ?? (returned ? (RETURNED[returned] ?? LINK_FAILED) : null);
+
+  const connect = async () => {
+    setProblem(null);
+    try {
+      await api.auth.linkGoogle();
+    } catch (cause) {
+      setProblem(cause instanceof ApiRequestError ? cause.message : LINK_FAILED);
+    }
+  };
 
   const remove = async () => {
     if (!removing) return;
@@ -63,6 +73,7 @@ export default function SignInMethods() {
     try {
       if (removing === "password") await api.auth.removePassword();
       else await api.auth.unlink(removing);
+      toast.success(removing === "password" ? "Password removed" : "Disconnected");
       setStamp((n) => n + 1);
       setRemoving(null);
     } catch (cause) {
@@ -73,8 +84,7 @@ export default function SignInMethods() {
     }
   };
 
-  // A provider this server hasn't set up has nothing to connect to. One you're already
-  // connected to still shows, so it can be disconnected.
+  // Hide providers this server hasn't set up, unless you're already connected to one.
   const provider = (id: Provider, icon: ReactNode) =>
     config && !config[id] && !data?.[id] ? null : (
       <Row
@@ -89,8 +99,8 @@ export default function SignInMethods() {
             </Button>
           )
         ) : (
-          <Button asChild variant="outline" size="sm">
-            <a href={api.auth.linkUrl(id)}>Connect</a>
+          <Button variant="outline" size="sm" onClick={() => void connect()}>
+            Connect
           </Button>
         )}
       </Row>
@@ -99,36 +109,28 @@ export default function SignInMethods() {
   return (
     <Section title="Sign-in methods">
       {banner && (
-        <p
-          role="alert"
-          className="mt-4 flex items-start justify-between gap-3 rounded-sm border border-danger/25 bg-danger/10 px-3.5 py-3 text-[13px] leading-relaxed text-ink-2"
-        >
-          {banner}
-          <button
-            type="button"
-            onClick={() => {
+        <Alert
+          className="mt-4"
+          action={{
+            label: "Dismiss",
+            onClick: () => {
               setProblem(null);
               if (returned) setParams({}, { replace: true });
-            }}
-            className="flex-none cursor-pointer text-[12px] text-ink-3 hover:text-ink"
-          >
-            Dismiss
-          </button>
-        </p>
+            },
+          }}
+        >
+          {banner}
+        </Alert>
       )}
 
       {verifiedNow && (
-        <p
-          role="status"
-          className="mt-4 rounded-sm border border-accent/25 bg-accent/10 px-3.5 py-3 text-[13px] text-ink-2"
-        >
+        <Alert tone="success" className="mt-4">
           Email confirmed. You can reset your password by email now.
-        </p>
+        </Alert>
       )}
 
       <dl className="mt-4 border-t border-line-soft">
         {provider("google", <FcGoogle size={14} aria-hidden="true" />)}
-        {provider("github", <SiGithub size={13} aria-hidden="true" className="text-ink-3" />)}
 
         <Row
           icon={<LuKeyRound size={13} aria-hidden="true" className="text-ink-3" />}
@@ -172,12 +174,9 @@ export default function SignInMethods() {
         </p>
       )}
 
-      {/* Keyed on the address so it starts from the current one, not the first one seen. */}
       <PasswordDialog
-        key={data?.password?.email ?? "none"}
         open={editing}
         hasPassword={!!data?.password}
-        email={data?.password?.email ?? ""}
         onClose={() => setEditing(false)}
         onSaved={() => {
           setEditing(false);
@@ -213,7 +212,7 @@ function Row({
   icon: ReactNode;
   label: string;
   detail: string | null;
-  /** A second line of state under the detail, like an unconfirmed address. */
+  /** A second line of state, like an unconfirmed address. */
   badge?: ReactNode;
   children: ReactNode;
 }) {
@@ -238,27 +237,24 @@ function Row({
   );
 }
 
+/** Set a first password, or change the current one. */
 function PasswordDialog({
   open,
   hasPassword,
-  email: initialEmail,
   onClose,
   onSaved,
 }: {
   open: boolean;
   hasPassword: boolean;
-  email: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [email, setEmail] = useState(initialEmail);
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
-    setEmail(initialEmail);
     setCurrent("");
     setPassword("");
     setError(null);
@@ -274,12 +270,9 @@ function PasswordDialog({
     setBusy(true);
     setError(null);
     try {
-      await api.auth.setPassword({
-        password,
-        current: hasPassword ? current : undefined,
-        // Blank means "the address my GitHub or Google account gave you".
-        email: email.trim() || undefined,
-      });
+      if (hasPassword) await api.auth.changePassword(current, password);
+      else await api.auth.addPassword(password);
+      toast.success(hasPassword ? "Password changed" : "Password set");
       reset();
       onSaved();
     } catch (cause) {
@@ -302,18 +295,6 @@ function PasswordDialog({
         }}
         className="flex flex-col gap-3 px-5 pt-5 pb-5"
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-ink-3">Sign-in email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder={hasPassword ? "" : "The one on your Google or GitHub account"}
-            autoComplete="email"
-            className={FIELD}
-          />
-        </label>
-
         {hasPassword && (
           <label className="flex flex-col gap-1.5">
             <span className="text-[12.5px] text-ink-3">Current password</span>
@@ -347,7 +328,7 @@ function PasswordDialog({
 
         {error && <p className="font-mono text-[11.5px] text-danger">{error}</p>}
 
-        {/* Lets Enter submit from any field; the visible buttons live in the footer. */}
+        {/* Lets Enter submit from any field; the visible buttons are in the footer. */}
         <button type="submit" hidden />
       </form>
 

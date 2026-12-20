@@ -15,7 +15,7 @@ const show = (tmdbKey: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-/** Sets what TMDB said about airing on a meta row the seed made. */
+/** Sets the airing fields on a seeded meta row. */
 const airing = (tmdbKey: string, last: [number, number] | null, next?: [string, number, number]) =>
   env.DB.prepare(
     `update meta set last_aired_season = ?, last_aired_episode = ?,
@@ -41,14 +41,14 @@ describe("GET /api/items/watching state", () => {
       [{ title: "A", type: "show", tmdbKey: "tv:1", status: "watching", watches: [[1, 1]] }],
       [show("tv:1")],
     );
-    // S2 is announced but only S2E1 has aired.
+    // Season 2 is announced; only S2E1 has aired.
     await airing("tv:1", [2, 1], ["2099-01-01", 2, 2]);
     await env.DB.prepare("update watch set created_at = ?").bind(recent).run();
 
     const [row] = await get("/api/items/watching");
     expect(row.state).toBe("ready");
     expect(row.next).toEqual({ season: 1, episode: 2 });
-    // S1E2, S1E3, S2E1 — not S2E2 or S2E3.
+    // S1E2, S1E3, S2E1.
     expect(row.available).toBe(3);
     expect(row.nextAir).toEqual({ date: "2099-01-01", season: 2, episode: 2 });
   });
@@ -132,7 +132,7 @@ describe("refreshAiring", () => {
     ).first();
     expect(row).toEqual({ next_air_date: "2099-05-19", last_aired_episode: 5 });
 
-    // Fresh now, so a second run right after has nothing to do.
+    // Fresh now, so a second run does nothing.
     expect(await refreshAiring(db(env.DB), "key")).toEqual([]);
   });
 });

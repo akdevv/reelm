@@ -15,11 +15,7 @@ const date = (value: string | null | undefined) => {
     : parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
 
-/**
- * The same bay the crew is laid out in: a hairline, the label under it, the value under
- * that. Most of these are three or four characters, so two to a row leaves the rail half
- * as tall and reads no harder — the long ones take the full width and say so themselves.
- */
+/** Label over value, two per row; long values take the full width. */
 function Fact({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className={`min-w-0 border-t border-line-soft pt-2.5 ${wide ? "col-span-2" : ""}`}>
@@ -29,7 +25,7 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
   );
 }
 
-/** Everything TMDB knows that isn't a person or a paragraph. */
+/** TMDB facts that aren't people or prose. */
 export default function Details({
   detail,
   tmdb,
@@ -48,7 +44,7 @@ export default function Details({
   const country = tmdb?.production_countries?.[0]?.name ?? null;
   const status = tmdb?.status ?? meta?.tmdbStatus ?? null;
 
-  // Films are counted in money, shows in episodes. Neither sheet wants the other's rows.
+  // Films show money, shows show episodes.
   const budget = money(tmdb?.budget);
   const revenue = money(tmdb?.revenue);
   const studios = (tmdb?.production_companies ?? []).slice(0, 3).map((company) => company.name);
@@ -76,7 +72,7 @@ export default function Details({
           </Fact>
         )}
 
-        {/* The money, the network and the studios only ever come from the live call. */}
+        {/* Money, network and studios come only from the live TMDB call. */}
         {loading && !tmdb ? (
           <FactsSkeleton cells={3} />
         ) : show ? (
@@ -97,7 +93,7 @@ export default function Details({
           </>
         )}
 
-        {/* A preview carries no added date, because it is not added. */}
+        {/* A preview has no added date. */}
         {detail.addedAt && (
           <Fact label="Added" wide>
             {date(detail.addedAt)}

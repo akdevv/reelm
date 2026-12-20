@@ -13,7 +13,7 @@ type MediaGridProps = {
   error: string | null;
   sentinel: RefObject<HTMLDivElement | null>;
   onRetry: () => void;
-  /** Set when the grid is showing a friend's archive rather than your own. */
+  /** Set when showing a friend's archive. */
   user?: string;
 };
 

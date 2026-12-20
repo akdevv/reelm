@@ -4,10 +4,7 @@ import type { PublicUser } from "@reelm/shared";
 import { api, SESSION_LOST } from "@/lib/api";
 import { SessionContext } from "@/lib/use-session";
 
-/**
- * One `/auth/me` at boot, held for the whole app. Every other route already needs a
- * session to answer at all, so asking twice would only tell us what we know.
- */
+/** The session, read once at boot and shared. */
 export default function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -16,14 +13,14 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
 
     api.auth
-      .me(controller.signal)
+      .me()
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
 
-    // An expired cookie surfaces as a 401 on whatever call happens to be first.
+    // An expired cookie shows up as a 401 on whatever call comes first.
     const drop = () => setUser(null);
     window.addEventListener(SESSION_LOST, drop);
 
@@ -34,7 +31,7 @@ export default function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    // The row is gone either way; a failed call must not strand you signed in.
+    // Sign out locally even if the call fails.
     await api.auth.logout().catch(() => {});
     setUser(null);
   }, []);

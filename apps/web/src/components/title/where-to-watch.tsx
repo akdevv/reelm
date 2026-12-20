@@ -5,14 +5,10 @@ import Skeleton from "@/components/ui/skeleton";
 import { CAPTION } from "@/components/ui/label";
 import { tmdbImage, type CountryProviders, type TmdbTitle, type WatchProvider } from "@/lib/tmdb";
 
-/**
- * One country, and it is this one. TMDB answers for ~130 of them; a picker over that is
- * a control nobody here would ever touch, so the archive names its country and shows the
- * one answer that applies.
- */
+/** One country only: ours. TMDB covers ~130. */
 const COUNTRY = "IN";
 
-/** Free, ad-supported and subscription are one answer: it is included where you already are. */
+/** Free, ads and subscription all count as streaming. */
 const STREAM = ["flatrate", "free", "ads"] as const;
 
 const KINDS = { rent: "Rent", buy: "Buy" } as const;
@@ -24,15 +20,11 @@ const gather = (country: CountryProviders, keys: readonly (keyof CountryProvider
       if (!seen.has(provider.provider_id)) seen.set(provider.provider_id, provider);
     }
   }
-  // TMDB's own priority puts the ones people actually use at the top.
+  // TMDB's priority order.
   return [...seen.values()].sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99));
 };
 
-/**
- * Rent and buy are the same few shops nearly every time — Apple, Google, YouTube, Amazon
- * — so listing them twice spent half the rail saying one thing. They merge into a single
- * line of marks, each carrying which of the two it offers.
- */
+/** Rent and buy are merged into one row of logos, each saying which it offers. */
 function paidAt(country: CountryProviders) {
   const offers = new Map<number, { provider: WatchProvider; how: string[] }>();
   for (const key of ["rent", "buy"] as const) {
@@ -48,14 +40,8 @@ function paidAt(country: CountryProviders) {
 }
 
 /**
- * Where a title is streaming — JustWatch's data, by way of TMDB, riding the same call the
- * rest of the page already makes.
- *
- * Streaming is the only part that gets names: it answers "can I watch this tonight", and
- * it is a short list. Renting is a shop you know by its mark, so it is a line of marks.
- *
- * The link back to JustWatch is not decoration: TMDB's terms of use require it wherever
- * this data appears, which is why the block renders nothing at all without one.
+ * Where it's streaming (JustWatch data via TMDB). Streaming gets names; rent/buy get
+ * logos. TMDB requires the JustWatch link, so nothing renders without one.
  */
 export default function WhereToWatch({
   tmdb,
@@ -82,14 +68,13 @@ export default function WhereToWatch({
   const paid = paidAt(country);
   if (!streaming.length && !paid.length) return null;
 
-  // "Rent", "Buy" or "Rent or buy" — off what is actually on offer, never assumed.
+  // "Rent", "Buy" or "Rent or buy", from what's actually offered.
   const paidLabel = [...new Set(paid.flatMap((offer) => offer.how))].join(" or ");
 
   return (
     <Section
       title="Where to watch"
       icon={<LuMonitorPlay size={14} strokeWidth={2} />}
-      // The country is one condition over the whole block, so it is said once, up here.
       aside={<span className="font-mono text-[11px] text-ink-3">India</span>}
     >
       <div className="border-t border-line-soft pt-2.5">
@@ -122,7 +107,6 @@ export default function WhereToWatch({
         {paid.length > 0 && (
           <div
             className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${
-              // Ruled off from the streaming list only when there is one to rule off.
               streaming.length ? "mt-2.5 border-t border-line-soft pt-3" : ""
             }`}
           >
@@ -139,7 +123,7 @@ export default function WhereToWatch({
                   aria-label={`${provider.provider_name}, ${how.join(" or ").toLowerCase()}`}
                   className="rounded-[7px] p-1 opacity-75 max-sm:p-1.5 outline-none transition-opacity duration-150 ease-out hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none"
                 >
-                  {/* The link is labelled, so the mark inside it is decoration. */}
+                  {/* The link is labelled, so the logo is decorative. */}
                   <Logo provider={provider} />
                 </a>
               ))}
@@ -148,7 +132,7 @@ export default function WhereToWatch({
         )}
       </div>
 
-      {/* Required by TMDB, and useful anyway — the prices live on the other end. */}
+      {/* Required by TMDB. */}
       <a
         href={country.link}
         target="_blank"
@@ -167,7 +151,7 @@ export default function WhereToWatch({
   );
 }
 
-/** The service's own mark. Decoration — the row or the link beside it does the naming. */
+/** The service's logo. Decorative: the row or link names it. */
 function Logo({ provider }: { provider: WatchProvider }) {
   const src = tmdbImage(provider.logo_path, "w92");
 

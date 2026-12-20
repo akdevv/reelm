@@ -29,12 +29,11 @@ import { TYPE, parseKey } from "@/lib/tmdb";
 const app = new Hono<App>();
 
 const DEFAULT_LIMIT = 24;
-/** The front page shows a handful; nobody is part-way through forty things. */
 const WATCHING_LIMIT = 8;
 
-/** A month without logging anything, and a show is set aside rather than in progress. */
+/** A show with nothing logged for a month counts as paused. */
 const PAUSED_AFTER_MS = 30 * 86_400_000;
-/** A page of TMDB results is twenty; this is asked about one page at a time. */
+/** Search results come one page (20) at a time. */
 const HAVE_MAX = 60;
 const MAX_LIMIT = 100;
 
@@ -44,10 +43,9 @@ const isSort = (v: unknown): v is Sort => SORTS.includes(v as Sort);
 const isLiked = (v: unknown): v is LikedFilter => LIKED_FILTERS.includes(v as LikedFilter);
 const isScore = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10;
 
-/** Room for a paragraph, not for pasting a review site into a column. */
 const NOTE_MAX = 2000;
 
-/** Undefined to leave alone, null to clear, the trimmed text, or false when it won't do. */
+/** Undefined to leave alone, null to clear, the trimmed text, or false when invalid. */
 function readNote(v: unknown): string | null | undefined | false {
   if (v === undefined) return undefined;
   if (v === null) return null;
@@ -58,7 +56,7 @@ function readNote(v: unknown): string | null | undefined | false {
 const yearOf = (releaseDate: string | null) =>
   releaseDate ? Number(releaseDate.slice(0, 4)) || null : null;
 
-/** Every sort ends on id so equal scores can't reshuffle between pages and drop a row. */
+/** Every sort ends on id, so equal values can't reshuffle between pages. */
 const ORDER = {
   added: [desc(items.addedAt), desc(items.id)],
   score: [desc(items.score), desc(items.id)],
@@ -66,26 +64,20 @@ const ORDER = {
   title: [sql`${items.title} collate nocase`, asc(items.id)],
 } satisfies Record<Sort, unknown[]>;
 
-/** `%` and `_` are LIKE wildcards — a title search for "50%" means the literal. */
+/** Escape LIKE wildcards so "50%" matches literally. */
 const like = (column: typeof items.title | typeof items.note, q: string) =>
   sql`${column} like ${`%${q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`;
 
 /**
- * The search box: the title, and on your own archive your notes too — "flight" should
- * find the film you noted you saw on one. A friend's notes are theirs, so their archive
- * is searched by title only.
+ * Search matches titles, and on your own archive your notes too. Friends' notes aren't searched.
  */
 const textLike = (q: string, own: boolean) =>
   own ? or(like(items.title, q), like(items.note, q)) : like(items.title, q);
 
-/**
- * Notes are written to yourself. A friend can read your archive — status, score, tags —
- * but not what you wrote in the margin.
- */
+/** Notes are private: friends see the rest of the item, but not the note. */
 const forViewer = <T extends { note: string | null }>(item: T, own: boolean): T =>
   own ? item : { ...item, note: null };
 
-/** The homepage grid. */
 app.get("/", async (c) => {
   const { status, type, liked, tag, genre, q, sort = "added" } = c.req.query();
   const page = Number(c.req.query("page") ?? 1);
@@ -166,7 +158,7 @@ app.get("/", async (c) => {
   return c.json(body);
 });
 
-/** Filter vocabulary for the tag dropdown. Genres come from GET /api/meta/genres. */
+/** Tags for the filter dropdown. Genres come from GET /api/meta/genres. */
 app.get("/tags", async (c) =>
   c.json(
     await db(c.env.DB)
@@ -178,14 +170,8 @@ app.get("/tags", async (c) =>
 );
 
 /**
- * Which of these titles you already have, as `tmdbKey -> item id`.
- *
- * The add dialog asks this about the twenty rows a search just returned, rather than
- * pulling the whole archive down to check locally: an archive is thousands of rows and a
- * search is twenty. A duplicate add was already harmless — POST returns the row you have
- * instead of a second one — but harmless is not the same as telling you.
- *
- * Declared above `/:id` so the word "have" is never read as an id.
+ * Which of these titles you already have, as `tmdbKey -> item id`. The add dialog asks about one page of search results.
+ * Declared above `/:id` so "have" isn't read as an id.
  */
 app.get("/have", async (c) => {
   const keys = [
@@ -208,14 +194,9 @@ app.get("/have", async (c) => {
 });
 
 /**
- * What you are part-way through, with the fact a half-watched show actually needs: the
- * next episode with nothing logged against it.
- *
- * Computed here rather than in the browser because the answer needs three tables the
- * grid does not carry — the watch log, the season lengths, and the item itself — and
- * sending all three to work it out client-side would be the whole archive over the wire.
- *
- * Declared above `/:id` so the word "watching" is never read as an id.
+ * Shows you're part-way through, with the next unwatched episode.
+ * Worked out here because it needs the watch log and season lengths too.
+ * Declared above `/:id` so "watching" isn't read as an id.
  */
 app.get("/watching", async (c) => {
   const limit = Number(c.req.query("limit") ?? WATCHING_LIMIT);
@@ -241,7 +222,7 @@ app.get("/watching", async (c) => {
     .from(items)
     .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
     .where(and(eq(items.userId, ownerId(c)), eq(items.status, "watching")))
-    // Most recently touched first: logging an episode is what moves a show up the shelf.
+    // Most recently updated first: logging an episode moves a show up.
     .orderBy(desc(items.updatedAt), desc(items.id))
     .limit(limit);
   if (!rows.length) return c.json([] as WatchingRow[]);
@@ -277,9 +258,8 @@ app.get("/watching", async (c) => {
       seen.set(row.season, episodes);
     }
 
-    // TMDB lists announced episodes in a season's count before they air, so "unseen" is
-    // not "watchable". The last aired episode is the line between the two; without it,
-    // every listed episode is taken to have aired.
+    // TMDB counts announced episodes before they air. Only episodes up to the last aired one are watchable.
+    // Without that date, every listed episode counts as aired.
     const aired = (season: number, episode: number) =>
       airing?.lastSeason == null ||
       season < airing.lastSeason ||
@@ -330,7 +310,6 @@ app.get("/watching", async (c) => {
   return c.json(body);
 });
 
-/** The detail view. */
 app.get("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
@@ -395,8 +374,7 @@ app.post("/", async (c) => {
     const parsed = parseKey(tmdbKey);
     if (!parsed) return c.json({ error: "invalid tmdbKey" }, 400);
 
-    // Duplicate add returns the existing row, never a second one — yours, never the
-    // copy in someone else's archive.
+    // Adding a title you already have returns your existing row.
     const [existing] = await database
       .select()
       .from(items)
@@ -407,7 +385,7 @@ app.post("/", async (c) => {
     if (!row) return c.json({ error: "tmdb unavailable" }, 502);
 
     type ??= TYPE[parsed[0]];
-    // Your title: seeded once from TMDB, never auto-updated.
+    // The title is copied from TMDB once and never auto-updated.
     title ??= row.title;
     year ??= yearOf(row.releaseDate);
   }
@@ -437,7 +415,7 @@ app.post("/", async (c) => {
       .values([...new Set<string>(clean)].map((tag) => ({ itemId: item.id, tag })));
   }
 
-  // Optional, and only a film's: a show is dated episode by episode, in /api/watch.
+  // Only films take a date here; shows are dated per episode in /api/watch.
   if (watchedOn && item.type === "film") await setFilmDay(database, item.id, watchedOn);
 
   return c.json(item, 201);
@@ -491,7 +469,7 @@ app.patch("/:id", async (c) => {
   return c.json(item);
 });
 
-/** Cascades to tags and watch history. Unrecoverable — confirm in the UI. */
+/** Cascades to tags and watch history. */
 app.delete("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);

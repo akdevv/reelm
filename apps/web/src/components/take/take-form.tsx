@@ -9,11 +9,8 @@ import TagInput from "@/components/ui/tag-input";
 import DayField from "@/components/take/day-field";
 
 /**
- * The questions the app asks about a title, in one place.
- *
- * Two dialogs ask them — the one that adds a title and the one that edits your take on it
- * — and they are the same questions, so this is the same form rather than two copies that
- * drift. They differ only in what surrounds it, so the padding belongs to the caller.
+ * The questions about a title, shared by the add and edit dialogs. Padding belongs to the
+ * caller.
  */
 export default function TakeForm({
   draft,
@@ -23,14 +20,14 @@ export default function TakeForm({
   onChange,
 }: {
   draft: Draft;
-  /** Only a film is dated here; a show is dated episode by episode on its page. */
+  /** Only films get a date here; shows are dated per episode. */
   kind: ItemType;
-  /** Which answers this kind of title can give to "where does it stand". */
+  /** The statuses this kind of title can have. */
   statuses: Status[];
   busy?: boolean;
   onChange: (patch: Partial<Draft>) => void;
 }) {
-  // Nothing to rate until you have seen it.
+  // Nothing to rate until you've seen it.
   const rateable = draft.status !== "watchlist";
 
   return (
@@ -45,7 +42,6 @@ export default function TakeForm({
         />
       </div>
 
-      {/* Nothing to rate until you have seen it — both bays simply aren't there. */}
       {rateable && (
         <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
           <div>
@@ -96,8 +92,7 @@ export default function TakeForm({
         />
       </div>
 
-      {/* Last, and never gated on status — how you file something is worth saying about a
-          title you have only queued up, which a score is not. */}
+      {/* Tags show for every status, unlike score. */}
       <div>
         <FieldLabel>Tags</FieldLabel>
         <TagInput tags={draft.tags} onChange={(tags) => onChange({ tags })} />

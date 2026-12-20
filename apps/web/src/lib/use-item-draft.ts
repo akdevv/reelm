@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ItemDetail, Status } from "@reelm/shared";
+import { toast } from "sonner";
 
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -9,29 +10,27 @@ export interface Draft {
   liked: boolean | null;
   score: number | null;
   tags: string[];
-  /** Free text, yours. Empty rather than null so a textarea can hold it. */
+  /** Empty rather than null, so a textarea can hold it. */
   note: string;
-  /** A film's viewing day, `YYYY-MM-DD`. Optional: most people won't remember it. */
+  /** A film's viewing day, `YYYY-MM-DD`. Optional. */
   watchedOn: string | null;
 }
 
-/** The day on a film's watch row, if it has one. Shows are dated per episode instead. */
+/** The date on a film's watch row. Shows are dated per episode. */
 export const filmDay = (detail: ItemDetail) =>
   detail.type === "film"
     ? (detail.watches.find((w) => w.season === null && w.episode === null)?.watchedOn ?? null)
     : null;
 
-/** What the API wants: an empty note is no note. */
+/** An empty note is sent as no note. */
 export const toInput = (patch: Partial<Draft>) => ({
   ...patch,
   ...(patch.note !== undefined ? { note: patch.note.trim() || null } : {}),
 });
 
 /**
- * Loads one item and holds the edits as a patch on top of it, so what gets PATCHed
- * is exactly what changed and an untouched field can never overwrite itself. Seasons
- * are the exception: they are a server-side bulk write, so they save as you toggle
- * and `reload` pulls the item (and the status the server derived) back down.
+ * Loads one item and keeps edits as a patch, so only changed fields are sent. Seasons
+ * save on toggle; `reload` pulls the item back down.
  */
 export function useItemDraft(id: number, user?: string) {
   const [stamp, setStamp] = useState(0);
@@ -39,8 +38,7 @@ export function useItemDraft(id: number, user?: string) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  // Id 0 is "no row to load" — the title page in preview mode, reading a title nobody has
-  // archived. Asking for item 0 would be a 404 on every one of those page loads.
+  // Id 0 means no row (preview mode); don't fetch it.
   const { data, error, loading } = useApi(
     (signal) => (id ? api.items.get(id, signal, user) : Promise.resolve(null)),
     [id, stamp, user],
@@ -58,10 +56,7 @@ export function useItemDraft(id: number, user?: string) {
   const edit = (change: Partial<Draft>) => setPatch((previous) => ({ ...previous, ...change }));
 
   /**
-   * Whether the draft actually differs from what the server holds — not whether a field
-   * was touched. Pressing "Watched" when the title is already watched writes a key into
-   * the patch and lit Save up for a save that would change nothing, which is a promise
-   * of unsaved work where there is none.
+   * True only when the draft differs from the server, not just when a field was touched.
    */
   const dirty =
     !!data &&
@@ -74,7 +69,7 @@ export function useItemDraft(id: number, user?: string) {
       draft.tags.length !== data.tags.length ||
       draft.tags.some((tag, index) => tag !== data.tags[index]));
 
-  /** Runs a write, keeping the dialog honest about failures instead of closing on one. */
+  /** Runs a write; on failure the dialog stays open with the error. */
   const run = async (write: () => Promise<unknown>, after: () => void) => {
     if (busy) return;
     setBusy(true);
@@ -83,7 +78,9 @@ export function useItemDraft(id: number, user?: string) {
       await write();
       after();
     } catch (cause) {
-      setFailed(cause instanceof Error ? cause.message : "that didn't save");
+      const message = cause instanceof Error ? cause.message : "That didn't save";
+      setFailed(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -101,9 +98,8 @@ export function useItemDraft(id: number, user?: string) {
     reset: () => setPatch({}),
     run,
     /**
-     * Pull the item back down after a season write. Unsaved verdict, score and tags
-     * survive it; only status is dropped, because the server just re-derived that one
-     * from the watch rows and its answer beats a stale edit.
+     * Reload after a season write. Unsaved edits survive, except status, which the server
+     * just re-derived.
      */
     reload: () => {
       setPatch((previous) => {
@@ -113,10 +109,7 @@ export function useItemDraft(id: number, user?: string) {
       });
       setStamp((n) => n + 1);
     },
-    /**
-     * A dialog closes on save, but a page stays open — so the patch is dropped and the
-     * item pulled back down, leaving Save spent rather than permanently lit.
-     */
+    /** Clears the patch and reloads, so Save turns off on a page that stays open. */
     save: (done?: () => void) =>
       run(
         () => api.items.update(id, toInput(patch)),
