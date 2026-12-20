@@ -1,9 +1,5 @@
-/**
- * How your scores fall. Ten columns off a baseline, the peak in accent — the shape says
- * what an average cannot: a 7.4 mean looks identical whether you rate everything a 7 or
- * split evenly between 5s and 9s.
- */
-/** 45°, 5px pitch, one thread of ink per band. */
+/** Score distribution: ten columns, the peak in accent. Shows what an average hides. */
+/** Hatch pattern: 45°, 5px pitch. */
 const HATCH =
   "repeating-linear-gradient(45deg, rgb(from var(--color-ink) r g b / 0.07) 0 1px, transparent 1px 5px)";
 
@@ -21,15 +17,12 @@ export default function Spread({ counts }: { counts: number[] }) {
 
   return (
     <div>
-      {/* 144px left the shape squat once the count labels had taken their line off the
-          top of each column — the chart exists to be read as a silhouette. */}
       <div className="flex h-60 items-end gap-1.5 border-b border-line-soft pb-px max-sm:h-44 max-sm:gap-1">
         {counts.map((count, index) => {
           const on = count === peak && count > 0;
 
           return (
-            // The column is the full height and the bar is a share of it, so the chart
-            // scales with whatever room the block is given rather than a fixed 84px.
+            // The bar is a share of the column, so the chart scales with its block.
             <div
               key={index}
               className="flex h-full flex-1 flex-col justify-end gap-1.5 text-center"
@@ -45,13 +38,11 @@ export default function Spread({ counts }: { counts: number[] }) {
                 style={{
                   height: `${((count / peak) * 100).toFixed(1)}%`,
                   animationDelay: `${index * 35 + 320}ms`,
-                  // Hatching, off the printed chart: the scores you did not give are drawn
-                  // rather than filled, so the one you gave most is the only solid thing on
-                  // the axis. Kept at a whisper — legible as texture, never as stripes.
+                  // Other scores are hatched, so the most-given score is the only solid
+                  // column.
                   ...(on ? null : { backgroundImage: HATCH }),
                 }}
-                // A zero still draws a hairline: an empty column is a fact about a score
-                // you never give, and a gap says nothing at all.
+                // A zero still draws a hairline.
                 className={`block min-h-px origin-bottom animate-[tall_620ms_var(--ease-out)_backwards] rounded-t-[3px] ${
                   on ? "bg-accent" : "bg-raised"
                 }`}

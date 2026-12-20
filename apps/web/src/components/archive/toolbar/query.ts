@@ -34,14 +34,11 @@ export const EMPTY_QUERY: ArchiveQuery = { ...EMPTY_FILTERS, q: "" };
 export const isNarrowed = ({ q, status, type, liked, genre, tag }: ArchiveQuery) =>
   Boolean(q || status || type || liked || genre || tag);
 
-/** Only accept a value the filter actually offers — a URL is user input like any other. */
+/** Only accept values the filter offers: URLs are user input. */
 const oneOf = <T extends string>(allowed: readonly T[], value: string | null): T | "" =>
   value && (allowed as readonly string[]).includes(value) ? (value as T) : "";
 
-/**
- * The archive's state, read off the address bar, so a link can point at one shelf of it
- * — "/archive?status=watching" from the front page, or anything you bookmark yourself.
- */
+/** Archive state from the URL, so links can point at one shelf. */
 export const queryFromParams = (params: URLSearchParams): ArchiveQuery => ({
   q: params.get("q") ?? "",
   status: oneOf(STATUSES, params.get("status")),
@@ -52,7 +49,7 @@ export const queryFromParams = (params: URLSearchParams): ArchiveQuery => ({
   sort: oneOf(SORTS, params.get("sort")) || "added",
 });
 
-/** The inverse, minus everything sitting at its default — short URLs read better. */
+/** Back to URL params, skipping defaults. */
 export const paramsFromQuery = (query: ArchiveQuery) => {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {

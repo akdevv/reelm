@@ -1,4 +1,3 @@
-/** The grid's own shape, at the eighteen cards a first screen holds. */
 export default function GridSkeleton() {
   return (
     <ul

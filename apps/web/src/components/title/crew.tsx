@@ -18,12 +18,7 @@ import { keyCrew, type TmdbTitle } from "@/lib/tmdb";
 
 const CREW_ICON = <LuClapperboard size={14} strokeWidth={2} />;
 
-/**
- * TMDB's job titles are database keys, not credits: "Original Music Composer" is what a
- * form field is called, "Music" is what the card says. Each one carries a mark, because
- * a column of identical mono labels is a column you read left-to-right one line at a
- * time — a megaphone and a pair of scissors you find without reading at all.
- */
+/** TMDB job titles mapped to short credits, each with an icon. */
 const JOBS: Record<string, { label: string; icon: IconType }> = {
   Creator: { label: "Creator", icon: LuLightbulb },
   Director: { label: "Director", icon: LuMegaphone },
@@ -37,7 +32,7 @@ const JOBS: Record<string, { label: string; icon: IconType }> = {
   Producer: { label: "Producer", icon: LuBriefcase },
 };
 
-/** The names on the poster: who directed, wrote, shot, scored and cut it. */
+/** Who directed, wrote, shot, scored and edited it. */
 export default function Crew({ tmdb, loading }: { tmdb: TmdbTitle | null; loading: boolean }) {
   if (loading && !tmdb) {
     return (
@@ -52,16 +47,12 @@ export default function Crew({ tmdb, loading }: { tmdb: TmdbTitle | null; loadin
 
   return (
     <Section title="Crew" icon={CREW_ICON}>
-      {/* Uneven cells over a hairline grid: the director takes a double bay and sets in
-          larger type, everyone else takes one. Eight equal boxes said the editor and the
-          person whose tmdb it is were the same size of fact, which is the one thing a
-          crew list should never say. No border round the outside — the rules already
-          hold it together, and a card would only draw a box around a box. */}
+      {/* The director takes a double cell in larger type; everyone else takes one. */}
       <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         {crew.map(({ job, names }) => {
           const { label, icon: Icon } = JOBS[job] ?? { label: job, icon: LuClapperboard };
-          // Films are credited to a director, shows to a creator; whichever the
-          // title has leads, and takes the double bay.
+          // Films credit a director, shows a creator; whichever leads takes the double
+          // cell.
           const lead = job === "Director" || job === "Creator";
 
           return (

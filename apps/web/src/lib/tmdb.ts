@@ -1,14 +1,9 @@
 import type { ItemDetail, ItemType } from "@reelm/shared";
 
 /**
- * The shape of GET /api/tmdb/movie/:id and /api/tmdb/tv/:id — TMDB's payload, passed
- * through by the worker with credits, videos and external_ids appended. Only the fields
- * the page draws are typed here; the rest is along for the ride.
- *
- * One interface for both, every field optional. The two payloads overlap on almost
- * everything that gets drawn and differ on a handful of keys, and a union would make
- * every component narrow before it could read a backdrop. Which kind a title is comes
- * from the archive's own `detail.type`, not from sniffing this.
+ * TMDB's movie/tv payload as the worker passes it through (with credits, videos and
+ * external_ids). Only fields we draw are typed. One interface for both kinds, all
+ * optional; the kind comes from `detail.type`.
  */
 export interface TmdbTitle {
   id: number;
@@ -54,7 +49,7 @@ export interface TmdbTitle {
   };
   videos?: { results?: TmdbVideo[] };
   external_ids?: { imdb_id?: string | null };
-  /** JustWatch's data, per country. Rides the same call — see `where-to-watch.tsx`. */
+  /** JustWatch data per country. See `where-to-watch.tsx`. */
   "watch/providers"?: { results?: Record<string, CountryProviders> };
 }
 
@@ -65,10 +60,7 @@ export interface WatchProvider {
   display_priority?: number;
 }
 
-/**
- * One country's answer. `link` is JustWatch's page for the title — TMDB's terms require
- * it to be shown wherever this data is, so nothing here renders without it.
- */
+/** One country's providers. `link` is required by TMDB's terms wherever this is shown. */
 export interface CountryProviders {
   link?: string;
   flatrate?: WatchProvider[];
@@ -78,7 +70,7 @@ export interface CountryProviders {
   buy?: WatchProvider[];
 }
 
-/** GET /api/tmdb/tv/:id/season/:n — the only place episode names and air dates live. */
+/** GET /api/tmdb/tv/:id/season/:n: episode names and air dates. */
 export interface TmdbSeason {
   season_number?: number;
   name?: string;
@@ -96,21 +88,13 @@ export interface TmdbEpisode {
   air_date?: string | null;
   runtime?: number | null;
   vote_average?: number;
-  /** The 16:9 frame TMDB keeps for an episode. Often missing on older shows. */
+  /** The 16:9 still. Often missing on older shows. */
   still_path?: string | null;
-  /** "standard" unless it opens or closes a run — TMDB marks those explicitly. */
+  /** "standard" unless it's a premiere or finale. */
   episode_type?: string;
 }
 
-/** Only the ones worth a word on the card; "standard" is every other episode. */
-export const EPISODE_TAGS: Record<string, string> = {
-  premiere: "Premiere",
-  finale: "Finale",
-  mid_season_finale: "Mid-season finale",
-  mid_season_premiere: "Mid-season premiere",
-};
-
-/** "17 Apr 2011". Nothing for a date TMDB hasn't got. */
+/** "17 Apr 2011", or nothing. */
 export const shortDate = (value: string | null | undefined) => {
   if (!value) return null;
   const parsed = new Date(value);
@@ -127,14 +111,14 @@ export interface TmdbCast {
   order?: number;
 }
 
-export interface TmdbCrew {
+interface TmdbCrew {
   id: number;
   name: string;
   job?: string;
   department?: string;
 }
 
-export interface TmdbVideo {
+interface TmdbVideo {
   key: string;
   site?: string;
   type?: string;
@@ -142,7 +126,7 @@ export interface TmdbVideo {
   official?: boolean;
 }
 
-/** "movie:550" -> "550", and nothing for a show or an untracked title. */
+/** "movie:550" -> "550"; nothing for a show or a manual entry. */
 export const filmTmdbId = (tmdbKey: string | null | undefined) =>
   tmdbKey?.startsWith("movie:") ? tmdbKey.slice("movie:".length) : null;
 
@@ -154,8 +138,8 @@ export const tmdbImage = (path: string | null | undefined, size: string) =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
 
 /**
- * A backdrop that spans the viewport needs more than the 1280px default on a retina
- * display, and a phone should never pay for it. The browser picks.
+ * Full-width backdrops need more than 1280px on retina; phones get smaller ones. The
+ * browser picks.
  */
 export const backdropSrcSet = (path: string | null | undefined) =>
   path
@@ -166,7 +150,7 @@ export const backdropSrcSet = (path: string | null | undefined) =>
       ].join(", ")
     : undefined;
 
-/** An official YouTube trailer if there is one, the first YouTube clip if there isn't. */
+/** An official YouTube trailer, else the first YouTube clip. */
 export function trailerUrl(film: TmdbTitle | null) {
   const videos = (film?.videos?.results ?? []).filter((video) => video.site === "YouTube");
   const trailer =
@@ -183,10 +167,10 @@ const MONEY = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
-/** TMDB writes an unknown budget as 0, which would otherwise read as "made for nothing". */
+/** TMDB writes an unknown budget as 0. */
 export const money = (amount: number | undefined) => (amount ? MONEY.format(amount) : null);
 
-/** The jobs worth naming, in the order a poster would credit them. */
+/** Jobs worth naming, in poster credit order. */
 const CREW_ORDER = [
   "Director",
   "Screenplay",
@@ -200,11 +184,8 @@ const CREW_ORDER = [
 ];
 
 /**
- * One line per job, with everyone who held it — TMDB happily lists three producers.
- *
- * A show has no director worth naming: episodes each have their own, and the credit
- * that means something is the creator's, which TMDB keeps outside the crew list. So it
- * is put at the head of the same structure and everything downstream stays the same.
+ * One line per job, with everyone who held it. Shows put the creator first instead of a
+ * director.
  */
 export function keyCrew(title: TmdbTitle | null) {
   const byJob = new Map<string, string[]>();
@@ -224,22 +205,15 @@ export function keyCrew(title: TmdbTitle | null) {
 }
 
 /**
- * A TMDB payload dressed as an `ItemDetail`, for a title you have not archived.
- *
- * The title page reads the archive row for barely anything — a title, a year, the
- * genres, the poster — and reads TMDB for everything else. So a page for a title you
- * don't own needs no second endpoint and no row: it needs the same object, filled in
- * from the payload the page was going to fetch anyway.
- *
- * `id` is 0 and `addedAt` is empty, and both are load-bearing. Nothing may link to item
- * 0, and the spec sheet hides the "Added" line rather than inventing a date.
+ * A TMDB payload shaped as an `ItemDetail`, for a title you haven't archived. `id` 0 and
+ * an empty `addedAt` matter: nothing links to item 0, and Details hides "Added".
  */
 export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): ItemDetail {
   const date = type === "show" ? tmdb.first_air_date : tmdb.release_date;
 
   return {
     id: 0,
-    userId: 0,
+    userId: "",
     tmdbKey: `${type === "show" ? "tv" : "movie"}:${tmdbId}`,
     type,
     title: (type === "show" ? tmdb.name : tmdb.title) ?? "Untitled",
@@ -250,7 +224,6 @@ export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): 
     note: null,
     addedAt: "",
     updatedAt: "",
-    // Everything a meta row would carry, read straight off the live payload instead.
     meta: {
       tmdbKey: `${type === "show" ? "tv" : "movie"}:${tmdbId}`,
       title: (type === "show" ? tmdb.name : tmdb.title) ?? "Untitled",
@@ -266,7 +239,7 @@ export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): 
       director: null,
       imdbId: tmdb.imdb_id ?? tmdb.external_ids?.imdb_id ?? null,
       tmdbStatus: tmdb.status ?? null,
-      // A preview reads TMDB live and never asks what is next, so these stay empty.
+      // Previews never ask what's next.
       lastAiredSeason: null,
       lastAiredEpisode: null,
       nextAirDate: null,
@@ -275,7 +248,7 @@ export function previewDetail(type: ItemType, tmdbId: string, tmdb: TmdbTitle): 
       refreshedAt: "",
     },
     genres: (tmdb.genres ?? []).map((genre) => genre.name),
-    // Keywords are not on the append list, and a synopsis reads fine without them.
+    // Keywords aren't appended to this call.
     keywords: [],
     tags: [],
     seasons: [],

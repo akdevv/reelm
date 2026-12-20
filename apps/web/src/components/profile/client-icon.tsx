@@ -23,19 +23,9 @@ import {
 const SIZE = 14;
 
 /**
- * A client's mark, matched on the name it registered itself under.
- *
- * Simple Icons through react-icons, which the app already depends on. Nothing is fetched
- * at runtime: a settings page should not call out to a logo host to draw a list, and a
- * mark that arrives late is worse than one that was never promised.
- *
- * Elements rather than component references, built once here. Resolving a component
- * inside a render and mounting it is how you get a subtree that remounts on every pass.
- *
- * Longest match first, so "Claude Code" does not resolve to Claude.
- *
- * OpenAI is deliberately missing. Simple Icons removed the mark at the owner's request,
- * so ChatGPT falls back to its initial rather than to something approximate.
+ * A client's logo, matched on the name it registered. Built once (elements, not
+ * components) so nothing remounts. Longest match first, so "Claude Code" isn't Claude. No
+ * OpenAI mark: Simple Icons removed it, so ChatGPT shows its initial.
  */
 const MARKS: [string, ReactNode][] = [
   ["claude code", <SiClaudecode key="claudecode" size={SIZE} aria-hidden="true" />],
@@ -58,7 +48,7 @@ const MARKS: [string, ReactNode][] = [
   ["notion", <SiNotion key="notion" size={SIZE} aria-hidden="true" />],
 ];
 
-/** The mark for a client name, or null when there is no honest one to draw. */
+/** The mark for a client name, or null if there isn't one. */
 export function markFor(name: string): ReactNode | null {
   const needle = name.trim().toLowerCase();
   return MARKS.find(([key]) => needle.includes(key))?.[1] ?? null;

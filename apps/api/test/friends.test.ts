@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { addItems, addUser, api, get, json, seed } from "./helpers";
 
-/** A signed-in "tester", and Ada beside them with her own account and session. */
+/** A signed-in "tester", plus Ada with her own account and session. */
 const withAda = async () => {
   await seed([{ title: "Mine", tmdbKey: "movie:550" }]);
   const ada = await addUser("ada", "ada-session");
@@ -11,7 +11,6 @@ const withAda = async () => {
   return ada;
 };
 
-/** Ada's item id — what a read of her archive has to reach, and a write must not. */
 const hersId = async () => {
   const { results } = await env.DB.prepare("select id from item where title = 'Hers'").all<{
     id: number;
@@ -27,7 +26,7 @@ const accept = async () => {
 const asAda = (path: string, init?: RequestInit) =>
   SELF.fetch(`http://test${path}`, {
     ...init,
-    headers: { cookie: "sid=ada-session", ...init?.headers },
+    headers: { authorization: "Bearer ada-session", ...init?.headers },
   });
 
 const respond = (handle: string, status: "accepted" | "declined") =>
@@ -62,7 +61,6 @@ describe("friendship", () => {
     expect(clash.status).toBe(409);
     expect((await json(clash)).error).toContain("@tester already sent you a request");
 
-    // Still one request, still theirs to answer.
     const { results } = await env.DB.prepare("select count(*) as n from friendship").all<{
       n: number;
     }>();
@@ -86,7 +84,6 @@ describe("friendship", () => {
       "outgoing",
     ]);
 
-    // Never yourself: you cannot be your own friend.
     expect(await get("/api/users?q=tester")).toEqual([]);
   });
 
@@ -116,7 +113,6 @@ describe("friendship", () => {
     await withAda();
     await api("/api/friends/ada", { method: "POST" });
 
-    // The sender accepting their own request would be the whole point defeated.
     const self = await api("/api/friends/ada", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -134,11 +130,10 @@ describe("friendship", () => {
     expect((await get("/api/users/ada")).state).toBe("declined");
     expect((await api("/api/friends/ada", { method: "POST" })).status).toBe(409);
 
-    // A declined pair is in nobody's list — the row exists to stop a repeat, not to read.
+    // Declined rows only block repeats; nobody sees them.
     expect((await get("/api/friends")).outgoing).toEqual([]);
     expect((await json(await asAda("/api/friends"))).incoming).toEqual([]);
 
-    // The one who declined sees a clean slate, and may start their own.
     expect((await json(await asAda("/api/users/tester"))).state).toBe("none");
     expect((await asAda("/api/friends/tester", { method: "POST" })).status).toBe(201);
     expect((await get("/api/users/ada")).state).toBe("incoming");
@@ -178,7 +173,6 @@ describe("a friend's archive", () => {
 
     expect((await api("/api/items?user=ada")).status).toBe(404);
     expect((await api("/api/stats?user=ada")).status).toBe(404);
-    // And nothing leaks the other way either, while she has not answered.
     expect((await asAda("/api/items?user=tester")).status).toBe(404);
   });
 
@@ -194,7 +188,6 @@ describe("a friend's archive", () => {
     const mine = await json(await asAda("/api/items?user=tester"));
     expect(mine.items.map((i: { title: string }) => i.title)).toEqual(["Mine"]);
 
-    // Without the parameter you are still reading your own.
     expect((await get("/api/items")).items.map((i: { title: string }) => i.title)).toEqual([
       "Mine",
     ]);
@@ -292,7 +285,6 @@ describe("what friends have been filing", () => {
     expect(feed).toHaveLength(1);
     expect(feed[0].user.handle).toBe("ada");
     expect(feed[0].item.title).toBe("Hers");
-    // Never your own rows: you know what you archived.
     expect(feed.map((e: { item: { title: string } }) => e.item.title)).not.toContain("Mine");
   });
 

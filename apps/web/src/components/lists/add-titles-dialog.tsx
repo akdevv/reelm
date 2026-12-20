@@ -11,11 +11,8 @@ import { useApi } from "@/lib/use-api";
 const SEARCH_DELAY = 220;
 
 /**
- * Put titles in a list, straight off TMDB.
- *
- * The dialog stays open after each add, because filling a list is a run of them — the
- * added keys are held here so the same search can be picked over without adding twice,
- * and one refresh of the page behind happens on close rather than per title.
+ * Add titles to a list from TMDB. Stays open between adds; the page behind refreshes once
+ * on close.
  */
 export default function AddTitlesDialog({
   open,
@@ -26,7 +23,7 @@ export default function AddTitlesDialog({
 }: {
   open: boolean;
   listName: string;
-  /** What the list already holds, so a repeat pick reads as done rather than as new. */
+  /** What the list already holds. */
   already: string[];
   onClose: () => void;
   onAdd: (tmdbKey: string) => Promise<void>;
@@ -44,8 +41,7 @@ export default function AddTitlesDialog({
     [query],
   );
   const inList = new Set([...already, ...added]);
-  // What the list already holds drops out of the results, so the count in the header is
-  // the only place an add is reported and the cursor never lands on a title twice.
+  // Titles already in the list drop out of the results.
   const results = (data ?? []).filter((result) => !inList.has(result.tmdbKey));
   const activeIndex = cursor < results.length ? cursor : 0;
 
@@ -141,8 +137,6 @@ export default function AddTitlesDialog({
             error={errorMessage ?? error}
             activeIndex={activeIndex}
             disabled={!!adding}
-            // A list holds titles you have never archived, so nothing here is "already
-            // yours" — what the list already holds is filtered out above instead.
             owned={{}}
             onHover={setCursor}
             onPick={(result) => void pick(result)}

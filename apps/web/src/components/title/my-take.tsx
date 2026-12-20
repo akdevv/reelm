@@ -10,25 +10,15 @@ import Section from "@/components/ui/section";
 import { ScoreBars, ScoreReadout } from "@/components/take/score";
 import TakeDialog from "@/components/title/take-dialog";
 
-/** One list of statuses, in one order, for every place that asks the question. */
+/** Statuses in one order, everywhere. */
 const FILM_STATUSES = STATUSES_FOR("film");
 
-/**
- * Closed, your take is one line: what it is on the left, what you scored it on the
- * right. It is a summary, so it takes a summary's room — the form is a dialog now, and
- * a dialog costs the page nothing until you open it.
- */
+/** Your take, closed: status on the left, score on the right. */
 const TAG = "rounded-full border border-line-soft px-2.5 py-0.5 font-mono text-[11px] text-ink-2";
 
 const PILL = `${PANEL} flex w-full items-center justify-between gap-4 p-4`;
 
-/**
- * Your verdict is information most of the time and a form once in a while, so it reads
- * as information and only becomes a form when you say so — in a dialog, which is what a
- * modal question with a Save and a Cancel actually is. The panel that used to unfold
- * here pushed the cast and the crew down the page every time you opened it, and left
- * the whole page live behind a set of half-committed answers.
- */
+/** Your take reads as information; editing happens in a dialog. */
 export default function MyTake({
   title,
   posterPath,
@@ -47,23 +37,23 @@ export default function MyTake({
   reset,
   onSave,
 }: {
-  /** The dialog confirms which title it is editing, so it needs both of these. */
+  /** The dialog names the title it edits. */
   title: string;
   posterPath: string | null;
   draft: Draft;
   kind: ItemType;
-  /** Which answers this kind of title can give to "where does it stand". */
+  /** The statuses this kind of title can have. */
   statuses?: Status[];
-  /** Whose take this is. A friend's page says so rather than claiming it as yours. */
+  /** Whose take this is. */
   heading?: string;
-  /** Somebody else's take is a reading: no dialog, no blank-state invitation to fill it in. */
+  /** Someone else's take: read-only, no empty-state prompt. */
   readOnly?: boolean;
-  /** What the server currently holds — what the summary shows while you are not editing. */
+  /** What the server holds, shown while not editing. */
   saved: Draft;
   busy: boolean;
   dirty: boolean;
   error: string | null;
-  /** The page owns this — the hero's menu opens the same dialog this card does. */
+  /** Owned by the page: the hero menu opens the same dialog. */
   editing: boolean;
   onEditing: (open: boolean) => void;
   edit: (change: Partial<Draft>) => void;
@@ -115,12 +105,8 @@ export default function MyTake({
         </button>
       ) : (
         <>
-          {/* A recorded take is a reading, not a control. It sat under a full-width
-              button, so landing anywhere on the line you came to read — the status, the
-              score, the bars — put a modal over the page. Editing lives in the hero's
-              menu, which is where removing already lived. */}
+          {/* Read-only here; editing is in the hero's menu. */}
           <div className={PILL}>
-            {/* Where it stands and what you made of it — two labels, one line. */}
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               <Chip icon={<StatusIcon size={11} strokeWidth={2.2} />}>
                 {STATUS_LABELS[saved.status]}
@@ -141,7 +127,6 @@ export default function MyTake({
               )}
             </span>
 
-            {/* Bars first: the shape of the score reads before the digits do. */}
             <span className="flex flex-none items-center gap-2.5">
               <ScoreBars value={saved.score} tallest={15} className="w-20 max-sm:w-15" />
               <ScoreReadout value={saved.score} size="sm" />
@@ -156,10 +141,10 @@ export default function MyTake({
                   {formatDay(saved.watchedOn)}
                 </span>
               )}
-              {/* Each tag is the archive filtered to it: a tag is only useful as a way back
-                  to everything else you filed the same way. */}
+              {/* Each tag links to the archive filtered by it. */}
               {saved.tags.map((tag) =>
-                // On a friend's page the archive link would open yours, so it is a label.
+                // On a friend's page the link would open your archive, so it's a plain
+                // label.
                 readOnly ? (
                   <span key={tag} className={TAG}>
                     #{tag}
@@ -203,7 +188,7 @@ export default function MyTake({
   );
 }
 
-/** "12 Mar 2026", read as a calendar day so no time zone can move it to the 11th. */
+/** "12 Mar 2026", read as a calendar day so time zones can't shift it. */
 const formatDay = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
     day: "numeric",

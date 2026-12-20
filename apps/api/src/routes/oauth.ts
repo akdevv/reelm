@@ -1,27 +1,13 @@
 import { Hono } from "hono";
-import { setCookie } from "hono/cookie";
 
-import { db } from "@/db";
-import { RETURN_COOKIE } from "@/lib/login";
-import { issueSession, type App } from "@/lib/session";
+import { authFor, type App } from "@/lib/session";
 
 /**
- * The half of OAuth a person actually sees.
- *
- * `workers-oauth-provider` owns the machinery — client registration, the token endpoint,
- * both discovery documents — and hands over exactly once, here, to ask the only question
- * it cannot answer on its own: is this you, and do you want to allow it.
- *
- * Everything else about the grant is deliberately thin. Approving mints an ordinary
- * session row and puts its token in the grant, because an authorised MCP client is a
- * long-lived session by another name. That means no second kind of credential to expire,
- * renew or revoke, and every tool call arrives at the API as the signed-in person it
- * belongs to rather than as something the MCP layer vouches for.
+ * The OAuth consent screen. `workers-oauth-provider` handles the rest (registration, tokens, discovery).
+ * Approving creates a normal Better Auth session and stores its token in the grant,
+ * so MCP calls reach the API as that user. No second kind of credential.
  */
 const app = new Hono<App>();
-
-/** Long enough to sign in and read the page, short enough not to linger. */
-const RETURN_MAX_AGE = 900;
 
 const escape = (value: string) =>
   value.replace(
@@ -29,15 +15,7 @@ const escape = (value: string) =>
     (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] as string,
   );
 
-/**
- * The page. Deliberately plain HTML rather than part of the React app: it is rendered
- * once, mid-redirect, and pulling the whole bundle in to draw two buttons would put a
- * blank screen in the middle of somebody's first connection.
- */
-/**
- * Lucide, hand-drawn here because this page ships no bundle. One stroke weight across
- * all three, so the list reads as a set rather than three borrowed glyphs.
- */
+/** Lucide icons inlined, because this page is plain HTML with no bundle. */
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 
@@ -49,13 +27,13 @@ const TRASH = icon(
   '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 );
 
-/** An avatar or logo a stranger supplied. Anything but http(s) is simply not drawn. */
+/** Client-supplied URL; only http(s) is drawn. */
 const safeSrc = (url: string | null | undefined) =>
   url && /^https:\/\//i.test(url) ? escape(url) : null;
 
-/** Their initial, for a client that registered no logo. */
 const monogram = (name: string) => escape(name.trim().charAt(0).toUpperCase() || "?");
 
+/** Plain HTML, not the React app: loading the bundle mid-redirect would flash a blank page. */
 const page = (opts: {
   client: string;
   clientLogo: string | null;
@@ -79,8 +57,7 @@ const page = (opts: {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* The tokens from apps/web/src/index.css, copied rather than imported: this page is
-     served by the Worker, before any bundle exists. Keep the two in step by hand. */
+  /** Copied from apps/web/src/index.css (no bundle here). Keep them in sync. */
   :root {
     color-scheme: dark;
     --canvas: #0b0b0b;
@@ -105,8 +82,6 @@ const page = (opts: {
   }
   main { width: 100%; max-width: 352px; }
 
-  /* The two ends of the connection, with the account it is being granted for sitting
-     on the join. The mark is doing work here rather than sitting in a corner. */
   .pair { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 30px; }
   .tile {
     width: 52px; height: 52px; border-radius: 13px; flex: none;
@@ -127,8 +102,6 @@ const page = (opts: {
   h1 { font-size: 21px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 8px; }
   .lede { color: var(--ink-2); margin: 0 0 22px; }
 
-  /* Who is being connected. Named plainly, because this is the fact that decides
-     whether the answer should be yes. */
   .who {
     display: flex; align-items: center; gap: 10px; margin: 0 0 24px;
     padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px;
@@ -209,26 +182,12 @@ const page = (opts: {
 </html>`;
 };
 
-/**
- * Where the client sends the browser. The request is parsed by the provider, parked in a
- * cookie, and picked back up after signing in if there is nobody signed in yet.
- */
+/** Where the client sends the browser. Signed-out users go to login and come back here. */
 app.get("/authorize", async (c) => {
   const user = c.get("user");
   if (!user) {
-    // Park the address itself, not the parsed request: signing in comes back here and
-    // this route runs again from the top, which is one fewer thing to keep in step.
     const here = new URL(c.req.url);
-    setCookie(c, RETURN_COOKIE, here.pathname + here.search, {
-      httpOnly: true,
-      secure: here.protocol === "https:",
-      sameSite: "Lax",
-      path: "/",
-      maxAge: RETURN_MAX_AGE,
-    });
-    // The login page, not a provider: there is more than one way in now, and picking
-    // one is the person's call. Every one of them reads the parked address on the way out.
-    return c.redirect("/login");
+    return c.redirect(`/login?next=${encodeURIComponent(here.pathname + here.search)}`);
   }
 
   const request = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
@@ -239,13 +198,13 @@ app.get("/authorize", async (c) => {
       client: client?.clientName?.trim() || "an app",
       clientLogo: client?.logoUri ?? null,
       handle: user.handle,
-      avatar: user.avatarUrl,
+      avatar: user.image,
       state: btoa(JSON.stringify(request)),
     }),
   );
 });
 
-/** Allow or cancel. Nothing is written until somebody presses a button. */
+/** Allow or cancel. Nothing is saved until a button is pressed. */
 app.post("/authorize", async (c) => {
   const user = c.get("user");
   if (!user) return c.redirect("/login");
@@ -268,17 +227,17 @@ app.post("/authorize", async (c) => {
     return c.redirect(url.toString());
   }
 
-  // The session the client will act through. Ordinary in every way — it renews itself
-  // while the client keeps using it, and dies with the account.
-  const session = await issueSession(db(c.env.DB), user.id);
+  // The session the client acts through. It renews with use and ends with the account or a password reset.
+  const { internalAdapter } = await authFor(c).$context;
+  const session = await internalAdapter.createSession(user.id);
 
   const { redirectTo } = await c.env.OAUTH_PROVIDER.completeAuthorization({
     request,
-    userId: String(user.id),
+    userId: user.id,
     metadata: { handle: user.handle },
     scope: request.scope ?? [],
-    // Read back on every tool call. The session token never reaches the client.
-    props: { userId: user.id, handle: user.handle, sid: session.id },
+    // Read back on every tool call. The client never sees the session token.
+    props: { userId: user.id, handle: user.handle, token: session.token },
   });
 
   return c.redirect(redirectTo);

@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 
-/**
- * Every block on a page opens the same way: a mark, its name in plain words, and room to
- * the right. No rule under it — the panels below carry their own edges, and a hairline
- * through every heading was one line of furniture per section for no work done.
- */
+/** A section heading: an icon, a name, and room on the right. */
 export function SectionHeading({
   title,
   icon,
@@ -54,9 +50,7 @@ export default function Section({
 }
 
 /**
- * What a heading hangs off its right end when the thing there *goes* somewhere: a word and
- * a rule under it. The outlined chip it replaced is the right object for "Edit" or "Mark
- * all", which do something to the page you are on, and the wrong one for leaving it.
+ * A heading's "see all" link: a word with an underline. Use a chip for actions instead.
  */
 export const SECTION_LINK =
   "font-mono text-[11px] whitespace-nowrap text-ink-3 underline decoration-line decoration-1 underline-offset-4 outline-none transition-[color,text-decoration-color] duration-150 ease-out hover:text-ink hover:decoration-ink-3 focus-visible:text-ink focus-visible:decoration-accent";

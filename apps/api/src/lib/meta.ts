@@ -41,7 +41,7 @@ const genresOf = (d: TmdbPayload) => (d.genres ?? []).map((g) => g.name);
 const keywordsOf = (kind: Kind, d: TmdbPayload) =>
   ((kind === "movie" ? d.keywords?.keywords : d.keywords?.results) ?? []).map((k) => k.name);
 
-/** Episodes with no runtime fall back to the season median, then the per-episode figure. */
+/** Episodes without a runtime use the season median, then the show's per-episode figure. */
 function seasonTotal(runs: (number | null | undefined)[], episodes: number, perEp: number | null) {
   const known = runs.filter((t): t is number => !!t).sort((a, b) => a - b);
   const median = known.length ? known[Math.floor(known.length / 2)] : perEp;
@@ -49,22 +49,28 @@ function seasonTotal(runs: (number | null | undefined)[], episodes: number, perE
   return runs.length ? runs.reduce<number>((sum, t) => sum + (t || median), 0) : median * episodes;
 }
 
-/** One call per season. A 20-season show is 21 subrequests, inside the 50 a request gets. */
+/** How many seasons to fetch at once. Fetching all at once got us rate-limited. */
+const SEASON_LANES = 4;
+
+/** One call per season: a 20-season show is 21 subrequests, under the 50 limit. */
 async function seasonsOf(apiKey: string, kind: Kind, id: string, d: TmdbPayload) {
   if (kind === "movie") return [];
   const perEp = d.episode_run_time?.[0] ?? null;
 
-  return Promise.all(
-    (d.seasons ?? []).map(async (s) => {
-      const episodes = s.episode_count ?? 0;
-      const detail = await fetchTmdb<TmdbSeason>(apiKey, `/tv/${id}/season/${s.season_number}?`);
-      const runs = (detail?.episodes ?? []).map((e) => e.runtime);
-      return { season: s.season_number, episodes, minutes: seasonTotal(runs, episodes, perEp) };
-    }),
-  );
+  const one = async (s: NonNullable<TmdbPayload["seasons"]>[number]) => {
+    const episodes = s.episode_count ?? 0;
+    const detail = await fetchTmdb<TmdbSeason>(apiKey, `/tv/${id}/season/${s.season_number}?`);
+    const runs = (detail?.episodes ?? []).map((e) => e.runtime);
+    return { season: s.season_number, episodes, minutes: seasonTotal(runs, episodes, perEp) };
+  };
+
+  const all = d.seasons ?? [];
+  const out: Awaited<ReturnType<typeof one>>[] = [];
+  for (let i = 0; i < all.length; i += SEASON_LANES)
+    out.push(...(await Promise.all(all.slice(i, i + SEASON_LANES).map(one))));
+  return out;
 }
 
-/** Fetch a title and replace its meta rows. */
 export async function ingestMeta(database: DB, apiKey: string, tmdbKey: string) {
   const parsed = parseKey(tmdbKey);
   if (!parsed) return null;

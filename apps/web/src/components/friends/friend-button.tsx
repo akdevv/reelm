@@ -1,18 +1,16 @@
 import { useState } from "react";
 import type { FriendState } from "@reelm/shared";
 import { LuCheck, LuClock, LuUserPlus, LuUserX } from "react-icons/lu";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 
 /**
- * The one control that moves a friendship, wherever it is shown — a profile, a search
- * result, a row on the friends page. It holds the state it was handed and then the state
- * the server hands back, so a list does not have to reload to look right.
- *
- * `declined` is a dead end on purpose: the request was answered, and only the person who
- * answered it can start another.
+ * The friendship control on profiles, search results and the friends page. Holds the
+ * server's latest state, so lists don't need a reload. `declined` is final: only the
+ * person who declined can ask again.
  */
 export default function FriendButton({
   handle,
@@ -30,14 +28,14 @@ export default function FriendButton({
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
-  // The prop wins when the page reloads the list under us.
+  // The prop wins when the page reloads the list.
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
     setCurrent(state);
   }
 
-  const run = async (write: () => Promise<{ state: FriendState }>) => {
+  const run = async (write: () => Promise<{ state: FriendState }>, done?: string) => {
     if (busy) return;
     setBusy(true);
     setFailed(null);
@@ -45,6 +43,7 @@ export default function FriendButton({
       const { state: next } = await write();
       setCurrent(next);
       onChange?.(next);
+      if (done) toast.success(done);
     } catch (cause) {
       setFailed(cause instanceof Error ? cause.message : "that didn't go through");
     } finally {
@@ -59,7 +58,7 @@ export default function FriendButton({
           <Button
             size={size}
             disabled={busy}
-            onClick={() => void run(() => api.friends.add(handle))}
+            onClick={() => void run(() => api.friends.add(handle), "Request sent")}
           >
             <LuUserPlus size={13} aria-hidden="true" />
             Add friend
@@ -85,7 +84,12 @@ export default function FriendButton({
             <Button
               size={size}
               disabled={busy}
-              onClick={() => void run(() => api.friends.respond(handle, "accepted"))}
+              onClick={() =>
+                void run(
+                  () => api.friends.respond(handle, "accepted"),
+                  `You and @${handle} are friends`,
+                )
+              }
             >
               <LuCheck size={13} aria-hidden="true" />
               Accept
@@ -139,7 +143,7 @@ export default function FriendButton({
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          void run(() => api.friends.remove(handle));
+          void run(() => api.friends.remove(handle), `Unfriended @${handle}`);
         }}
       />
     </span>

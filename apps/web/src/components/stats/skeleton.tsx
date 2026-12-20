@@ -1,17 +1,16 @@
 import Skeleton from "@/components/ui/skeleton";
 
-/** The shape the numbers land in, at a glance's worth of detail. */
 export default function StatsSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading your numbers">
-      <div className="grid items-end gap-x-10 gap-y-8 py-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid items-end gap-x-10 gap-y-8 pb-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div>
           <Skeleton className="h-2.5 w-24" />
           <Skeleton className="mt-5 h-24 w-72 max-w-full" />
           <Skeleton className="mt-5 h-3 w-64 max-w-full" />
         </div>
         <div>
-          <Skeleton className="h-2 w-full rounded-full" />
+          <Skeleton className="h-2.5 w-full rounded-full" />
           <Skeleton className="mt-4 h-3 w-48" />
         </div>
       </div>

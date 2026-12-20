@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { addUser, api, get, json, post, seed, stubTmdb } from "./helpers";
 
-/** The signed-in "tester", and Ada with her own session. */
+/** The signed-in "tester", plus Ada with her own session. */
 const withAda = async () => {
   await seed(
     [],
@@ -18,7 +18,7 @@ const withAda = async () => {
 const asAda = (path: string, init?: RequestInit) =>
   SELF.fetch(`http://test${path}`, {
     ...init,
-    headers: { cookie: "sid=ada-session", ...init?.headers },
+    headers: { authorization: "Bearer ada-session", ...init?.headers },
   });
 
 const adaJson = async <T = any>(path: string, init?: RequestInit) =>
@@ -73,7 +73,7 @@ describe("lists", () => {
     expect((await addTitle(list.id, "movie:551")).status).toBe(502);
     expect(calls).toContain("/movie/551");
 
-    // The seeded meta row is already there, so a second add costs no TMDB call.
+    // The meta row exists, so no TMDB call.
     const before = calls.length;
     await addTitle(list.id, "movie:550");
     expect(calls.length).toBe(before);
@@ -145,7 +145,6 @@ describe("who can see a list", () => {
     const list = await makeList({ name: "Shared", visibility: "friends" });
     await addTitle(list.id);
 
-    // A stranger sees neither the list nor the archive it hangs off.
     expect((await asAda(`/api/lists/${list.id}`)).status).toBe(404);
     expect((await asAda("/api/lists?user=tester")).status).toBe(404);
 
@@ -180,7 +179,7 @@ describe("collaborating", () => {
     await addTitle(list.id, "movie:550");
     await asAda(`/api/lists/${list.id}/entries`, postBody({ tmdbKey: "movie:680" }));
 
-    // Ada added movie:680; tester's movie:550 is not hers to remove.
+    // Ada added movie:680; she can't remove tester's movie:550.
     expect(
       (await asAda(`/api/lists/${list.id}/entries/movie:550`, { method: "DELETE" })).status,
     ).toBe(404);
@@ -188,7 +187,6 @@ describe("collaborating", () => {
       (await asAda(`/api/lists/${list.id}/entries/movie:680`, { method: "DELETE" })).status,
     ).toBe(200);
 
-    // The owner may remove anything left, whoever put it there.
     expect(
       (await api(`/api/lists/${list.id}/entries/movie:550`, { method: "DELETE" })).status,
     ).toBe(200);
@@ -196,7 +194,6 @@ describe("collaborating", () => {
   });
 });
 
-/** POST/PATCH plumbing, so the assertions above stay one line each. */
 function postBody(body: unknown, method = "POST"): RequestInit {
   return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }

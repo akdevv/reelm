@@ -1,12 +1,8 @@
 import type { MetaSeason } from "@reelm/shared";
 
 /**
- * The run, as one ruled bar broken at the season joins. Each segment is as wide as its
- * season is long and fills by the fraction watched, so a six-episode season and a
- * ninety-episode one both draw something legible — the per-episode cells this replaced
- * were finger-wide on a short show and sub-pixel on a long one.
- *
- * A plain bar could say 39%. This says which season you stopped in.
+ * Overall progress as one bar split at season boundaries. Each segment is sized by its
+ * episode count and fills by the share watched.
  */
 export default function ProgressStrip({
   seasons,

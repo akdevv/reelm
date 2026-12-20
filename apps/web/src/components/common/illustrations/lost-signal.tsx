@@ -1,4 +1,4 @@
-/** The dish is still pointed and still transmitting; the signal is what gave out. */
+/** The dish still transmits; the signal is what gave out. */
 export default function LostSignal() {
   return (
     <svg
@@ -7,7 +7,12 @@ export default function LostSignal() {
       role="img"
       aria-label="A dish antenna transmitting, its outermost wave broken into three pieces"
     >
-      {/* Mast and foot stay upright; only the dish tilts */}
+      <defs>
+        <linearGradient id="dish-shade" x2="0" y2="1">
+          <stop stopColor="var(--color-line)" />
+          <stop offset="1" stopColor="var(--color-raised)" />
+        </linearGradient>
+      </defs>
       <g
         fill="var(--color-raised)"
         stroke="var(--color-ink-3)"
@@ -19,19 +24,16 @@ export default function LostSignal() {
         <rect x="51.9" y="113" width="31.5" height="7" rx="3.5" />
       </g>
 
-      {/* One tilt for the dish and everything it aims: bowl, boom, waves */}
-      <g transform="translate(66 78) rotate(55)">
-        {/* Bowl is a circular segment: arc for the face, chord across the mouth */}
+      <g transform="translate(69 78) rotate(49)">
         <path
-          d="M-38-22A46.1 46.1 0 0 0 38-22Z"
-          fill="var(--color-raised)"
+          d="M-40-23Q0 27 40-23Z"
+          fill="url(#dish-shade)"
           stroke="var(--color-ink-3)"
           strokeOpacity="0.6"
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
 
-        {/* One boom to the feed horn, nothing else to cross the mouth */}
         <path
           d="M0-2 0-40"
           fill="none"
@@ -40,9 +42,8 @@ export default function LostSignal() {
           strokeWidth="2"
           strokeLinecap="round"
         />
-        <circle cy="-42" r="3.6" fill="var(--color-accent)" />
+        <circle cy="-42" r="4.5" fill="var(--color-accent)" />
 
-        {/* Waves share one centre; the outer one leaves in pieces */}
         <g fill="none" strokeWidth="2.4" strokeLinecap="round">
           <path d="M-8-52.2A13 13 0 0 1 8-52.2" stroke="var(--color-ink-2)" />
           <path
@@ -51,7 +52,7 @@ export default function LostSignal() {
             strokeOpacity="0.5"
           />
           <g
-            stroke="var(--color-danger)"
+            stroke="var(--color-accent)"
             className="animate-[signal-drop_3s_var(--ease-soft)_infinite] motion-reduce:animate-none"
           >
             <path d="M-21.5-69.6A35 35 0 0 1-12-74.9" />
@@ -61,7 +62,6 @@ export default function LostSignal() {
         </g>
       </g>
 
-      {/* Pivot last, so it caps the joint between mast and bowl */}
       <circle
         cx="67.6"
         cy="76.9"

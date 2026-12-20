@@ -13,144 +13,121 @@ import {
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
-// Accounts. Personal data hangs off these.
+// Better Auth's tables. Property names are what Better Auth expects; columns stay snake_case.
+// Its dates are Date objects, so these use timestamp_ms while archive tables use ISO text.
+const stamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+
 export const users = sqliteTable("user", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  /**
-   * The GitHub account, or a `none:` placeholder for an account that has never had one.
-   *
-   * A placeholder rather than NULL because the column was born NOT NULL, and SQLite can
-   * only drop that by rebuilding the table. On D1 a rebuild of `user` is not safe: the
-   * DROP fires every ON DELETE CASCADE that points at it, and D1 offers no way to switch
-   * foreign keys off, so it would empty every archive on the way. `hasGithub` is the
-   * only question code should ask of it.
-   */
-  githubId: text("github_id").notNull().unique(),
-  /** Google's `sub`. Stable for the life of the Google account, unlike its email. */
-  googleId: text("google_id").unique(),
-  /** Seeded from the GitHub login. What a profile URL and, later, a friend search reads. */
-  handle: text("handle").notNull().unique(),
-  name: text("name"),
-  /** GitHub hides it by default, so this is often null. Nothing depends on it. */
-  email: text("email"),
-  /**
-   * Whether somebody proved they own `email`. True for what GitHub and Google hand over,
-   * false for an address typed into the sign-up form. Only a verified address may join
-   * a new sign-in to an existing account — otherwise anyone could register your email
-   * with a password first and be waiting inside when you arrive with Google.
-   */
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
-  avatarUrl: text("avatar_url"),
-  createdAt: text("created_at").notNull().default(now),
+  image: text("image"),
+  /** Ours, not Better Auth's. Used in profile URLs and friend search. */
+  handle: text("handle").notNull().unique(),
+  createdAt: stamp("created_at").notNull(),
+  updatedAt: stamp("updated_at").notNull(),
 });
 
-/** Opaque id in the cookie, the row is the truth — so a logout can revoke it. */
 export const sessions = sqliteTable(
   "session",
   {
     id: text("id").primaryKey(),
-    userId: integer("user_id")
+    token: text("token").notNull().unique(),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    expiresAt: text("expires_at").notNull(),
-    createdAt: text("created_at").notNull().default(now),
+    expiresAt: stamp("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: stamp("created_at").notNull(),
+    updatedAt: stamp("updated_at").notNull(),
   },
   (table) => [index("session_user_idx").on(table.userId)],
 );
 
 /**
- * Email and password, for an account that has one. Its own table so `user` stays the
- * same shape whichever way somebody signs in, and so the hash never rides along on the
- * `select().from(users)` every request makes.
- *
- * `email` is the login and is unique here even though `user.email` is not: two GitHub
- * accounts can share a public address, but two passwords cannot share a login.
+ * One row per sign-in method: `credential` holds the password hash, `google` the Google account.
  */
-export const passwords = sqliteTable("password", {
-  userId: integer("user_id")
-    .primaryKey()
-    .references(() => users.id, { onDelete: "cascade" }),
-  /** Trimmed and lowercased on the way in. Compared exactly. */
-  email: text("email").notNull().unique(),
-  /** `pbkdf2-sha256$<iterations>$<salt>$<hash>`, so the cost can rise without a migration. */
-  hash: text("hash").notNull(),
-  createdAt: text("created_at").notNull().default(now),
-  updatedAt: text("updated_at").notNull().default(now),
-});
-
-/**
- * One-time links sent by email: resetting a password, proving an address. Only the
- * SHA-256 of the token is kept, the way sessions are, so a leaked table opens nothing.
- * Used means deleted.
- */
-export const emailTokens = sqliteTable(
-  "email_token",
+export const accounts = sqliteTable(
+  "account",
   {
-    tokenHash: text("token_hash").primaryKey(),
-    userId: integer("user_id")
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    purpose: text("purpose", { enum: ["reset", "verify"] }).notNull(),
-    /** The address the link was sent to. Verifying proves this one, not whatever is current. */
-    email: text("email").notNull(),
-    expiresAt: text("expires_at").notNull(),
-    createdAt: text("created_at").notNull().default(now),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: stamp("access_token_expires_at"),
+    refreshTokenExpiresAt: stamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: stamp("created_at").notNull(),
+    updatedAt: stamp("updated_at").notNull(),
   },
-  (table) => [index("email_token_user_idx").on(table.userId)],
+  (table) => [index("account_user_idx").on(table.userId)],
 );
 
-/**
- * Failed password attempts, counted per address and per IP in a fixed window. In D1
- * rather than KV so there is no second store to provision for a self-hosted copy.
- */
-export const authThrottle = sqliteTable("auth_throttle", {
-  key: text("key").primaryKey(),
+/** Email link tokens: confirming an address, resetting a password. */
+export const verifications = sqliteTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: stamp("expires_at").notNull(),
+    createdAt: stamp("created_at").notNull(),
+    updatedAt: stamp("updated_at").notNull(),
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+/** In D1 because Workers don't share memory. */
+export const rateLimits = sqliteTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
   count: integer("count").notNull(),
-  windowStart: text("window_start").notNull(),
+  lastRequest: integer("last_request").notNull(),
 });
 
 /**
- * One row per pair, not one per direction: a friendship is a single fact, and two rows
- * can disagree — D1 has no transaction to keep them honest. The pair is stored ordered,
- * `userA` always the lower id, so (3,7) and (7,3) are the same row and the primary key
- * rejects a duplicate or a crossing request on its own.
- *
- * `requestedBy` is the whole direction: pending + you sent it is outgoing, pending +
- * they sent it is incoming.
+ * One row per friendship, stored with `userA` < `userB`, so the primary key blocks duplicates.
+ * `requestedBy` gives the direction: incoming or outgoing while pending.
  */
 export const friendships = sqliteTable(
   "friendship",
   {
-    userA: integer("user_a")
+    userA: text("user_a")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    userB: integer("user_b")
+    userB: text("user_b")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     status: text("status", { enum: FRIEND_STATUSES }).notNull().default("pending"),
-    requestedBy: integer("requested_by")
+    requestedBy: text("requested_by")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     createdAt: text("created_at").notNull().default(now),
-    /** When it was accepted or declined. Null while it is still pending. */
+    /** Null while pending. */
     respondedAt: text("responded_at"),
   },
   (table) => [
     primaryKey({ columns: [table.userA, table.userB] }),
-    // The ordering is what makes the pair unique. Enforced here so a bad insert can't
-    // quietly create the mirror row.
     check("friendship_ordered_pair", sql`${table.userA} < ${table.userB}`),
-    // The primary key already covers userA; the other side needs its own.
+    // The primary key covers userA; userB needs its own index.
     index("friendship_user_b_idx").on(table.userB),
   ],
 );
 
-// Personal data. Never regenerable.
+// User data. Can't be regenerated.
 export const items = sqliteTable(
   "item",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     tmdbKey: text("tmdb_key"),
@@ -165,7 +142,7 @@ export const items = sqliteTable(
     updatedAt: text("updated_at").notNull().default(now),
   },
   (table) => [
-    // Per user, not global: two people must be able to archive the same film.
+    // Per user, so two people can archive the same film.
     unique("item_user_tmdb_key_unq").on(table.userId, table.tmdbKey),
     index("item_user_added_idx").on(table.userId, table.addedAt),
   ],
@@ -214,10 +191,10 @@ export const meta = sqliteTable("meta", {
   director: text("director"),
   imdbId: text("imdb_id"),
   tmdbStatus: text("tmdb_status"),
-  /** The newest episode that has aired. "Caught up" means you have seen this one. */
+  /** The latest aired episode. "Caught up" means you've seen it. */
   lastAiredSeason: integer("last_aired_season"),
   lastAiredEpisode: integer("last_aired_episode"),
-  /** The next one TMDB has scheduled, when it has. Kept fresh by the cron in index.ts. */
+  /** Kept fresh by the cron in index.ts. */
   nextAirDate: text("next_air_date"),
   nextAirSeason: integer("next_air_season"),
   nextAirEpisode: integer("next_air_episode"),
@@ -260,24 +237,20 @@ export const metaSeasons = sqliteTable(
 );
 
 /**
- * A list somebody makes by hand. Personal half — nothing here is refetchable.
- *
- * `open` is the whole collaboration model: it lets your accepted friends add to the
- * list, and nothing else. A per-list crew would need its own membership table and a
- * second invite flow, which is the friends feature again for a smaller prize.
+ * A hand-made list. `open` lets accepted friends add to it; that's the whole collaboration model.
  */
 export const lists = sqliteTable(
   "list",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     note: text("note"),
-    /** `friends` means every accepted friend can read it. There is no public yet. */
+    /** `friends`: every accepted friend can read it. */
     visibility: text("visibility", { enum: LIST_VISIBILITIES }).notNull().default("private"),
-    /** Friends may add titles. Only the owner can ever rename or delete. */
+    /** Friends may add titles. Only the owner can rename or delete. */
     open: integer("open", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull().default(now),
     updatedAt: text("updated_at").notNull().default(now),
@@ -286,12 +259,8 @@ export const lists = sqliteTable(
 );
 
 /**
- * A list points at `tmdb_key`, not at an `item`: a list is read by more than one account
- * and item ids are per-user, so a friend's entry has to resolve on your side too. It also
- * means a list can hold a title nobody has archived yet.
- *
- * `addedBy` is what lets a collaborator take back their own addition without being able
- * to touch anybody else's.
+ * Entries point at `tmdb_key`, not an item: item ids are per user, and lists are shared.
+ * `addedBy` lets a friend remove only their own additions.
  */
 export const listEntries = sqliteTable(
   "list_entry",
@@ -300,11 +269,58 @@ export const listEntries = sqliteTable(
       .notNull()
       .references(() => lists.id, { onDelete: "cascade" }),
     tmdbKey: text("tmdb_key").notNull(),
-    addedBy: integer("added_by")
+    addedBy: text("added_by")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     addedAt: text("added_at").notNull().default(now),
   },
-  // The key is the pair, so adding a title twice is not two rows.
+  // Keyed on the pair, so a title can't be added twice.
   (table) => [primaryKey({ columns: [table.listId, table.tmdbKey] })],
+);
+
+const IMPORT_PHASES = ["rows", "art", "done", "failed"] as const;
+
+/**
+ * A server-side import, one per account. `tick` in lib/import.ts works through it in batches.
+ * `hash` (sha-256 of the file) lets the same upload resume from `cursor`.
+ * `leaseUntil` stops two drivers (a tab and the cron) running the same batch.
+ */
+export const importJobs = sqliteTable("import_job", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(),
+  phase: text("phase", { enum: IMPORT_PHASES }).notNull().default("rows"),
+  total: integer("total").notNull(),
+  /** Rows already written. */
+  cursor: integer("cursor").notNull().default(0),
+  created: integer("created").notNull().default(0),
+  updated: integer("updated").notNull().default(0),
+  watches: integer("watches").notNull().default(0),
+  skipped: text("skipped").notNull().default("[]"),
+  artQueue: text("art_queue").notNull().default("[]"),
+  artTotal: integer("art_total").notNull().default(0),
+  artDone: integer("art_done").notNull().default(0),
+  artFailed: integer("art_failed").notNull().default(0),
+  /** Ticks in a row that threw. The job stops at five. */
+  failures: integer("failures").notNull().default(0),
+  error: text("error"),
+  leaseUntil: integer("lease_until").notNull().default(0),
+  createdAt: text("created_at").notNull().default(now),
+  updatedAt: text("updated_at").notNull().default(now),
+});
+
+/** The uploaded file in slices of `IMPORT_SLICE` rows. Deleted once written. */
+export const importChunks = sqliteTable(
+  "import_chunk",
+  {
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => importJobs.id, { onDelete: "cascade" }),
+    n: integer("n").notNull(),
+    data: text("data").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.n] })],
 );

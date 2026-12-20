@@ -14,7 +14,7 @@ const app = new Hono<App>();
 
 const num = (v: string | undefined) => (v === undefined || v === "" ? null : Number(v));
 
-/** Number.isInteger doesn't narrow types. */
+/** Number.isInteger doesn't narrow the type. */
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
 app.get("/", async (c) =>
@@ -29,7 +29,7 @@ app.get("/", async (c) =>
   ),
 );
 
-/** A film or one episode. Repeats are rewatches, so no dedupe. */
+/** Log a film or an episode. Repeats are rewatches, so no dedupe. */
 app.post("/", async (c) => {
   const body = await c.req.json().catch(() => null);
   const { itemId, season, episode, note } = (body ?? {}) as WatchInput;
@@ -59,7 +59,7 @@ app.post("/", async (c) => {
   return c.json(row, 201);
 });
 
-/** Date one watch after the fact, or clear its date. The only thing about it you can change. */
+/** Set or clear one watch's date. */
 app.patch("/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isInteger(id)) return c.json({ error: "bad id" }, 400);
@@ -84,7 +84,7 @@ app.patch("/:id", async (c) => {
   return c.json(row);
 });
 
-/** Drops every row for the episode, rewatches included. */
+/** Deletes every watch of the episode, rewatches included. */
 app.delete("/", async (c) => {
   const itemId = num(c.req.query("itemId"));
   const season = num(c.req.query("season"));
@@ -156,7 +156,7 @@ app.post("/season", async (c) => {
   const missing = Array.from({ length: meta.episodes }, (_, i) => i + 1).filter(
     (episode) => !already.has(episode),
   );
-  // Four bound values a row now: item, season, episode and the day.
+  // Four bound values per row: item, season, episode, day.
   for (const batch of chunked(missing, 4)) {
     await database
       .insert(watches)

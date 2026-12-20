@@ -6,7 +6,7 @@ import Skeleton from "@/components/ui/skeleton";
 import { runtime } from "@/lib/item";
 import type { TmdbSeason } from "@/lib/tmdb";
 
-/** One season: a row that opens, a count, and the chip that finishes it. */
+/** One season: a row that opens, a count, and a chip to mark it all. */
 export default function SeasonRow({
   season,
   data,
@@ -22,12 +22,12 @@ export default function SeasonRow({
   onMarkEpisode,
 }: {
   season: MetaSeason;
-  /** TMDB's episode list, once the row has been opened and the fetch has landed. */
+  /** TMDB's episode list, once opened and loaded. */
   data: TmdbSeason | undefined;
   done: number;
   expanded: boolean;
   busy: boolean;
-  /** Somebody else's progress: readable, not tickable. */
+  /** Someone else's progress: read-only. */
   readOnly?: boolean;
   isOn: (episode: number) => boolean;
   dayOf: (episode: number) => string | null;
@@ -42,8 +42,7 @@ export default function SeasonRow({
   return (
     <li className="group/season border-t border-line-soft">
       <div className="flex items-center gap-3 py-2.5 max-sm:gap-2">
-        {/* Opening a season and finishing one are different intentions, so they are
-            different targets — the row opens, the chip on the end commits. */}
+        {/* The row opens; the chip at the end marks the whole season. */}
         <button
           type="button"
           aria-expanded={expanded}
@@ -67,7 +66,7 @@ export default function SeasonRow({
             >
               {label}
             </span>
-            {/* What a season actually costs you, which no episode count says. */}
+            {/* Total runtime of the season. */}
             <span className="mt-0.5 block truncate font-mono text-[10.5px] text-ink-3">
               {season.episodes} episodes
               {season.minutes ? ` · ${runtime(season.minutes)}` : ""}
@@ -75,16 +74,12 @@ export default function SeasonRow({
           </span>
         </button>
 
-        {/* Just the count. The strip at the top of the section already draws every
-            season's bar, side by side and to scale — a second bar per row was the same
-            picture again, smaller and out of scale with itself. */}
         <span className="w-9 flex-none text-right font-mono text-[11px] tabular-nums text-ink-3">
           {done}
           <span className="text-ink-3/45">/{season.episodes}</span>
         </span>
 
-        {/* Marking a whole season is the rare thing you do here, so it waits until you are
-            on the row — the same way an episode's own tick does. */}
+        {/* Shown on hover, like an episode's own tick. */}
         {!readOnly && (
           <button
             type="button"

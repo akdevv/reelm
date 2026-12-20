@@ -5,12 +5,10 @@ import { proxy, toResults, ttl, type TmdbSearchPage } from "@/lib/tmdb";
 
 const app = new Hono<App>();
 
-// Every TMDB call spends the app's one API key, so this is the one to protect.
+// Every call spends the app's one TMDB key.
 app.use("*", rateLimit("SEARCH_LIMIT"));
 
-// watch/providers rides along rather than costing a second round trip. TMDB's terms
-// require the JustWatch link that comes with it to be shown wherever it is — the title
-// page does, in `where-to-watch.tsx`.
+// watch/providers comes in the same request. TMDB's terms require showing its JustWatch credit (where-to-watch.tsx).
 const APPEND = "?append_to_response=credits,videos,external_ids,watch/providers";
 const numeric = (s: string) => /^\d+$/.test(s);
 
@@ -22,7 +20,7 @@ app.get("/search", async (c) => {
   const page = c.req.query("page") ?? "1";
   if (!numeric(page)) return c.json({ error: "bad page" }, 400);
 
-  // multi covers films and shows. People come back too, filtered in toResults.
+  // multi returns films, shows and people; toResults drops people.
   const path = `/search/multi?query=${encodeURIComponent(q)}&include_adult=false&page=${page}`;
   return proxy<TmdbSearchPage>(c, path, ttl.search, toResults);
 });

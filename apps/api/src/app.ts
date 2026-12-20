@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 
-import auth from "@/routes/auth";
+import account from "@/routes/account";
 import connections from "@/routes/connections";
 import data from "@/routes/data";
 import friends from "@/routes/friends";
+import imports from "@/routes/imports";
 import items from "@/routes/items";
 import lists from "@/routes/lists";
 import meta from "@/routes/meta";
@@ -16,27 +17,54 @@ import oauth from "@/routes/oauth";
 import errors from "@/routes/errors";
 import { onError } from "@/lib/errors";
 import { archiveOwner } from "@/lib/owner";
-import { requireUser, session, type App } from "@/lib/session";
+import { rateLimit } from "@/lib/limit";
+import { authFor, requireUser, session, type App } from "@/lib/session";
+import { mailEnabled } from "@/lib/mail";
+import { importLocked } from "@/lib/import";
+import { db } from "@/db";
+import { viewer } from "@/lib/owner";
 
 const app = new Hono<App>();
 
 app.onError(onError);
 
-/** Open to signed-out visitors: auth itself, and error reports from any page. */
-const open = (path: string) => path.startsWith("/api/auth") || path.startsWith("/api/errors");
+const isAuth = (path: string) => path.startsWith("/api/auth/");
 
-// Resolves the cookie for every API route, including the open ones — /api/auth/me has
-// to be able to answer "nobody" rather than 401.
-//
-// And for the consent screen, which is not under /api but is the one page whose whole
-// job is knowing who you are. Without this it reads every visitor as signed out and
-// sends them to GitHub, which sends them back here, forever.
+/** Open to signed-out visitors: auth, the login page's config, and error reports. */
+const open = (path: string) =>
+  isAuth(path) || path === "/api/config" || path.startsWith("/api/errors");
+
+// These cost money or mailbox space, so Cloudflare's limiter runs before Better Auth's own limits.
+for (const path of ["/sign-up/email", "/request-password-reset", "/send-verification-email"])
+  app.post(`/api/auth${path}`, rateLimit("AUTH_LIMIT"));
+
+// Better Auth handles these before the session middleware, which could clear a fresh sign-in cookie.
+app.on(["GET", "POST"], "/api/auth/*", (c) => authFor(c).handler(c.req.raw));
+
+// Resolves the session for every other API route.
+// Also for the consent screen, or it sees everyone as signed out and loops through login.
 app.use("/api/*", session);
 app.use("/oauth/*", session);
 app.use("/api/*", (c, next) => (open(c.req.path) ? next() : requireUser(c, next)));
-// Reads may name a friend's archive with ?user=<handle>. Resolved once, here, so no
-// route has to ask the question and none of them can forget to.
+// Resolves `?user=<handle>` once here, so no route can forget to check it.
 app.use("/api/*", (c, next) => (open(c.req.path) ? next() : archiveOwner(c, next)));
+
+// No writes while an import runs: they'd collide with its batches. Reads continue. Covers MCP tools too.
+const writes = ["/api/items", "/api/items/*", "/api/watch", "/api/watch/*", "/api/import"];
+for (const path of writes)
+  app.on(["POST", "PATCH", "PUT", "DELETE"], path, async (c, next) => {
+    if (await importLocked(db(c.env.DB), viewer(c).id))
+      return c.json({ error: "An import is running. Editing is paused until it finishes." }, 423);
+    await next();
+  });
+
+/** Which features are on, so the login page only offers what works. */
+app.get("/api/config", (c) =>
+  c.json({
+    google: !!c.env.GOOGLE_CLIENT_ID && !!c.env.GOOGLE_CLIENT_SECRET,
+    mail: mailEnabled(c.env),
+  }),
+);
 
 app.get("/", (c) =>
   c.json({
@@ -50,11 +78,9 @@ app.get("/health", async (c) => {
   return c.json({ status: "ok" });
 });
 
-// The consent screen an MCP client sends people to. Outside /api because it is a page a
-// person looks at, not an endpoint, and so outside the session guard above — arriving
-// signed out is the normal case, not an error.
+// The MCP consent screen. Outside /api and the session guard: arriving signed out is normal.
 app.route("/oauth", oauth);
-app.route("/api/auth", auth);
+app.route("/api/account", account);
 app.route("/api/errors", errors);
 app.route("/api/connections", connections);
 app.route("/api/items", items);
@@ -66,6 +92,7 @@ app.route("/api/reccs", reccs);
 app.route("/api/users", users);
 app.route("/api/friends", friends);
 app.route("/api/lists", lists);
+app.route("/api/imports", imports);
 app.route("/api", data);
 
 export default app;

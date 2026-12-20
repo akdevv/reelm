@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    // 13rem = page pt-6 + navbar h-14 + its mb-12 + page pb-20, so this fills
-    // whatever height is left and centres in it.
+    // 13rem = page pt-6 + navbar h-14 + its mb-12 + page pb-20, so this fills the rest of
+    // the height.
     <section className="flex min-h-[calc(100dvh-13rem)] flex-col items-center justify-center py-8 text-center">
       <Totem />
 

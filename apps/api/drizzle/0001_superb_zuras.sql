@@ -1,1 +1,0 @@
-ALTER TABLE `meta` ADD `overview` text;

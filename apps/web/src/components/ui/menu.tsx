@@ -10,15 +10,10 @@ const ITEM =
   "flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-2 py-2 text-[13px] outline-none transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-50";
 
 const PLAIN = "text-ink-2 hover:bg-raised hover:text-ink focus-visible:bg-raised";
-/** Danger items are the only ones that carry colour. */
+/** Only danger items are coloured. */
 const DANGER = "text-ink-2 hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10";
 
-/**
- * The overflow menu.
- *
- * What goes in one: the things you do to the page you are on, but rarely. A button that
- * earns its own place on screen should have one; everything else belongs here.
- */
+/** The overflow menu, for page actions that don't need their own button. */
 export default function Menu({
   label,
   children,
@@ -30,7 +25,7 @@ export default function Menu({
   children: ReactNode;
   align?: "left" | "right";
   className?: string;
-  /** Sizing, where a bar wants the trigger to match the controls beside it. */
+  /** Trigger sizing, to match neighbouring controls. */
   triggerClassName?: string;
 }) {
   return (
@@ -46,7 +41,7 @@ export default function Menu({
   );
 }
 
-/** One row. `href` makes it a link — somewhere to go, or a download. */
+/** One row. `href` makes it a link or a download. */
 export function MenuItem({
   icon,
   hint,
@@ -58,7 +53,7 @@ export function MenuItem({
   children,
 }: {
   icon?: ReactNode;
-  /** The mono aside on the right end: "lossless", "json · csv". */
+  /** A mono note on the right: "lossless", "json · csv". */
   hint?: string;
   danger?: boolean;
   href?: string;
@@ -91,14 +86,7 @@ export function MenuItem({
   );
 }
 
-/** Names a group of items — "Export", "Import". */
-export function MenuLabel({ children }: { children: ReactNode }) {
-  return (
-    <p className="px-2 pt-1 pb-1 text-[10px] tracking-[0.09em] text-ink-3 uppercase">{children}</p>
-  );
-}
-
-/** A rule between groups — a destructive item should never sit flush. */
+/** A rule between groups, so a destructive item never sits flush. */
 export function MenuRule() {
   return <hr className="mx-1 my-1.5 border-line-soft" />;
 }

@@ -5,9 +5,8 @@ export const STATUSES = ["watchlist", "watching", "watched", "dropped"] as const
 export const SORTS = ["added", "score", "year", "title"] as const;
 export const LIKED_FILTERS = ["true", "false", "none"] as const;
 export const FRIEND_STATUSES = ["pending", "accepted", "declined"] as const;
-/** How a pair stands from one side of it. Derived from a row, never stored. */
+/** How a pair stands from one side. Worked out from the row, never stored. */
 export const FRIEND_STATES = ["none", "friends", "incoming", "outgoing", "declined"] as const;
-/** A list is yours alone, or open to everyone who has accepted you. No public yet. */
 export const LIST_VISIBILITIES = ["private", "friends"] as const;
 
 export type ItemType = (typeof ITEM_TYPES)[number];
@@ -33,45 +32,37 @@ export interface ApiError {
 // Table rows. src/contract.ts fails the build if these drift from the schema.
 
 export interface User {
-  id: number;
-  githubId: string;
-  googleId: string | null;
-  handle: string;
-  name: string | null;
-  email: string | null;
+  id: string;
+  name: string;
+  email: string;
   emailVerified: boolean;
-  avatarUrl: string | null;
-  createdAt: string;
+  image: string | null;
+  handle: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-/**
- * One row per pair, `userA` always the lower id. `requestedBy` carries the direction,
- * so pending means incoming or outgoing depending on which side is reading it.
- */
+/** One row per pair, `userA` the lower id. `requestedBy` gives the direction. */
 export interface Friendship {
-  userA: number;
-  userB: number;
+  userA: string;
+  userB: string;
   status: FriendStatus;
-  requestedBy: number;
+  requestedBy: string;
   createdAt: string;
   respondedAt: string | null;
 }
 
-/**
- * GET /api/auth/methods. The ways the signed-in account can get back in, so Settings can
- * offer to add one and refuse to remove the last.
- */
-export interface SignInMethods {
-  github: boolean;
-  google: boolean;
-  /** The login address when a password is set. Yours, so it is safe to show you. */
-  password: { email: string; verified: boolean } | null;
+/** A user as the API returns them: never the email. */
+export interface PublicUser {
+  id: string;
+  handle: string;
+  /** Null when they never gave one. */
+  name: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
 }
 
-/** What the API hands the browser about a person — never githubId, never email. */
-export type PublicUser = Pick<User, "id" | "handle" | "name" | "avatarUrl" | "createdAt">;
-
-/** The three numbers a profile rail shows. Public — they say size, not taste. */
+/** Public: size, not taste. */
 export interface ProfileTotals {
   items: number;
   films: number;
@@ -80,36 +71,32 @@ export interface ProfileTotals {
   minutes: number;
 }
 
-/** A person as they appear in a search result or a friends list. */
 export interface UserCard extends PublicUser {
   state: FriendState;
 }
 
-/** GET /api/users/:handle. Public to anyone signed in, friend or not. */
+/** GET /api/users/:handle. Visible to anyone signed in. */
 export interface UserProfile extends UserCard {
   totals: ProfileTotals;
 }
 
-/** One row of GET /api/friends/feed: what a friend filed, and who they are. */
+/** One row of GET /api/friends/feed. */
 export interface FeedEntry {
   user: PublicUser;
   item: ItemRow;
 }
 
-/** GET /api/friends. Three buckets, newest first. */
+/** GET /api/friends. Newest first. */
 export interface FriendLists {
   friends: PublicUser[];
   incoming: PublicUser[];
   outgoing: PublicUser[];
 }
 
-/**
- * A list of titles, made by hand. `open` lets accepted friends add to it; renaming and
- * deleting stay with the owner whatever it says.
- */
+/** `open` lets accepted friends add titles. Only the owner can rename or delete. */
 export interface List {
   id: number;
-  userId: number;
+  userId: string;
   name: string;
   note: string | null;
   visibility: ListVisibility;
@@ -118,23 +105,22 @@ export interface List {
   updatedAt: string;
 }
 
-/** A title in a list. Keyed by `tmdbKey`, because a list outlives any one archive. */
+/** Keyed by `tmdbKey`, since lists are shared across archives. */
 export interface ListEntry {
   listId: number;
   tmdbKey: string;
-  addedBy: number;
+  addedBy: string;
   addedAt: string;
 }
 
-/** One row of GET /api/lists: the list, who owns it, and enough art to draw a cover. */
+/** One row of GET /api/lists. */
 export interface ListRow extends List {
   owner: PublicUser;
   count: number;
-  /** Up to four poster paths, newest addition first. */
+  /** Up to four, newest first. */
   posters: (string | null)[];
 }
 
-/** A list entry as a page draws it — the title resolved out of `meta`. */
 export interface ListTitle {
   tmdbKey: string;
   type: ItemType;
@@ -143,11 +129,11 @@ export interface ListTitle {
   posterPath: string | null;
   addedBy: PublicUser | null;
   addedAt: string;
-  /** Your own archive row for this title, when you have one. Null when you don't. */
+  /** Your own item for this title, or null. */
   itemId: number | null;
 }
 
-/** GET /api/lists/:id. `canAdd` and `canEdit` are this viewer's, not the list's. */
+/** GET /api/lists/:id. `canAdd` and `canEdit` are for this viewer. */
 export interface ListDetail extends ListRow {
   titles: ListTitle[];
   canAdd: boolean;
@@ -164,7 +150,7 @@ export interface ListInput {
 
 export interface Item {
   id: number;
-  userId: number;
+  userId: string;
   tmdbKey: string | null;
   type: ItemType;
   title: string;
@@ -226,31 +212,24 @@ export interface ItemRow extends Item {
   tags: string[];
 }
 
-/**
- * One row of GET /api/items/watching: where you are in something you started.
- *
- * Specials (season 0) are trackable but never counted here — a show is not "1 of 27"
- * because somebody logged a Christmas episode.
- */
+/** One row of GET /api/items/watching. Specials (season 0) aren't counted. */
 export interface WatchingRow extends ItemRow {
-  /** Distinct episodes logged against known seasons. A film in progress is 0. */
+  /** Episodes watched in known seasons. 0 for a film. */
   watched: number;
-  /** Episodes the show is known to have. 0 when TMDB has no seasons for it. */
+  /** 0 when TMDB has no seasons. */
   total: number;
-  /** The first episode with nothing logged against it, or null for a film. */
+  /** Null for a film. */
   next: { season: number; episode: number } | null;
-  /** When you last logged an episode. Null when the row was set to watching by hand. */
+  /** Null when set to watching by hand. */
   lastAt: string | null;
   /**
-   * Where the show stands for you:
-   * - `ready`: aired episodes you haven't seen, and you've been at it lately.
-   * - `waiting`: you've seen everything that has aired. `nextAir` says when more comes.
-   * - `paused`: aired episodes waiting, but nothing logged for a month.
+   * - `ready`: unseen aired episodes, watched recently.
+   * - `waiting`: caught up; `nextAir` says when more comes.
+   * - `paused`: unseen aired episodes, nothing logged for a month.
    */
   state: WatchingState;
-  /** Aired episodes you haven't logged. What "3 new" counts. */
+  /** Unseen aired episodes ("3 new"). */
   available: number;
-  /** TMDB's next scheduled episode, when it has one. */
   nextAir: { date: string | null; season: number; episode: number } | null;
 }
 
@@ -279,10 +258,7 @@ export interface ItemInput {
   liked?: boolean | null;
   note?: string | null;
   tags?: unknown[];
-  /**
-   * A film's viewing day, `YYYY-MM-DD`, or null to forget it. Optional everywhere: a
-   * title with no date still counts, it just has no place on a calendar.
-   */
+  /** A film's watch date, `YYYY-MM-DD`, or null to clear it. */
   watchedOn?: string | null;
 }
 
@@ -296,27 +272,24 @@ export interface WatchInput {
   watched?: boolean;
 }
 
-/**
- * One app connected over MCP. Grants live in the OAuth provider's own store, not in D1,
- * so this is assembled from a grant and the client that holds it.
- */
+/** An app connected over MCP, built from a grant and its client. */
 export interface Connection {
   id: string;
   clientId: string;
-  /** The client's registered name, or a stand-in when it registered without one. */
+  /** Falls back to a placeholder when the client sent none. */
   name: string;
   logoUri: string | null;
   clientUri: string | null;
   connectedAt: string;
 }
 
-/** GET /api/export?format=json. Round-trips through POST /api/import. */
+/** GET /api/export?format=json. Re-importable through POST /api/import. */
 export interface ExportFile {
   exportedAt: string;
   items: ExportItem[];
 }
 
-/** id, userId and updatedAt are local bookkeeping; an import re-derives them. */
+/** Re-created on import. */
 export interface ExportItem extends Omit<Item, "id" | "userId" | "updatedAt"> {
   tags: string[];
   watches: Pick<Watch, "season" | "episode" | "watchedOn">[];
@@ -328,6 +301,34 @@ export interface ImportResult {
   updated: number;
   watches: number;
   skipped: { title: string; reason: string }[];
+}
+
+/**
+ * GET /api/imports/current. Editing is paused during `rows`; `art` fetches posters and runtimes.
+ */
+export interface ImportJob extends ImportResult {
+  id: number;
+  phase: "rows" | "art" | "done" | "failed";
+  total: number;
+  done: number;
+  art: { total: number; done: number; failed: number };
+  error: string | null;
+}
+
+/** GET /api/reccs/friends. */
+export interface FriendRecc extends SearchResult {
+  /** Friends who scored it 8+ or liked it. */
+  lovedBy: number;
+}
+
+/** GET /api/reccs/search: by mood ("crime thriller") or title ("like Up"). */
+export interface ReccSearch {
+  mode: "mood" | "like";
+  /** Mood search: the genres matched. */
+  matched: string[];
+  /** Title search: the title matched. */
+  seed: SearchResult | null;
+  titles: SearchResult[];
 }
 
 /** GET /api/stats. */
@@ -352,7 +353,7 @@ export interface Stats {
   topByMinutes: { id: number; title: string; minutes: number }[];
 }
 
-/** One row of GET /api/tmdb/search. Drops into POST /api/items unchanged. */
+/** One row of GET /api/tmdb/search, in the shape POST /api/items takes. */
 export interface SearchResult {
   tmdbKey: string;
   type: ItemType;
@@ -363,9 +364,7 @@ export interface SearchResult {
 }
 
 /**
- * One shelf of GET /api/reccs: titles you don't have, and the title of yours they came
- * from. `seed` is null on the fallback shelf, where nothing of yours was involved and
- * saying otherwise would be a lie.
+ * One shelf of GET /api/reccs. `seed` is the title of yours it came from; null on the fallback shelf.
  */
 export interface ReccRow {
   seed: { id: number; title: string } | null;

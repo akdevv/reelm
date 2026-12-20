@@ -5,9 +5,7 @@ import { overLimit } from "@/lib/limit";
 import type { App } from "@/lib/session";
 
 /**
- * Where the browser sends errors it caught: a render that threw, a promise nobody
- * handled. Open to signed-out visitors, because the landing page can break too, and
- * rate limited per address because it is open.
+ * Errors the browser caught. Open to signed-out visitors (the landing page can break too), so rate limited per IP.
  */
 const app = new Hono<App>();
 

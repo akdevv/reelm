@@ -2,7 +2,6 @@
   "name": "reelm",
   "version": "1.0.0",
   "description": "A private ledger for films and television, with an MCP server. Runs on one Cloudflare Worker.",
-  "main": "index.js",
   "private": true,
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
@@ -13,22 +12,23 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "pnpm -r --if-present test",
+    "test:e2e": "playwright test",
     "db:migrate": "wrangler d1 migrations apply DB --remote",
     "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "keywords": [],
   "author": "akdevv",
-  "license": "ISC",
+  "license": "MIT",
   "packageManager": "pnpm@10.27.0",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.8.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.3",
-    "globals": "^17.8.0",
-    "playwright": "^1.63.0",
-    "prettier": "^3.9.6",
-    "typescript-eslint": "^8.65.0",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0",
     "wrangler": "4.118.0"
   },
   "cloudflare": {
@@ -36,14 +36,11 @@
       "TMDB_API_KEY": {
         "description": "Required. A free API key (v3) from [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api). Every title, poster and air date comes from TMDB."
       },
-      "GITHUB_CLIENT_ID": {
-        "description": "Optional. From a [GitHub OAuth app](https://github.com/settings/developers) whose callback is `https://<your-worker>/api/auth/callback`. Leave out and the GitHub button is hidden."
-      },
-      "GITHUB_CLIENT_SECRET": {
-        "description": "Optional, with the GitHub client id."
+      "BETTER_AUTH_SECRET": {
+        "description": "Required. Signs session cookies. Any long random string, e.g. the output of `openssl rand -base64 32`."
       },
       "GOOGLE_CLIENT_ID": {
-        "description": "Optional. From a [Google OAuth client](https://console.cloud.google.com/apis/credentials) with the callback `https://<your-worker>/api/auth/google/callback`."
+        "description": "Optional. From a [Google OAuth client](https://console.cloud.google.com/apis/credentials) with the callback `https://<your-worker>/api/auth/callback/google`."
       },
       "GOOGLE_CLIENT_SECRET": {
         "description": "Optional, with the Google client id."

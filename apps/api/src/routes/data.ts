@@ -1,21 +1,12 @@
-import {
-  ITEM_TYPES,
-  STATUSES,
-  type ExportFile,
-  type ExportItem,
-  type ImportResult,
-  type ItemType,
-  type Status,
-  parseCsv,
-} from "@reelm/shared";
-import { and, eq } from "drizzle-orm";
+import type { ExportFile, ExportItem, ImportResult } from "@reelm/shared";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { db, type DB } from "@/db";
 import { viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
-import { chunked } from "@/lib/chunk";
 import { toCsv } from "@/lib/csv";
+import { importRows, parseFile } from "@/lib/import";
 import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { itemTags, items, meta, metaGenres, metaSeasons, watches } from "@/schema";
 
@@ -46,8 +37,8 @@ const groupBy = <T, K>(rows: T[], key: (row: T) => K) => {
   return out;
 };
 
-/** One archive, in five reads rather than a join per item. */
-async function loadAll(database: DB, userId: number) {
+/** The whole archive in five reads, not one join per item. */
+async function loadAll(database: DB, userId: string) {
   const [rows, tags, logged, genres, seasons] = await Promise.all([
     database
       .select({ item: items, meta })
@@ -87,7 +78,7 @@ app.get("/export", async (c) => {
   if (format !== "json" && format !== "csv")
     return c.json({ error: "format must be json|csv" }, 400);
 
-  // Your own archive only, friend or not: an export is a copy taken away, not a read.
+  // Always your own archive: exports never read a friend's.
   const { rows, tagsOf, watchesOf, genresOf, seasonsOf } = await loadAll(
     db(c.env.DB),
     viewer(c).id,
@@ -118,7 +109,7 @@ app.get("/export", async (c) => {
     });
   }
 
-  // CSV is a report, not a backup: per-episode history can't survive it.
+  // CSV is a summary, not a backup: it drops per-episode history.
   const table = rows.map(({ item, meta: m }) => {
     const logged = watchesOf.get(item.id) ?? [];
     const seen = seenBySeason(logged);
@@ -144,256 +135,18 @@ app.get("/export", async (c) => {
   });
 });
 
-// ── import ──────────────────────────────────────────────────────────────────
-
-const str = (v: unknown) => {
-  const s = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
-  return s || null;
-};
-
-const int = (v: unknown) => {
-  const s = str(v);
-  // Number(null) is 0, so an absent value must short-circuit or a film's null
-  // season comes back as season 0.
-  if (s === null) return null;
-  const n = Number(s);
-  return Number.isInteger(n) ? n : null;
-};
-
-const bool = (v: unknown) => {
-  if (typeof v === "boolean") return v;
-  const s = str(v)?.toLowerCase();
-  return s === "true" || s === "1" ? true : s === "false" || s === "0" ? false : null;
-};
-
-/** Tags arrive as an array (JSON) or pipe-joined (CSV). */
-const list = (v: unknown) =>
-  (Array.isArray(v) ? v.map(String) : (str(v)?.split(/[|,]/) ?? []))
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-interface Incoming {
-  tmdbKey: string | null;
-  type: ItemType;
-  title: string;
-  year: number | null;
-  status: Status;
-  liked: boolean | null;
-  score: number | null;
-  note: string | null;
-  tags: string[];
-  addedAt: string | null;
-  watches: { season: number | null; episode: number | null; watchedOn: string | null }[] | null;
-  /** The inverse of progress: the seasons not seen. */
-  unwatchedSeasons: number[] | null;
-}
-
-/** Also accepts legacy keys: "tmdb:movie:550" for tmdbKey, movie/tv for type. */
-function normalize(raw: Record<string, unknown>): Incoming | string {
-  const title = str(raw.title);
-  if (!title) return "no title";
-
-  const id = str(raw.id);
-  const tmdbKey = str(raw.tmdbKey) ?? (id?.startsWith("tmdb:") ? id.slice(5) : null);
-
-  const rawType = str(raw.type);
-  const type = rawType === "movie" ? "film" : rawType === "tv" ? "show" : rawType;
-  if (!ITEM_TYPES.includes(type as ItemType)) return `unknown type "${rawType}"`;
-
-  const rawStatus = str(raw.status) ?? "watched";
-  if (!STATUSES.includes(rawStatus as Status)) return `unknown status "${rawStatus}"`;
-
-  const score = int(raw.score);
-
-  return {
-    tmdbKey,
-    type: type as ItemType,
-    title,
-    year: int(raw.year),
-    status: rawStatus as Status,
-    liked: bool(raw.liked),
-    score: score !== null && score >= 1 && score <= 10 ? score : null,
-    note: str(raw.note),
-    tags: list(raw.tags),
-    // Never regenerate: "recently added" order is these stamps.
-    addedAt: str(raw.added_at) ?? str(raw.addedAt),
-    watches: Array.isArray(raw.watches)
-      ? (raw.watches as Record<string, unknown>[]).map((w) => ({
-          season: int(w.season),
-          episode: int(w.episode),
-          watchedOn: str(w.watchedOn) ?? str(w.watched_on),
-        }))
-      : null,
-    unwatchedSeasons: Array.isArray(raw.unwatched_seasons)
-      ? raw.unwatched_seasons.map(Number).filter(Number.isInteger)
-      : null,
-  };
-}
-
-/**
- * Upserts on tmdbKey, else title+year, so re-running is safe. Makes no TMDB calls,
- * so a file carrying `unwatched_seasons` needs import, refresh, then import again.
- */
+/** Imports one batch right away. The web app uses /api/imports now; this stays for scripts. */
 app.post("/import", async (c) => {
-  const type = c.req.header("content-type") ?? "";
-  let raw: unknown;
-
-  if (type.includes("csv")) {
-    raw = parseCsv(await c.req.text());
-  } else {
-    raw = await c.req.json().catch(() => null);
-    if (raw && typeof raw === "object" && "items" in raw) raw = (raw as { items: unknown }).items;
+  const csv = (c.req.header("content-type") ?? "").includes("csv");
+  let raw: unknown[];
+  try {
+    raw = parseFile(await c.req.text(), csv);
+  } catch {
+    return c.json({ error: "expected an array of items" }, 400);
   }
-  if (!Array.isArray(raw)) return c.json({ error: "expected an array of items" }, 400);
   if (!raw.length) return c.json({ error: "nothing to import" }, 400);
 
-  const database = db(c.env.DB);
-  const userId = viewer(c).id;
-  const existing = await database
-    .select({ id: items.id, tmdbKey: items.tmdbKey, title: items.title, year: items.year })
-    .from(items)
-    .where(eq(items.userId, userId));
-
-  const byKey = new Map(existing.filter((e) => e.tmdbKey).map((e) => [e.tmdbKey, e.id]));
-  const byTitle = new Map(existing.map((e) => [`${e.title.toLowerCase()}::${e.year ?? ""}`, e.id]));
-  const logged = new Set(
-    (
-      await database
-        .selectDistinct({ id: watches.itemId })
-        .from(watches)
-        .innerJoin(items, eq(watches.itemId, items.id))
-        .where(eq(items.userId, userId))
-    ).map((w) => w.id),
-  );
-
-  const skipped: { title: string; reason: string }[] = [];
-  let created = 0;
-  let updated = 0;
-  let watchRows = 0;
-
-  // ponytail: one round trip per item. Fine for hundreds; batch it for tens of thousands.
-  for (const entry of raw as Record<string, unknown>[]) {
-    const row = normalize(entry);
-    if (typeof row === "string") {
-      skipped.push({ title: String(entry.title ?? "?"), reason: row });
-      continue;
-    }
-
-    const found =
-      (row.tmdbKey ? byKey.get(row.tmdbKey) : undefined) ??
-      byTitle.get(`${row.title.toLowerCase()}::${row.year ?? ""}`);
-
-    const values = {
-      userId,
-      tmdbKey: row.tmdbKey,
-      type: row.type,
-      title: row.title,
-      year: row.year,
-      status: row.status,
-      liked: row.liked,
-      score: row.score,
-      note: row.note,
-      ...(row.addedAt ? { addedAt: row.addedAt } : {}),
-      updatedAt: new Date().toISOString(),
-    };
-
-    let id: number;
-    if (found) {
-      await database
-        .update(items)
-        .set(values)
-        .where(and(eq(items.id, found), eq(items.userId, userId)));
-      id = found;
-      updated++;
-    } else {
-      // `onConflictDoNothing` rather than a bare insert: two overlapping imports both
-      // read the archive before either writes, so both can believe a title is new.
-      // `unique(user_id, tmdb_key)` is what stops the second one becoming a duplicate,
-      // and this is what stops it becoming a 500.
-      const [inserted] = await database
-        .insert(items)
-        .values(values)
-        .onConflictDoNothing()
-        .returning({ id: items.id });
-
-      if (inserted) {
-        id = inserted.id;
-        created++;
-      } else {
-        // Somebody else inserted it in between. Their row is the one to update.
-        const [existingRow] = await database
-          .select({ id: items.id })
-          .from(items)
-          .where(and(eq(items.userId, userId), eq(items.tmdbKey, row.tmdbKey!)));
-        if (!existingRow) {
-          skipped.push({ title: row.title, reason: "could not be written" });
-          continue;
-        }
-        await database.update(items).set(values).where(eq(items.id, existingRow.id));
-        id = existingRow.id;
-        updated++;
-      }
-
-      if (row.tmdbKey) byKey.set(row.tmdbKey, id);
-      byTitle.set(`${row.title.toLowerCase()}::${row.year ?? ""}`, id);
-    }
-
-    await database.delete(itemTags).where(eq(itemTags.itemId, id));
-    for (const batch of chunked([...new Set(row.tags)], 2)) {
-      // Two imports of the same file can overlap — a retry, or a client that fired
-      // twice. Both delete the tags and both write them back, and the second insert
-      // would otherwise fail the primary key and take the whole request down with it.
-      await database
-        .insert(itemTags)
-        .values(batch.map((tag) => ({ itemId: id, tag })))
-        .onConflictDoNothing();
-    }
-
-    // An explicit log wins. Reconstruct only when the file carried progress —
-    // a CSV has none, and must never be read as "watched everything".
-    let episodes = row.watches;
-    if (!episodes && row.type === "show" && row.unwatchedSeasons) {
-      const known = row.tmdbKey
-        ? await database.select().from(metaSeasons).where(eq(metaSeasons.tmdbKey, row.tmdbKey))
-        : [];
-
-      if (!known.length) {
-        // Episode counts live in meta_season, which an import doesn't fetch.
-        skipped.push({
-          title: row.title,
-          reason: "show progress needs metadata — refresh, then import again",
-        });
-      } else {
-        const off = new Set(row.unwatchedSeasons);
-        episodes = known
-          .filter((s) => s.season > 0 && !off.has(s.season))
-          .flatMap((s) =>
-            Array.from({ length: s.episodes }, (_, i) => ({
-              season: s.season,
-              episode: i + 1,
-              watchedOn: null,
-            })),
-          );
-      }
-    }
-
-    if (episodes) {
-      await database.delete(watches).where(eq(watches.itemId, id));
-      for (const batch of chunked(episodes, 4)) {
-        await database.insert(watches).values(batch.map((w) => ({ itemId: id, ...w })));
-      }
-      watchRows += episodes.length;
-      if (episodes.length) logged.add(id);
-      else logged.delete(id);
-    } else if (row.type === "film" && row.status === "watched" && !logged.has(id)) {
-      // Without a row, syncStatus would demote a watched film to the watchlist.
-      await database.insert(watches).values({ itemId: id, season: null, episode: null });
-      watchRows++;
-      logged.add(id);
-    }
-  }
-
-  const result: ImportResult = { created, updated, watches: watchRows, skipped };
+  const result: ImportResult = await importRows(db(c.env.DB), viewer(c).id, raw);
   return c.json(result);
 });
 
