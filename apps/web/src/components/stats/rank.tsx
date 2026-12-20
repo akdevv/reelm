@@ -3,10 +3,7 @@ import { LuChevronRight } from "react-icons/lu";
 
 import type { Ranked } from "@/components/stats/format";
 
-/**
- * A ranked list that goes somewhere. Every row on this page names a title you own, so
- * every row is a link back to it — a chart you can only look at is a dead end.
- */
+/** A ranked list where every row links to its title. */
 export default function Rank({
   rows,
   href,
@@ -26,7 +23,7 @@ export default function Rank({
         <li key={row.id}>
           <Link
             to={href(row)}
-            // Taller on touch: a 38px row is a link you aim at, 44px is one you hit.
+            // Taller rows on touch.
             className="group/rank flex items-baseline gap-3 rounded-[5px] border-t border-line-soft px-2 py-2.5 max-sm:py-3.5 outline-none transition-colors duration-150 ease-out first:border-t-0 hover:bg-raised/50 focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <span className="w-4 flex-none font-mono text-[10px] tabular-nums text-ink-3">
@@ -47,10 +44,8 @@ export default function Rank({
               {row.value}
             </span>
 
-            {/* Nothing else on these rows says they go anywhere. The chevron is faint
-                until the row is under the cursor, and its width is held either way so
-                the value column does not shift when it lights up. A chevron, not the
-                arrow-out the film page uses — that one means "leaves the app". */}
+            {/* A faint chevron that lights on hover; its width is reserved so values
+               don't shift. */}
             <LuChevronRight
               size={13}
               strokeWidth={2}

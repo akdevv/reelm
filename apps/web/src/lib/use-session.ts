@@ -3,7 +3,7 @@ import type { PublicUser } from "@reelm/shared";
 
 export interface Session {
   user: PublicUser | null;
-  /** True until the first `/auth/me` lands — before that, signed-out is not yet a fact. */
+  /** True until the first session read lands. */
   loading: boolean;
   signOut: () => Promise<void>;
 }

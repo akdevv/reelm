@@ -7,12 +7,12 @@ import tailwindcss from "@tailwindcss/vite";
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Mirrors the "@/*" paths entry in tsconfig.app.json — tsc only type-checks the
-  // alias, Vite is what actually resolves it at dev and build time.
+  // Mirrors "@/*" in tsconfig.app.json: tsc checks the alias, Vite resolves it.
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     proxy: {
-      "/api": "http://localhost:8787",
+      // The e2e run uses its own wrangler on another port, beside a dev server.
+      "/api": `http://localhost:${process.env.API_PORT ?? 8787}`,
     },
   },
 });

@@ -1,46 +1,27 @@
-// At the repo root rather than in apps/api so the whole monorepo is one deployable
-// unit: Cloudflare's Deploy button only builds from the root of a repository, and the
-// Worker needs both apps/api (the code) and apps/web/dist (the site it serves).
+// At the repo root: the Worker needs both apps/api and apps/web/dist, and the Deploy button builds from the root.
 {
   "$schema": "apps/api/node_modules/wrangler/config-schema.json",
   "name": "reelm",
   "main": "apps/api/src/index.ts",
   "compatibility_date": "2026-08-01",
-  // "compatibility_flags": [
-  //   "nodejs_compat"
-  // ],
-  // "vars": {
-  //   "MY_VAR": "my-variable"
-  // },
-  // Where the OAuth provider keeps registered clients, grants and tokens. Nothing of
-  // ours is in here — the archive stays in D1.
+  // Better Auth needs node:crypto and node:async_hooks.
+  "compatibility_flags": ["nodejs_compat"],
+  // OAuth clients, grants and tokens. Everything else is in D1.
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
       "id": "b59d35e963ba46bb9df60cc0eda425e1",
     },
   ],
-  // "r2_buckets": [
-  //   {
-  //     "binding": "MY_BUCKET",
-  //     "bucket_name": "my-bucket"
-  //   }
-  // ],
-  // The site and the API are one Worker on one origin, which is what lets the browser
-  // send the session cookie to /api without a CORS story. A path matching a built file
-  // is served from Cloudflare's edge and never reaches the Worker; everything else falls
-  // through to Hono. run_worker_first keeps a stray file from shadowing the API, and the
-  // SPA handling is what makes React Router's client routes answer with index.html
-  // instead of a 404 on a hard refresh.
+  // Site and API on one origin, so no CORS. Built files are served from the edge; the rest
+  // goes to Hono. The SPA fallback serves index.html for client routes.
   "assets": {
     "directory": "apps/web/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
       "/api/*",
       "/health",
-      // The MCP endpoint and everything OAuth. Without these the SPA fallback answers
-      // a client's discovery request with index.html, and the connection dies on HTML
-      // where JSON belonged.
+      // MCP and OAuth, or the SPA fallback answers them with index.html.
       "/mcp",
       "/oauth/*",
       "/.well-known/*",
@@ -54,20 +35,18 @@
       "migrations_dir": "apps/api/drizzle",
     },
   ],
-  // Per-minute limits, counted per edge location. See src/lib/limit.ts. The namespace
-  // ids only have to be unique within the account.
+  // Per-minute, per edge location. See src/lib/limit.ts. Namespace ids are unique per account.
   "ratelimits": [
-    // TMDB search and lookups: generous for a person, a wall for a script.
+    // TMDB search and lookups.
     { "name": "SEARCH_LIMIT", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
     // Sign-up and password-reset requests, per IP.
     { "name": "AUTH_LIMIT", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } },
-    // Error reports from browsers, per IP: one broken page shouldn't flood the logs.
+    // Browser error reports, per IP.
     { "name": "REPORT_LIMIT", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } },
   ],
-  // Every three hours, off the hour: refreshes air dates for shows people are watching.
-  // See src/lib/refresh.ts for why it is a few shows a run and not all of them.
+  // Every minute: moves imports along (src/lib/import.ts). Every 3 hours: refreshes air dates (src/lib/refresh.ts).
   "triggers": {
-    "crons": ["17 */3 * * *"],
+    "crons": ["* * * * *", "17 */3 * * *"],
   },
   "observability": {
     "enabled": true,

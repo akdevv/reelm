@@ -17,25 +17,16 @@ const formatLength = (item: ItemRow) => {
 type CardProps = {
   item: ItemRow;
   index?: number;
-  /**
-   * The same card at shelf size. The home page's rails want this object — a poster you
-   * can read your own verdict off — not a second, thinner one that drifts from it; only
-   * the type and the badges come down, and every other decision is shared.
-   */
+  /** Smaller card for home rails: same card, fewer badges. */
   compact?: boolean;
-  /** Width and flex behaviour belong to whatever is laying the cards out. */
+  /** Width comes from the parent layout. */
   className?: string;
-  /** Whose archive this card is in — carried into the link so the page opens as theirs. */
+  /** Whose archive this card is in, so the link opens theirs. */
   user?: string;
-  /**
-   * A line under the card, outside the link. The friends shelf names whose title it is;
-   * nothing else has needed one, and the archive's own grid must not grow a caption slot
-   * by accident, so it is undefined everywhere else.
-   */
+  /** A caption under the card, outside the link (the friends shelf uses it). */
   caption?: React.ReactNode;
 };
 
-/** A real link, so cmd-click, middle-click and "open in new tab" all do what they promise. */
 export default function Card({
   item,
   index = 0,

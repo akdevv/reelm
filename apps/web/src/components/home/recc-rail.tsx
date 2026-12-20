@@ -22,16 +22,15 @@ export function ReccRailSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
-/**
- * A shelf of titles that are not in your archive yet.
- *
- * It cannot reuse the archive's card, which links to a row that does not exist here — but
- * it is the same object otherwise, and it does the same thing a poster anywhere else in
- * the app does: it opens the title. `/discover/...` is that page without an archive row
- * behind it, and filing the thing is an action on the page rather than the cost of
- * looking at it.
- */
-export default function ReccRail({ titles }: { titles: SearchResult[] }) {
+/** A shelf of titles not in your archive yet. Each opens the title's /discover page. */
+export default function ReccRail({
+  titles,
+  note,
+}: {
+  titles: SearchResult[];
+  /** Replaces "Film"/"Series" under a title, e.g. "2 friends". */
+  note?: (title: SearchResult) => string;
+}) {
   return (
     <ScrollRail>
       {titles.map((title, index) => (
@@ -65,7 +64,7 @@ export default function ReccRail({ titles }: { titles: SearchResult[] }) {
                 <span className="flex-none tabular-nums text-ink-2">{title.year ?? "—"}</span>
                 <span aria-hidden="true" className="h-2.5 w-px flex-none bg-ink-3/35" />
                 <span className="min-w-0 truncate text-ink-3">
-                  {title.type === "show" ? "Series" : "Film"}
+                  {note?.(title) ?? (title.type === "show" ? "Series" : "Film")}
                 </span>
               </span>
             </span>

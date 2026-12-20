@@ -8,15 +8,8 @@ import { runtime } from "@/lib/item";
 import { shortDate, tmdbImage, type TmdbEpisode } from "@/lib/tmdb";
 
 /**
- * The frame TMDB keeps for an episode, with the tick that marks it sat in its corner.
- *
- * The tick belongs on the still rather than out at the end of the row: it is a mark on the
- * thing, the way you would tick a listing, and out there it had a hundred pixels of
- * nothing on either side of it.
- *
- * A watched still is dimmed, not lit. In a season list the thing you are scanning for is
- * what to put on next, so the episodes you have seen should recede — a tick and a wash of
- * accent on every finished row made the whole column shout the one thing you already knew.
+ * The episode still, with the tick in its corner. Watched stills are dimmed so unwatched
+ * ones stand out.
  */
 function Still({ path, number, on }: { path: string | null; number: number; on: boolean }) {
   const src = tmdbImage(path, "w300");
@@ -24,13 +17,8 @@ function Still({ path, number, on }: { path: string | null; number: number; on: 
 
   return (
     <span
-      // Stretches to the row rather than holding 16:9, so the only space above and below
-      // it is the row's own padding — a frame that kept its ratio left a gap under it that
-      // read as a mistake. The floor is that ratio at this width, so a short episode still
-      // gets a frame the right shape; the image crops to whatever it ends up.
-      //
-      // Radius is the row's minus its padding, so the two curves are concentric rather
-      // than one tight corner sitting inside a much rounder one.
+      // Stretches to the row height, with a 16:9 minimum. Radius is the row's minus its
+      // padding, so the corners match.
       className="relative min-h-[81px] w-36 flex-none self-stretch overflow-hidden rounded-[6px] bg-raised max-sm:min-h-[54px] max-sm:w-24"
     >
       <span
@@ -54,8 +42,7 @@ function Still({ path, number, on }: { path: string | null; number: number; on: 
         )}
       </span>
 
-      {/* Frosted, so it holds on a bright frame and a dark one alike — and it never dims
-          with the still, because the mark is the one thing that must stay readable. */}
+      {/* Frosted so it reads on any still, and never dimmed. */}
       <span
         aria-hidden="true"
         className={`absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full border backdrop-blur-md transition-[background-color,border-color,color,opacity] duration-200 ease-out ${
@@ -70,7 +57,7 @@ function Still({ path, number, on }: { path: string | null; number: number; on: 
   );
 }
 
-/** One episode: the frame, what it is called, and what it costs. */
+/** One episode: still, name and runtime. */
 export default function EpisodeRow({
   episode,
   on,
@@ -83,14 +70,11 @@ export default function EpisodeRow({
 }: {
   episode: TmdbEpisode;
   on: boolean;
-  /** When you watched it, if you said. */
+  /** When you watched it, if set. */
   day: string | null;
   onDay: (day: string | null) => void;
   busy: boolean;
-  /**
-   * Somebody else's episode. Dimmed would be wrong — nothing is pending, there is simply
-   * nothing to press — so it keeps its own look and loses the pointer.
-   */
+  /** Someone else's episode: same look, not clickable. */
   readOnly?: boolean;
   index: number;
   onToggle: () => void;
@@ -116,9 +100,6 @@ export default function EpisodeRow({
       >
         <Still path={episode.still_path ?? null} number={episode.episode_number} on={on} />
 
-        {/* Title alone on its line. The number used to sit against it in mono at a
-            different size and weight, which read as two headings colliding; it is a fact
-            about the episode, so it sits with the other facts. */}
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-0.5">
           <span
             className={`truncate text-[14px] leading-snug font-medium tracking-[-0.012em] transition-colors duration-200 ease-out ${
@@ -130,9 +111,7 @@ export default function EpisodeRow({
 
           {episode.overview && (
             <span
-              // Capped rather than run to the column's edge: past about seventy characters
-              // the eye loses the line it is on coming back, and on a wide screen this was
-              // running to well over a hundred.
+              // Capped at a readable line length.
               className={`line-clamp-2 max-w-[68ch] text-[12.5px] leading-[1.55] transition-colors duration-200 ease-out max-sm:line-clamp-1 ${
                 on ? "text-ink-3/50" : "text-ink-3"
               }`}
@@ -141,8 +120,6 @@ export default function EpisodeRow({
             </span>
           )}
 
-          {/* One line of facts, the episode number leading it. Tabular so the numbers hold
-              a column down the list rather than shuffling row to row. */}
           <FactRow
             className="font-mono text-[10.5px] text-ink-3/65"
             dotClassName="text-ink-3/30"
@@ -165,8 +142,7 @@ export default function EpisodeRow({
         </span>
       </button>
 
-      {/* Beside the row, not in it: the row is one big button, and a control inside a
-          button is not a control. Only a ticked episode has a watch to put a date on. */}
+      {/* Outside the row, since the row is a button. Only ticked episodes can be dated. */}
       {on && (!readOnly || day) && (
         <DayStamp day={day} readOnly={readOnly} busy={busy} onDay={onDay} />
       )}
@@ -174,11 +150,7 @@ export default function EpisodeRow({
   );
 }
 
-/**
- * The day an episode was watched: a quiet calendar mark until you set one, then the
- * date itself. The native picker does the choosing — it is the one every phone already
- * knows how to drive.
- */
+/** The watch date: a calendar icon until set, then the date. Uses the native picker. */
 function DayStamp({
   day,
   readOnly,
@@ -220,7 +192,7 @@ function DayStamp({
       >
         {day ? label : <LuCalendarPlus size={14} aria-hidden="true" />}
       </button>
-      {/* Invisible, under the button: there for its picker, which showPicker opens. */}
+      {/* Hidden input, there only for showPicker. */}
       <input
         ref={input}
         type="date"

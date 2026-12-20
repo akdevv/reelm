@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 
 import App from "@/App.tsx";
 import ErrorBoundary from "@/components/common/error-boundary";
+import Toaster from "@/components/ui/toaster";
 import { watchForErrors } from "@/lib/report";
 import SessionProvider from "@/lib/session-provider";
 import "@/index.css";
@@ -15,7 +16,11 @@ createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <BrowserRouter>
         <SessionProvider>
-          <App />
+          {/* What a phone sheet scales back from. */}
+          <div data-vaul-drawer-wrapper="" className="min-h-dvh bg-canvas">
+            <App />
+          </div>
+          <Toaster />
         </SessionProvider>
       </BrowserRouter>
     </ErrorBoundary>

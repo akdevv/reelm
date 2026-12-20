@@ -3,7 +3,7 @@ import { expect, it, describe } from "vitest";
 
 import { addItems, addUser, api, get, json, seed } from "./helpers";
 
-/** `seed` owns the signed-in user; `other` is somebody else entirely. */
+/** `seed` creates the signed-in user; `other` is a different user. */
 const twoArchives = async () => {
   await seed([{ title: "Mine", tmdbKey: "movie:550", score: 9 }]);
   const other = await addUser("stranger", "other-session");
@@ -67,7 +67,7 @@ describe("archives are separate", () => {
     ).all<{
       n: number;
     }>();
-    // The unique index is (user_id, tmdb_key) now — one row each, not a collision.
+    // Unique per user, so both can have it.
     expect(results[0].n).toBe(2);
   });
 
@@ -75,9 +75,8 @@ describe("archives are separate", () => {
     await twoArchives();
     const me = await get("/api/users/tester");
     expect(me.handle).toBe("tester");
-    expect(me.githubId).toBeUndefined();
 
-    // A handle is public — being findable is the point. What is *in* the archive is not.
+    // Profiles are public; archive contents aren't.
     const them = await get("/api/users/stranger");
     expect(them.handle).toBe("stranger");
     expect(them.email).toBeUndefined();

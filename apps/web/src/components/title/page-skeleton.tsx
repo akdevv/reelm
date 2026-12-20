@@ -1,11 +1,11 @@
 import { CastSkeleton, FactsSkeleton, HeadSkeleton } from "@/components/title/skeleton";
 import Skeleton, { SkeletonText } from "@/components/ui/skeleton";
 
-/** The first paint, before the archive has even said what the title is. */
+/** First paint, before the archive answers. */
 export default function PageSkeleton({ sections = 3 }: { sections?: 3 | 4 }) {
   return (
     <div aria-busy="true" aria-label="Loading title" className="relative -mt-5 sm:-mt-12">
-      {/* Mirrors the hero exactly, bleed and all, so the real thing lands where this sat. */}
+      {/* Matches the hero exactly so the real one lands in place. */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-20 left-1/2 h-150 w-screen -translate-x-1/2 animate-pulse bg-linear-to-b from-surface to-canvas max-sm:h-107"
@@ -20,8 +20,7 @@ export default function PageSkeleton({ sections = 3 }: { sections?: 3 | 4 }) {
         </div>
       </div>
 
-      {/* The page's outline, nothing inside it — headed blocks and a rail. A show gets one
-          more than a film, for the seasons. */}
+      {/* Section outlines; shows get one more, for seasons. */}
       <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px] max-sm:mt-8">
         <div className="flex min-w-0 flex-col gap-10 max-sm:gap-8">
           <div>

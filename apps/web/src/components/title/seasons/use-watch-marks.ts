@@ -6,12 +6,8 @@ import { api } from "@/lib/api";
 const key = (season: number, episode: number) => `${season}:${episode}`;
 
 /**
- * Which episodes are ticked, and what happens when you tick one.
- *
- * Ticking is a write plus a reload of the whole item, which is far too slow to be the
- * thing that moves a checkbox. The click paints from `pending` and the reload confirms it;
- * when fresh watches arrive the optimistic marks are dropped, because by then the server
- * is the better answer.
+ * Which episodes are ticked, and ticking them. Clicks paint from `pending` straight away;
+ * the reload confirms, and fresh server data clears the optimistic marks.
  */
 export function useWatchMarks({
   detail,
@@ -24,16 +20,15 @@ export function useWatchMarks({
 }) {
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
 
-  // Fresh watches from the server are the better answer, so the optimistic marks go. Done
-  // during render, not in an effect: an effect would paint one frame from marks that have
-  // already been superseded.
+  // Fresh watches replace the optimistic marks. Done during render, not in an effect, to
+  // avoid a stale frame.
   const [confirmed, setConfirmed] = useState(detail.watches);
   if (confirmed !== detail.watches) {
     setConfirmed(detail.watches);
     setPending(new Map());
   }
 
-  // Distinct episodes per season: a rewatch is one episode, not two.
+  // Distinct episodes per season: a rewatch counts once.
   const seen = new Set<string>();
   for (const watch of detail.watches ?? []) {
     if (watch.season !== null && watch.episode !== null) seen.add(key(watch.season, watch.episode));
@@ -51,7 +46,7 @@ export function useWatchMarks({
   const dayOf = (season: number, episode: number) =>
     latest.get(key(season, episode))?.watchedOn ?? null;
 
-  /** Only an episode already ticked has a watch to date. */
+  /** Only a ticked episode has a watch to date. */
   const setDay = (season: number, episode: number, day: string | null) => {
     const watch = latest.get(key(season, episode));
     if (watch) run(() => api.watch.date(watch.id, day), onWritten);
@@ -66,7 +61,7 @@ export function useWatchMarks({
     return count;
   };
 
-  /** Paint every episode of a season at once, then let the bulk endpoint catch up. */
+  /** Paint a whole season at once, then let the bulk endpoint catch up. */
   const markSeason = (season: number, episodes: number, next: boolean) => {
     setPending((current) => {
       const draft = new Map(current);
@@ -87,7 +82,7 @@ export function useWatchMarks({
     );
   };
 
-  // ponytail: one call per season, no bulk-of-bulk endpoint. Fine at TV-sized numbers.
+  // ponytail: one call per season. Fine at TV sizes.
   const markAll = (seasons: MetaSeason[]) => {
     setPending((current) => {
       const draft = new Map(current);

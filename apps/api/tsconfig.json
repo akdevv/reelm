@@ -12,7 +12,6 @@
       "@/*": ["./src/*"]
     }
   },
-  // Worker code only. Keeping @types/node out is what makes fs/path/process
-  // fail to compile here. Tests have their own project.
+  // Worker code only: no @types/node, so Node APIs fail to compile. Tests have their own project.
   "include": ["src", "worker-configuration.d.ts", "drizzle.config.ts"]
 }

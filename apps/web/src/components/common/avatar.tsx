@@ -1,43 +1,57 @@
-import { initials } from "@/lib/initials";
+import { useEffect, useState } from "react";
+
+/** The portrait code is heavy, so it loads only when needed. */
+const drawer = () => import("@/lib/portrait");
 
 /**
- * A person, at whatever size the page needs one. GitHub gives us an avatar for almost
- * everybody; the two letters are for the almost.
+ * Their photo, or a drawn portrait seeded on the handle when there's none or it fails.
  */
 export default function Avatar({
-  name,
   handle,
   src,
   size = 40,
   className = "",
 }: {
-  name: string | null;
+  /** Unused: the portrait is seeded on the handle. */
+  name?: string | null;
   handle: string;
   src: string | null;
   size?: number;
   className?: string;
 }) {
+  // The photo that failed, so a new one gets its own try.
+  const [failed, setFailed] = useState<string | null>(null);
+  const photo = src && src !== failed ? src : null;
+
+  // Keyed on the handle, so a reused component never shows the last person's face.
+  const [drawn, setDrawn] = useState<{ handle: string; uri: string } | null>(null);
+  useEffect(() => {
+    if (photo) return;
+    let live = true;
+    void drawer().then(({ portrait }) => live && setDrawn({ handle, uri: portrait(handle) }));
+    return () => {
+      live = false;
+    };
+  }, [photo, handle]);
+
+  const uri = photo ?? (drawn?.handle === handle ? drawn.uri : null);
   const shared = `flex-none rounded-full shadow-card ring-1 ring-ink/10 ${className}`;
 
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        style={{ width: size, height: size }}
-        className={`${shared} object-cover`}
-      />
-    );
+  if (!uri) {
+    return <span style={{ width: size, height: size }} className={`${shared} block bg-raised`} />;
   }
 
   return (
-    <span
-      style={{ width: size, height: size, fontSize: Math.round(size / 3) }}
-      className={`${shared} grid place-items-center bg-raised font-display text-ink-2`}
-    >
-      {initials(name ?? handle)}
-    </span>
+    <img
+      src={uri}
+      onError={() => photo && setFailed(photo)}
+      alt=""
+      width={size}
+      height={size}
+      // Don't send our page URL to Google as the referrer.
+      referrerPolicy="no-referrer"
+      style={{ width: size, height: size }}
+      className={`${shared} object-cover`}
+    />
   );
 }

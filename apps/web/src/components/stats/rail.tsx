@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * The rail under the hero: ruled top and bottom, one cell per fact, divided by hairlines
- * rather than boxed. Numbers are serif; a fact whose answer is a word (a genre name) is
- * set in sans and accented, because a word in 30px serif reads as a heading.
+ * The row of totals under the hero. Numbers in serif; word answers (a genre) in accented
+ * sans.
  */
 export default function Rail({ children }: { children: ReactNode }) {
   return (

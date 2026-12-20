@@ -19,17 +19,11 @@ export type FilterFieldsProps = {
   onChange: (patch: Partial<Filters>) => void;
   genres: string[];
   tags: string[];
-  /** The sheet stacks them under captions; the bar runs them bare, in a line. */
+  /** Captions in the sheet, bare in the bar. */
   labelled?: boolean;
 };
 
-/**
- * What you narrow the archive by, minus the status strip — that one leads the bar on its
- * own, because it is the question people actually arrive with.
- *
- * Genre and tag only appear once the archive has any: a select whose whole list is "All
- * genres" is a control that cannot do anything.
- */
+/** Genre and tag appear only once the archive has some. */
 export default function FilterFields({
   value,
   onChange,

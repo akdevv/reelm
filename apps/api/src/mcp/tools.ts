@@ -23,7 +23,6 @@ import { z } from "zod";
 
 import { qs, type Call } from "@/mcp/call";
 
-/** Tools answer with JSON text: an archive row has no prose form worth inventing. */
 const json = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
 });
@@ -31,16 +30,11 @@ const json = (value: unknown) => ({
 const READ = { readOnlyHint: true } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false } as const;
 /**
- * What makes the client ask before running it. reelm has no undo — a deleted item takes
- * its tags and its whole watch history with it — so the confirmation is the annotation,
- * not a confirm-token handshake of our own.
+ * Makes the client confirm first. There's no undo: deleting an item drops its tags and watch history.
  */
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false } as const;
 
-/**
- * Reads may name a friend's archive; writes never can — they always land on the account
- * whose session this is. Mirrors `archiveOwner` on the API side.
- */
+/** Reads can name a friend's archive; writes always go to your own. Mirrors `archiveOwner`. */
 const user = z
   .string()
   .optional()
@@ -199,7 +193,7 @@ export function registerTools(server: McpServer, call: Call) {
     async () => json(await call.get<FriendLists>("/api/friends")),
   );
 
-  // Writes. These always land on your own account — `user` is deliberately absent.
+  // Writes. Always to your own account, so no `user` argument.
 
   server.registerTool(
     "add_title",
@@ -334,7 +328,7 @@ export function registerTools(server: McpServer, call: Call) {
       json(await call.send<unknown>("POST", `/api/lists/${listId}/entries`, { tmdbKey })),
   );
 
-  // Destructive. Nothing here can be undone; the client asks first.
+  // Destructive. Can't be undone; the client asks first.
 
   server.registerTool(
     "delete_title",

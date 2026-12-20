@@ -21,9 +21,7 @@ import type {
 } from "@/schema";
 
 /**
- * Drizzle owns the schema; shared owns the types the frontend reads. These assign
- * both ways, so adding, dropping or retyping a column fails to compile until the
- * shared type is updated too.
+ * Checks Drizzle rows and the shared types match both ways, so a column change won't compile until shared is updated.
  */
 type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
 

@@ -1,4 +1,4 @@
-/** A ring, for a wait too short to deserve the logo. */
+/** A ring, for short waits. */
 export default function Spinner({ className = "size-3.5" }: { className?: string }) {
   return (
     <span

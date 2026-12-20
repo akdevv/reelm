@@ -6,7 +6,7 @@ import Section from "@/components/ui/section";
 import Skeleton from "@/components/ui/skeleton";
 import type { TmdbTitle } from "@/lib/tmdb";
 
-/** The tagline, the synopsis, and the words TMDB files it under. */
+/** Tagline, synopsis and TMDB keywords. */
 export default function Synopsis({
   detail,
   tmdb,
@@ -45,7 +45,6 @@ export default function Synopsis({
       {keywords.length > 0 && (
         <p className="mt-5 flex flex-wrap gap-1.5">
           {keywords.map((keyword) => (
-            // Same object as the chips on your take: one height, one radius, one weight.
             <Chip key={keyword} tone="muted" size="sm">
               {keyword}
             </Chip>

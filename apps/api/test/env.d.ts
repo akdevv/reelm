@@ -1,7 +1,7 @@
-// The pool types `env` as Cloudflare.Env, so test-only bindings widen that.
+// Test-only bindings, added to the pool's Cloudflare.Env.
 declare namespace Cloudflare {
   interface Env {
-    /** Injected by vitest.config.ts so setup.ts can migrate the test database. */
+    /** Set in vitest.config.ts so setup.ts can migrate the test DB. */
     MIGRATIONS: { name: string; queries: string[] }[];
   }
 }

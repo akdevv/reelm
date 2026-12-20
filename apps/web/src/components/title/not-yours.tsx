@@ -7,22 +7,17 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section";
 import { api } from "@/lib/api";
 import { titlePath } from "@/lib/paths";
+import { useImport } from "@/lib/use-import";
 
 /**
- * What stands where your take would, on a title you have not archived.
- *
- * A recc opens this page to be read, not to be filed, so filing is an offer rather than
- * the thing a click does. Both buttons write the same row and differ only in the status
- * they set — "seen it" is the honest answer to half the reccs you will be shown, and
- * without it the only way to say so is to watchlist a film you watched in 2011.
- *
- * Either one lands you on the real page for the row, which is where every other part of
- * the app can then reach it.
+ * Shown instead of your take on a title you haven't archived. Both buttons add it, with
+ * different statuses, then open its real page.
  */
 export default function NotYours({ tmdbKey, type }: { tmdbKey: string; type: ItemType }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<Status | null>(null);
   const [failed, setFailed] = useState(false);
+  const { locked } = useImport();
 
   const file = async (status: Status) => {
     if (busy) return;
@@ -48,17 +43,18 @@ export default function NotYours({ tmdbKey, type }: { tmdbKey: string; type: Ite
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <Button disabled={!!busy} onClick={() => file("watchlist")}>
+          <Button disabled={!!busy || locked} onClick={() => file("watchlist")}>
             <LuBookmark size={14} aria-hidden="true" />
             {busy === "watchlist" ? "Adding" : "Add to watchlist"}
           </Button>
 
-          <Button variant="secondary" disabled={!!busy} onClick={() => file("watched")}>
+          <Button variant="secondary" disabled={!!busy || locked} onClick={() => file("watched")}>
             <LuCheck size={14} aria-hidden="true" />
             {busy === "watched" ? "Adding" : "I've seen it"}
           </Button>
         </div>
 
+        {locked && <p className="mt-3 text-[12.5px] text-ink-3">Paused while your import runs.</p>}
         {failed && <p className="mt-3 text-[12.5px] text-danger">That didn't save. Try again.</p>}
       </div>
     </section>

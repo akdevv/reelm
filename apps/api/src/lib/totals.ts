@@ -6,22 +6,17 @@ import { seenBySeason, watchedMinutes } from "@/lib/minutes";
 import { items, meta, metaSeasons, watches } from "@/schema";
 
 /**
- * The size of an archive: what a profile rail reads, and the only part of it a stranger
- * is shown.
- *
- * Deliberately not GET /api/stats. That fold is private until a friendship is accepted
- * and carries taste — scores, genres, favourites — where this carries none: how many
- * titles, and how long. The minute maths itself is shared, so the two can never disagree
- * about what an hour is.
+ * An archive's size (titles and hours): the only stats a stranger sees.
+ * Separate from /api/stats, which shows taste and needs a friendship.
  */
-export async function profileTotals(database: DB, userId: number): Promise<ProfileTotals> {
+export async function profileTotals(database: DB, userId: string): Promise<ProfileTotals> {
   const [rows, logged, seasons] = await Promise.all([
     database
       .select({ item: items, runtime: meta.runtime })
       .from(items)
       .leftJoin(meta, eq(items.tmdbKey, meta.tmdbKey))
       .where(eq(items.userId, userId)),
-    // Joined, not read whole: another account's history must not reach the fold.
+    // Joined, so only this user's watches are counted.
     database
       .select({ itemId: watches.itemId, season: watches.season, episode: watches.episode })
       .from(watches)

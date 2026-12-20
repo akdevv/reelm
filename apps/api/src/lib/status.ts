@@ -3,7 +3,7 @@ import { and, eq, gt } from "drizzle-orm";
 import type { DB } from "@/db";
 import { items, metaSeasons, watches } from "@/schema";
 
-/** `dropped` is intent, never inferred — it stays until an episode is logged. */
+/** `dropped` is only ever set by the user; it stays until an episode is logged. */
 export async function syncStatus(database: DB, itemId: number) {
   const [item] = await database.select().from(items).where(eq(items.id, itemId));
   if (!item) return;

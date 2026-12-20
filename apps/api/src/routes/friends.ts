@@ -10,7 +10,6 @@ import { itemTags, items, friendships, meta, users } from "@/schema";
 
 const app = new Hono<App>();
 
-/** A handle is what the UI has; every route here takes one. */
 const target = async (c: Context<App>) => {
   const handle = (c.req.param("handle") ?? "").toLowerCase();
   const [user] = await db(c.env.DB).select().from(users).where(eq(users.handle, handle));
@@ -23,10 +22,7 @@ const FEED_LIMIT = 12;
 const FEED_MAX = 50;
 
 /**
- * The friends page, in one call: accepted, waiting on you, waiting on them.
- *
- * Declined rows are in none of the three. They exist to stop a request coming back, not
- * to be looked at.
+ * Accepted, waiting on you, and waiting on them. Declined rows are hidden; they only block re-requests.
  */
 app.get("/", async (c) => {
   const me = viewer(c).id;
@@ -46,7 +42,6 @@ app.get("/", async (c) => {
     outgoing: lists.outgoing,
   };
 
-  // Newest first, by the last thing that happened to the pair.
   const recent = [...rows].sort((a, b) =>
     (b.respondedAt ?? b.createdAt).localeCompare(a.respondedAt ?? a.createdAt),
   );
@@ -59,11 +54,8 @@ app.get("/", async (c) => {
 });
 
 /**
- * What your friends have been filing, newest first.
- *
- * Nothing here checks a friendship per row: the ids are the accepted ones and nothing else
- * is ever queried, so a pending request cannot leak a title through the back of the front
- * page. Declared before the `:handle` routes so the word "feed" is never read as one.
+ * What your friends added recently. Only accepted friends' ids are queried.
+ * Declared before `:handle` so "feed" isn't read as a handle.
  */
 app.get("/feed", async (c) => {
   const me = viewer(c).id;
@@ -118,11 +110,8 @@ app.get("/feed", async (c) => {
 });
 
 /**
- * Send one. Idempotent when it is already yours to wait on.
- *
- * A request from them, sitting unanswered, is not overwritten into a second request in
- * the other direction — the answer is to accept the one that already exists, and the
- * error says so by name.
+ * Send a request. Does nothing if you already sent one.
+ * If they already asked you, it errors and tells you to accept theirs.
  */
 app.post("/:handle", async (c) => {
   const me = viewer(c).id;
@@ -143,8 +132,7 @@ app.post("/:handle", async (c) => {
 
   const columns = pair(me, them.id);
   if (row) {
-    // They asked, you declined, and now you want them after all: the same row turns
-    // around rather than a second one appearing.
+    // You declined them before and now want to be friends: reuse the same row.
     await database
       .update(friendships)
       .set({ status: "pending", requestedBy: me, createdAt: now(), respondedAt: null })
@@ -156,12 +144,7 @@ app.post("/:handle", async (c) => {
   return c.json({ state: "outgoing" satisfies FriendState }, 201);
 });
 
-/**
- * Answer one. Only the side that did not send it can, and only while it is pending —
- * anything else is a 404, the same as every other row that isn't yours to touch.
- *
- * Accepting is what opens the archive; declining is final for the sender.
- */
+/** Accept or decline. Only the receiver can, and only while pending; anything else is a 404. */
 app.patch("/:handle", async (c) => {
   const me = viewer(c).id;
   const body = await c.req.json().catch(() => null);
@@ -185,11 +168,7 @@ app.patch("/:handle", async (c) => {
   return c.json({ state: (status === "accepted" ? "friends" : "none") satisfies FriendState });
 });
 
-/**
- * Unfriend, or take back a request you sent. Both delete the row, so either side can
- * start again afterwards — a decline is the only ending that sticks, and it goes
- * through PATCH.
- */
+/** Unfriend, or cancel a request you sent. Deletes the row, so either side can ask again. */
 app.delete("/:handle", async (c) => {
   const me = viewer(c).id;
   const them = await target(c);

@@ -4,12 +4,12 @@ import type { ItemRow } from "@reelm/shared";
 import { api, type ItemQuery } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-/** How far ahead of the sentinel the next page is fetched, so the grid never visibly runs out. */
+/** How far ahead of the sentinel the next page is fetched. */
 const PREFETCH = "600px";
 
 /**
- * One page at a time from the API, appended into a single list as the sentinel is
- * approached. Attach `sentinel` below the last row; a new query rewinds to page 1.
+ * Infinite scroll: pages are appended as the sentinel nears. A new query starts again at
+ * page 1.
  */
 export function useArchiveItems(query: ItemQuery) {
   const [items, setItems] = useState<ItemRow[]>([]);
@@ -29,14 +29,14 @@ export function useArchiveItems(query: ItemQuery) {
     [key, page, reloads],
   );
 
-  // Rows already on screen stay until their replacement lands, so a re-filter never blanks.
+  // Rows stay until their replacement lands, so a re-filter never blanks.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (data) setItems((prev) => (data.page === 1 ? data.items : [...prev, ...data.items]));
   }, [data]);
 
-  // Detaching while a page is in flight is what stops a double fetch; `items.length`
-  // is a dep because the sentinel only mounts once there is a list to put it under.
+  // Detaching while a page loads prevents a double fetch. `items.length` is a dep because
+  // the sentinel mounts only once there's a list.
   useEffect(() => {
     const node = sentinel.current;
     if (!node || loading || !data?.hasMore) return;
@@ -54,7 +54,7 @@ export function useArchiveItems(query: ItemQuery) {
     error,
     loading,
     sentinel,
-    /** After a write: rewind, since it can reorder or drop rows anywhere in what is loaded. */
+    /** After a write, start again: rows may have moved or gone. */
     reload: () => {
       setPage(1);
       setReloads((n) => n + 1);

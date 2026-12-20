@@ -1,4 +1,4 @@
-/** Largest first: the first unit the gap clears is the one worth saying. */
+/** Largest first: the first unit the gap clears is used. */
 const STEPS = [
   ["y", 31_536_000],
   ["mo", 2_592_000],
@@ -9,12 +9,8 @@ const STEPS = [
 ] as const;
 
 /**
- * "2d ago", "3w ago", "just now". One unit, never two — a shelf wants to know which list
- * is alive, not the exact hour it last moved.
- *
- * Written out rather than handed to `Intl.RelativeTimeFormat`, which renders a week as
- * "last wk." and a month as "last mo." — an abbreviation and a special case in the same
- * breath, in a row of numbers that otherwise all read the same way.
+ * "2d ago", "3w ago", "just now". One unit only. Hand-written because Intl gives "last
+ * wk.".
  */
 export function since(iso: string | null | undefined) {
   const at = iso ? Date.parse(iso) : NaN;

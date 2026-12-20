@@ -1,88 +1,81 @@
 import { posterUrl } from "@/lib/api";
 import { SHOWCASE } from "@/lib/showcase";
 
-/**
- * The signed-out ground: columns of real artwork drifting past, dimmed until they are
- * atmosphere rather than content.
+/** Signed-out background: columns of real posters drifting past, dimmed. */
 
- *
- * Posters and not an illustration, because they are what the product is made of — a page
- * that sells an archive should be built out of the archive.
- */
-
-/**
- * Six columns, dealt round-robin so neighbours never repeat a poster side by side.
- *
- * Count sets scale. Four put one poster across a third of the frame and the wall read as
- * a single blurred still; eight shrank the artwork to texture. Six is the size where a
- * poster is still a poster and the frame still holds a shelf of them.
- */
+/** Six columns, dealt round-robin so neighbours never repeat. */
 const COLUMNS = 6;
 const columns = Array.from({ length: COLUMNS }, (_, column) =>
   SHOWCASE.filter((_, index) => index % COLUMNS === column),
 );
 
-/** Adjacent columns run opposite ways at unequal speeds, or the wall reads as one sheet. */
+/** Neighbouring columns run opposite ways at different speeds. */
 const PACE = ["110s", "86s", "128s", "96s", "118s", "78s"];
 
-export default function PosterWall({ pinned = true }: { pinned?: boolean }) {
+/** Just the moving columns, sized by `className`. Tilted and centred. */
+export function PosterDrift({
+  className,
+  imageClassName,
+}: {
+  className: string;
+  imageClassName: string;
+}) {
+  return (
+    <div
+      className={`absolute top-1/2 left-1/2 flex items-start -translate-x-1/2 -translate-y-1/2 rotate-[-9deg] ${className}`}
+    >
+      {columns.map((posters, index) => (
+        <div
+          key={index}
+          style={{ animationDuration: PACE[index % PACE.length] }}
+          className={`flex min-w-0 flex-1 flex-col gap-3 pb-3 sm:pb-4 animate-[drift_linear_infinite] will-change-transform motion-reduce:animate-none sm:gap-4 ${
+            index % 2 ? "[animation-direction:reverse]" : ""
+          }`}
+        >
+          {/* Twice through, so -50% lands where it started. */}
+          {[...posters, ...posters].map(({ path, title }, position) => (
+            <img
+              key={`${path}-${position}`}
+              title={title}
+              src={posterUrl(path, "w342") ?? undefined}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={`aspect-2/3 w-full flex-none rounded-sm object-cover ${imageClassName}`}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The landing hero background: full bleed, up behind the navbar, fading out at the
+ * bottom.
+ */
+export default function PosterWall() {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none z-0 overflow-hidden ${
-        // Pinned, it is the ground for a page that is one screen tall. Unpinned, it
-        // belongs to the hero alone and scrolls away with it, fading out at the bottom
-        // rather than being cut off mid-poster.
-        pinned
-          ? "fixed inset-0"
-          : // Full bleed, and up past the furniture. The page it sits on is a padded
-            // column that starts below the bar — 24px of page padding, a 56px bar and its
-            // margin — so the wall climbs back out to the top of the window and runs the
-            // width of it. It fades out at the bottom rather than being cut off
-            // mid-poster.
-            "absolute -top-25 left-1/2 h-[112svh] w-screen -translate-x-1/2 [mask-image:linear-gradient(to_bottom,black_62%,transparent_99%)] sm:-top-32"
-      }`}
+      className="pointer-events-none absolute -top-25 left-1/2 z-0 h-[clamp(40rem,100svh,66rem)] max-sm:h-[clamp(38rem,100svh-4rem,52rem)] w-screen -translate-x-1/2 overflow-hidden [mask-image:linear-gradient(to_bottom,black_62%,transparent_99%)] sm:-top-32"
     >
       <div className="absolute inset-0">
-        {/* Tilted and oversized so no column end or outer edge is ever in frame. */}
-        <div className="absolute top-1/2 left-1/2 flex h-[190vh] w-[260vw] -translate-x-1/2 -translate-y-1/2 rotate-[-9deg] gap-2.5 sm:w-[132vw] sm:gap-3.5">
-          {columns.map((posters, index) => (
-            <div
-              key={index}
-              style={{ animationDuration: PACE[index % PACE.length] }}
-              className={`flex flex-1 flex-col gap-3 animate-[drift_linear_infinite] will-change-transform motion-reduce:animate-none sm:gap-4 ${
-                index % 2 ? "[animation-direction:reverse]" : ""
-              }`}
-            >
-              {/* Twice through, so -50% lands exactly where it started. */}
-              {[...posters, ...posters].map(({ path, title }, position) => (
-                <img
-                  key={`${path}-${position}`}
-                  title={title}
-                  src={posterUrl(path, "w342") ?? undefined}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-2/3 w-full flex-none rounded-sm object-cover opacity-72 brightness-[0.58] saturate-[1.2] light:opacity-46 light:brightness-[1.12] light:saturate-[0.9]"
-                />
-              ))}
-            </div>
-          ))}
-        </div>
+        {/* Tilted and oversized so no column end or edge is ever in frame. */}
+        <PosterDrift
+          className="h-[145%] w-[max(250vw,165svh)] gap-2.5 sm:w-[max(132vw,105svh)] sm:gap-3.5"
+          imageClassName="opacity-90 brightness-[0.78] saturate-[1.1] max-sm:opacity-75 max-sm:brightness-[0.72] light:opacity-80 light:brightness-[1.02] light:saturate-[0.95]"
+        />
       </div>
 
-      {/* Wide: a vignette rather than a side-weighted ramp. The card sits in the middle
-          now, so the ground has to be quietest in the middle and open at the edges — the
-          old ellipse hung its darkness off the left, where nothing is standing. */}
-      <div className="absolute inset-0 max-sm:hidden bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_54%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_52%,transparent)_45%,var(--color-canvas)_100%)] light:bg-[radial-gradient(120%_120%_at_50%_50%,color-mix(in_oklab,var(--color-canvas)_76%,transparent)_0%,color-mix(in_oklab,var(--color-canvas)_72%,transparent)_45%,var(--color-canvas)_100%)]" />
+      {/* Wide screens: solid behind the copy, posters on the right. */}
+      <div className="absolute inset-0 max-sm:hidden bg-[linear-gradient(to_right,var(--color-canvas)_0%,var(--color-canvas)_32%,color-mix(in_oklab,var(--color-canvas)_90%,transparent)_44%,color-mix(in_oklab,var(--color-canvas)_60%,transparent)_54%,color-mix(in_oklab,var(--color-canvas)_14%,transparent)_68%,transparent_82%)]" />
 
-      {/* Narrow: the same ellipse covers a phone entirely at its darkest stop, so the wall
-          disappears and the page is black with ghosts in it. A band instead — dark at the
-          ends where the navbar and the fold are, open across the middle. */}
-      <div className="absolute inset-0 sm:hidden bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_74%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_70%,transparent)_66%,var(--color-canvas)_100%)] light:bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_82%,transparent)_26%,color-mix(in_oklab,var(--color-canvas)_80%,transparent)_66%,var(--color-canvas)_100%)]" />
+      {/* Keep tablet copy legible and let more artwork through above the phone headline. */}
+      <div className="absolute inset-0 hidden sm:max-lg:block bg-linear-to-r from-canvas via-canvas/65 via-55% to-transparent" />
+      <div className="absolute inset-0 sm:hidden bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_44%,transparent)_16%,color-mix(in_oklab,var(--color-canvas)_84%,transparent)_43%,var(--color-canvas)_100%)] light:bg-[linear-gradient(to_bottom,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_64%,transparent)_16%,color-mix(in_oklab,var(--color-canvas)_92%,transparent)_43%,var(--color-canvas)_100%)]" />
 
-      {/* Only the ends: the navbar needs a ground to sit on, and the wall should leave the
-          frame rather than stop at it. */}
+      {/* Fade at the ends only. */}
       <div className="absolute inset-0 max-sm:hidden bg-linear-to-b from-canvas via-transparent via-40% to-canvas/90" />
     </div>
   );

@@ -4,13 +4,7 @@ import Card from "@/components/archive/media-grid/card";
 import Skeleton from "@/components/ui/skeleton";
 import ScrollRail from "@/components/home/scroll-rail";
 
-/**
- * A shelf of titles, built from the archive's own card at shelf size.
- *
- * It used to be a second, thinner card that showed a poster, a name and a bare score, and
- * it drifted immediately: the archive says whether something is on your watchlist and
- * which way your thumb went, and the home page quietly did not. One card, two sizes.
- */
+/** A shelf of titles using the archive's card at shelf size. */
 export default function PosterRail({
   items,
   loading,
@@ -20,7 +14,7 @@ export default function PosterRail({
   items: ItemRow[];
   loading: boolean;
   count?: number;
-  /** Whose shelf this is. A friend's card has to open their copy, not yours. */
+  /** Whose shelf this is. A friend's card opens their copy. */
   user?: string;
 }) {
   if (loading && items.length === 0) {

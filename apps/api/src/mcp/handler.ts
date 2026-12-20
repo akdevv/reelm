@@ -5,13 +5,12 @@ import { callerFor } from "@/mcp/call";
 import { registerTools } from "@/mcp/tools";
 
 /**
- * What the OAuth provider hands us once it has checked the token. `sid` is the session
- * minted when this client was approved; it never leaves the Worker.
+ * From the OAuth provider after it checks the token. `token` is the client's session; it never leaves the Worker.
  */
-export interface Props {
-  userId: number;
+interface Props {
+  userId: string;
   handle: string;
-  sid: string;
+  token: string;
 }
 
 const INSTRUCTIONS = [
@@ -27,24 +26,14 @@ const INSTRUCTIONS = [
   "Nothing here has an undo. Ask before deleting.",
 ].join("\n");
 
-/**
- * One server per request, with no session id.
- *
- * Stateless is the right shape on Workers: an isolate is not guaranteed to survive
- * between requests, so a server held in module scope would be a cache that sometimes
- * exists. Building one costs a few object allocations, and every request already carries
- * the grant it needs.
- */
+/** A new stateless server per request: isolates don't reliably survive between requests. */
 export default {
   async fetch(request: Request, env: CloudflareBindings, ctx: ExecutionContext) {
-    // The provider decrypts the grant onto the context before handing over. Typed here
-    // because the platform's own ExecutionContext knows nothing about it.
+    // The provider puts the grant on the context; ExecutionContext's type doesn't know about it.
     const props = (ctx as ExecutionContext & { props?: Props }).props;
-    if (!props?.sid) return Response.json({ error: "unauthorised" }, { status: 401 });
+    if (!props?.token) return Response.json({ error: "unauthorised" }, { status: 401 });
 
-    // A client draws this in its connector list. Without `icons` it falls back to the
-    // first letter of the name, which is why reelm showed as a bare "R". The origin
-    // comes off the request so a dev server advertises its own art, not production's.
+    // Clients show these icons in their connector list. Origin comes from the request so dev serves its own.
     const origin = new URL(request.url).origin;
     const server = new McpServer(
       {
@@ -53,9 +42,7 @@ export default {
         version: "1.0.0",
         description: "A personal film and TV archive.",
         websiteUrl: origin,
-        // PNG first: the square cut of the mark, because a client drawing an avatar
-        // wants a square and SVG is not rendered everywhere. favicon.svg is the wide
-        // ticket and was being dropped on both counts.
+        // PNG first: clients want a square, and not all render SVG.
         icons: [
           { src: `${origin}/icon.png`, mimeType: "image/png", sizes: ["512x512"] },
           { src: `${origin}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
@@ -63,11 +50,10 @@ export default {
       },
       { instructions: INSTRUCTIONS },
     );
-    registerTools(server, callerFor(origin, props.sid, env, ctx));
+    registerTools(server, callerFor(origin, props.token, env, ctx));
 
     const transport = new WebStandardStreamableHTTPServerTransport({
-      // No session id and a plain JSON answer: every request stands alone, which is what
-      // lets any isolate serve any call.
+      // Stateless: any isolate can serve any call.
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });

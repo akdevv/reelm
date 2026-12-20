@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { addItems, addUser, api, get, idOf, json, post, seed } from "./helpers";
 
-/** Awkward on purpose: a lowercase title, two LIKE wildcards, one item with no metadata. */
+/** Awkward on purpose: a lowercase title, LIKE wildcards, and an item with no meta. */
 const library = () =>
   seed(
     [
@@ -106,7 +106,7 @@ describe("GET /api/items — pagination", () => {
   });
 
   it("keeps tied rows stable across pages instead of reshuffling", async () => {
-    // Three titles score 9. Without a tie-break SQLite may reorder them per query.
+    // Three titles score 9; without a tie-break SQLite may reorder them.
     const seen: number[] = [];
     for (let page = 1; page <= 4; page++) {
       const body = await get(`/api/items?sort=score&limit=2&page=${page}`);
@@ -192,7 +192,7 @@ describe("GET /api/items — sorting", () => {
   });
 
   it("sorts titles case-insensitively", async () => {
-    // A byte-wise sort would put every lowercase title after "Zulu".
+    // A byte-wise sort would put lowercase titles after "Zulu".
     expect(await titles("?sort=title")).toEqual([
       "50% Off",
       "aardvark",
@@ -410,7 +410,7 @@ describe("DELETE /api/items/:id", () => {
 });
 
 describe("what you are part-way through", () => {
-  /** A show with three seasons of 3, and a film nobody has finished. */
+  /** Three seasons of 3 episodes, plus an unfinished film. */
   const midway = () =>
     seed(
       [
@@ -451,8 +451,7 @@ describe("what you are part-way through", () => {
     expect(show).toMatchObject({ watched: 4, total: 9, next: { season: 2, episode: 2 } });
     expect(show.lastAt).not.toBeNull();
 
-    // Specials are trackable but never part of the count: season 0 has two episodes and
-    // neither the total nor the next episode knows about them.
+    // Season 0 (specials) counts in neither the total nor the next episode.
     expect(show.total).toBe(9);
   });
 

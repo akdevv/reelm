@@ -111,13 +111,13 @@ describe("notes", () => {
     await env.DB.prepare(
       "insert into friendship (user_a, user_b, requested_by, status) values (?, ?, ?, 'accepted')",
     )
-      .bind(Math.min(me, friend), Math.max(me, friend), me)
+      .bind(...[me, friend].sort(), me)
       .run();
 
     const asFriend = (path: string) =>
-      SELF.fetch(`http://test${path}`, { headers: { cookie: "sid=friend-session" } }).then(
-        (r) => r.json() as Promise<any>,
-      );
+      SELF.fetch(`http://test${path}`, {
+        headers: { authorization: "Bearer friend-session" },
+      }).then((r) => r.json() as Promise<any>);
 
     const list = await asFriend("/api/items?user=tester");
     expect(list.items[0].title).toBe("Past Lives");
@@ -126,7 +126,6 @@ describe("notes", () => {
     const detail = await asFriend(`/api/items/${list.items[0].id}?user=tester`);
     expect(detail.note).toBeNull();
 
-    // And a friend can't find it by what you wrote, either.
     expect((await asFriend("/api/items?user=tester&q=flight")).items).toHaveLength(0);
   });
 });

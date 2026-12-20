@@ -4,17 +4,10 @@ import Poster from "@/components/common/poster";
 import PosterWash from "@/components/common/poster-wash";
 import TakeForm from "@/components/take/take-form";
 import { Button } from "@/components/ui/button";
-import Dialog, { DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import Dialog, { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import type { Draft } from "@/lib/use-item-draft";
 
-/**
- * Editing your take, in the same dialog the add flow uses to ask the same question.
- *
- * It used to be a panel that unfolded inside the page, which meant the form pushed the
- * cast and the crew down every time you opened it, and the whole page stayed live behind
- * a set of half-committed answers. A dialog is the honest shape: a modal question with a
- * Save and a Cancel, and the page it belongs to holding still underneath.
- */
+/** Edit your take, in the same form the add flow uses. */
 export default function TakeDialog({
   open,
   title,
@@ -39,46 +32,43 @@ export default function TakeDialog({
   dirty: boolean;
   error: string | null;
   edit: (change: Partial<Draft>) => void;
-  /** Discards the draft — the caller owns the reset, since it owns the draft. */
+  /** Discards the draft. The caller resets it, since it owns it. */
   onClose: () => void;
   onSave: () => void;
 }) {
   return (
     <Dialog
+      sheet
       open={open}
       onClose={onClose}
       label="Your take"
-      className="w-132 overflow-hidden bg-surface/78 backdrop-blur-2xl"
+      className="w-132 overflow-clip bg-surface/78 backdrop-blur-2xl"
     >
       <div className="relative flex max-h-[88vh] flex-col">
         <PosterWash path={posterPath} className="h-40" />
 
         <div className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-          <DialogHeader title="Your take" busy={busy} onClose={onClose} />
+          <DialogClose floating disabled={busy} onClick={onClose} />
 
-          {/* Which title you are answering for: the poster at a size you can read, and the
-              name set as a name. */}
-          <div className="flex items-center gap-4 p-5 max-sm:gap-3.5 max-sm:p-4">
+          <div className="flex items-end gap-4 px-5 pt-6 pb-5 max-sm:px-4 max-sm:pt-5">
             <Poster
               path={posterPath}
               title={title}
               size="w342"
-              monogram="text-[20px]"
-              className="w-15 flex-none rounded-sm shadow-card ring-1 ring-ink/10 max-sm:w-13"
+              monogram="text-[24px]"
+              className="w-28 flex-none rounded-sm shadow-card ring-1 ring-ink/10 max-sm:w-26"
             />
-
-            {/* The heading is "Your take" — this only says which title you are answering
-                for, so it is set below the bar's weight rather than above it. Two lines
-                before it clips: a long name broke mid-word at the poster's edge. */}
-            <p className="line-clamp-2 min-w-0 flex-1 font-display text-[21px] leading-[1.15] tracking-[-0.01em] text-balance text-ink-2 [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] max-sm:text-[19px] light:[text-shadow:none]">
-              {title}
-            </p>
+            <div className="min-w-0 flex-1 pr-8 pb-1 max-sm:pr-0">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-ink-3 uppercase">
+                {kind === "film" ? "Film" : "Show"}
+              </p>
+              <h2 className="mt-1.5 line-clamp-3 font-display text-[34px] leading-[1.02] tracking-[-0.02em] text-balance text-ink [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] max-sm:text-[31px] light:[text-shadow:none]">
+                {title}
+              </h2>
+            </div>
           </div>
 
-          {/* No rule between the title and the questions about it: the header bar above
-              already divides the dialog once, and a second line turned the poster into a
-              banner sitting in its own compartment. */}
-          <div className="px-5 pt-1 pb-5 max-sm:px-4">
+          <div className="px-5 pb-5 max-sm:px-4">
             <TakeForm draft={draft} kind={kind} statuses={statuses} busy={busy} onChange={edit} />
           </div>
         </div>

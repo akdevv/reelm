@@ -2,15 +2,17 @@ import type { Context } from "hono";
 
 import type { App } from "@/lib/session";
 import type { SearchResult } from "@reelm/shared";
+import { env } from "cloudflare:workers";
 
-const BASE_URL = "https://api.themoviedb.org/3";
+// Only the end-to-end tests set TMDB_URL, to point at a fake TMDB.
+const baseUrl = () =>
+  (env as Partial<CloudflareBindings>).TMDB_URL ?? "https://api.themoviedb.org/3";
 const DAY = 86_400;
 const MONTH = 30 * DAY;
 
 type AppContext = Context<App>;
 
-/** An episode as TMDB's show payload names it: just enough to place it. */
-export interface TmdbAiring {
+interface TmdbAiring {
   air_date?: string | null;
   season_number?: number;
   episode_number?: number;
@@ -53,6 +55,9 @@ export interface TmdbSearchResult {
   first_air_date?: string;
   poster_path?: string | null;
   vote_average?: number;
+  vote_count?: number;
+  genre_ids?: number[];
+  original_language?: string;
 }
 
 export interface TmdbSearchPage {
@@ -69,12 +74,8 @@ export type Kind = "movie" | "tv";
 export const TYPE = { movie: "film", tv: "show" } as const;
 
 /**
- * One TMDB row as the add dialog and the recc shelves both want it — the shape POST
- * /api/items takes unchanged.
- *
- * `kind` is passed in rather than read off the row: `media_type` is only there on the
- * multi-search and trending endpoints, and absent on `/movie/:id/recommendations`, where
- * the answer is simply the kind you asked about.
+ * A TMDB row in the shape POST /api/items takes.
+ * `kind` is passed in because `media_type` is missing on some endpoints.
  */
 export const toResult = (kind: Kind, r: TmdbSearchResult): SearchResult => {
   const date = kind === "movie" ? r.release_date : r.first_air_date;
@@ -88,7 +89,7 @@ export const toResult = (kind: Kind, r: TmdbSearchResult): SearchResult => {
   };
 };
 
-/** Films and shows only. People come back from a multi-search too. */
+/** Films and shows only; multi-search also returns people. */
 export const toResults = (d: TmdbSearchPage): SearchResult[] =>
   (d.results ?? [])
     .filter((r) => r.media_type === "movie" || r.media_type === "tv")
@@ -100,30 +101,46 @@ export function parseKey(key: string): [Kind, string] | null {
   return [kind, id];
 }
 
-export async function fetchTmdb<T = TmdbPayload>(apiKey: string, path: string) {
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
+const RETRY_WAIT_MS = 500;
+
+/**
+ * One GET against TMDB. Null when there's nothing or it can't be reached.
+ * Retries once on a dropped connection, 429 or 5xx, honoring Retry-After.
+ */
+export async function fetchTmdb<T = TmdbPayload>(
+  apiKey: string,
+  path: string,
+  retry = true,
+): Promise<T | null> {
+  const name = path.split("?")[0];
+  const again = async (waitMs: number): Promise<T | null> => {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    return fetchTmdb<T>(apiKey, path, false);
+  };
+
   let res: Response;
   try {
-    // Without this a hung connection (a blocked or hijacked DNS answer for
-    // api.themoviedb.org, say) never settles and the page spins forever.
-    res = await fetch(`${BASE_URL}${path}&api_key=${apiKey}`, {
+    // Without a timeout, a hung connection never settles.
+    res = await fetch(`${baseUrl()}${path}&api_key=${apiKey}`, {
       signal: AbortSignal.timeout(8_000),
     });
   } catch (cause) {
-    console.error(`tmdb unreachable for ${path.split("?")[0]}`, cause);
-    return null;
+    console.error(`tmdb unreachable for ${name}`, cause);
+    return retry ? again(RETRY_WAIT_MS) : null;
   }
   if (!res.ok) {
-    console.error(`tmdb ${res.status} for ${path.split("?")[0]}`);
+    console.error(`tmdb ${res.status} for ${name}`);
+    if (retry && RETRY_STATUS.has(res.status)) {
+      const after = Number(res.headers.get("retry-after"));
+      return again(after > 0 ? Math.min(after * 1000, 3_000) : RETRY_WAIT_MS);
+    }
     return null;
   }
   return (await res.json()) as T;
 }
 
-/**
- * Bumped whenever the shape of what we cache changes — appending watch/providers, say.
- * The old entries stay in the cache until they expire, but nothing reads them again, so
- * a title someone opened last week doesn't sit there missing a field for a month.
- */
+/** Bump when the cached shape changes, so old entries are never read again. */
 const SHAPE = 2;
 
 export async function proxy<T = TmdbPayload>(
@@ -148,22 +165,14 @@ export async function proxy<T = TmdbPayload>(
   return res;
 }
 
-/** All `cached` needs of a context: where to build the key, and where to park the write. */
-export type CacheHost = {
+type CacheHost = {
   req: { url: string };
   executionCtx: { waitUntil: (promise: Promise<unknown>) => void };
 };
 
 /**
- * The same edge cache `proxy` uses, for a TMDB call that is not a route of its own.
- *
- * `/api/reccs` fans out to a handful of TMDB endpoints and returns one merged body, so
- * there is no request URL to key the parts on. The key is built on the Worker's own
- * origin because the Cache API refuses a key from another host, and `/__tmdb/` is not a
- * route, so it can never collide with a real one.
- *
- * What is stored is public TMDB data, never anything of yours — two accounts that both
- * loved the same film share the fetch.
+ * The same edge cache `proxy` uses, for TMDB calls that aren't routes of their own.
+ * Keyed on the Worker's origin (the Cache API refuses other hosts). Only public TMDB data is cached.
  */
 export async function cached<T>(
   c: CacheHost,
@@ -178,7 +187,7 @@ export async function cached<T>(
   if (hit) return (await hit.json()) as T;
 
   const value = await compute();
-  // A TMDB outage must not be cached for a month.
+  // Don't cache a TMDB outage.
   if (value === null) return null;
 
   c.executionCtx.waitUntil(

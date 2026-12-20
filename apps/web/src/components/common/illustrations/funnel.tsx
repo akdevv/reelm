@@ -11,9 +11,13 @@ export default function Funnel() {
         <clipPath id="funnel-mouth">
           <ellipse cx="100" cy="40" rx="48" ry="11" />
         </clipPath>
+        <linearGradient id="funnel-side">
+          <stop stopColor="var(--color-raised)" />
+          <stop offset="0.32" stopColor="var(--color-line)" />
+          <stop offset="0.8" stopColor="var(--color-raised)" />
+        </linearGradient>
       </defs>
 
-      {/* Still falling: the archive's own 2:3 card, outlined so it reads against the page */}
       <rect
         x="70"
         y="8"
@@ -27,17 +31,15 @@ export default function Funnel() {
         strokeWidth="1.4"
       />
 
-      {/* The cone narrows almost to a point before the spout picks up, so the taper reads as a V */}
       <path
-        d="M52 40 93 90v25q0 3 3 3h8q3 0 3-3V90l36-50A48 11 0 0 1 52 40Z"
-        fill="var(--color-raised)"
+        d="M52 40 91 88v23q0 3 3 3h12q3 0 3-3V88l39-48A48 11 0 0 1 52 40Z"
+        fill="url(#funnel-side)"
         stroke="var(--color-ink-3)"
         strokeOpacity="0.6"
-        strokeWidth="2.4"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
 
-      {/* The mouth is a hole: darker than the body, with the lip inside it */}
       <ellipse
         cx="100"
         cy="40"
@@ -58,22 +60,20 @@ export default function Funnel() {
         strokeWidth="1.5"
       />
 
-      {/* One title already gone in, clipped by the rim so it reads as below it */}
       <g clipPath="url(#funnel-mouth)">
         <rect
-          x="95"
-          y="31"
-          width="10"
-          height="15"
+          x="92"
+          y="29"
+          width="16"
+          height="24"
           rx="2"
-          transform="rotate(9 100 38.5)"
+          transform="rotate(14 100 38.5)"
           fill="var(--color-accent)"
         />
       </g>
 
-      {/* Where results would land */}
       <path
-        d="M64 131H136"
+        d="M72 127H128"
         fill="none"
         stroke="var(--color-line)"
         strokeWidth="2"

@@ -4,7 +4,7 @@ import Funnel from "@/components/common/illustrations/funnel";
 import StateShell from "@/components/common/state-shell";
 import { Button } from "@/components/ui/button";
 
-/** The archive has things in it — this particular query just isn't one of them. */
+/** The archive has titles; this query matches none. */
 export default function NoMatchesState({ onClear }: { onClear: () => void }) {
   return (
     <StateShell

@@ -26,7 +26,11 @@ export default function Poster({
 
   return (
     <div className={`relative aspect-2/3 overflow-hidden bg-surface ${className}`}>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-linear-to-b from-raised to-surface px-[12%] text-center">
+      {/* Decorative: the parent names the title. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-linear-to-b from-raised to-surface px-[12%] text-center"
+      >
         <span className={`font-display leading-none tracking-[0.03em] text-ink/22 ${monogram}`}>
           {initials(title)}
         </span>

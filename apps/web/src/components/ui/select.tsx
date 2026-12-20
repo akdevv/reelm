@@ -5,12 +5,8 @@ const ON = "border-accent/35 bg-accent-wash text-accent-text";
 const OFF = "border-line-soft text-ink-2 hover:border-line hover:bg-raised/40 hover:text-ink";
 
 /**
- * A native `<select>` with a mark on its left and our own chevron on its right.
- *
- * Native because it is the one control the platform already does better than anything we
- * would build: a phone gives it a wheel, a desktop gives it a real list, and neither needs
- * a keyboard model written from scratch. It lights up when it is holding a choice, so a
- * narrowed list says so without a separate count.
+ * A native `<select>` with an icon and our own chevron. Highlights when not on its
+ * default.
  */
 export default function Select({
   label,

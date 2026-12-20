@@ -10,13 +10,13 @@ import { items, meta, metaGenres, metaSeasons, watches } from "@/schema";
 
 const app = new Hono<App>();
 
-/** One 10/10 title is a fluke, not a favourite genre. */
+/** A genre needs at least this many titles to count as a favourite. */
 const GENRE_FLOOR = 3;
 const TOP_N = 8;
 
 const avg = (ns: number[]) => (ns.length ? ns.reduce((a, b) => a + b, 0) / ns.length : null);
 
-/** Folded in JS: at a few hundred titles that beats a dozen GROUP BYs. */
+/** Computed in JS: for a few hundred titles that beats many GROUP BYs. */
 app.get("/", async (c) => {
   const status = c.req.query("status") ?? "watched";
   if (status !== "all" && !STATUSES.includes(status as Status))
@@ -35,7 +35,7 @@ app.get("/", async (c) => {
           status === "all" ? undefined : eq(items.status, status as Status),
         ),
       ),
-    // Joined rather than read whole: another account's history must not reach the fold.
+    // Joined, so only this user's watches are counted.
     database
       .select({ itemId: watches.itemId, season: watches.season, episode: watches.episode })
       .from(watches)

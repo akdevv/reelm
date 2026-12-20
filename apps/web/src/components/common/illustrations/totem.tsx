@@ -18,14 +18,12 @@ export default function Totem() {
           <stop offset="0%" stopColor="var(--color-accent-text)" />
           <stop offset="100%" stopColor="var(--color-accent)" />
         </linearGradient>
-        {/* Contact pool — soft edged, a hard ellipse reads as unfinished */}
-        <radialGradient id="pool">
+        <radialGradient id="totem-pool">
           <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.3" />
           <stop offset="55%" stopColor="var(--color-accent)" stopOpacity="0.1" />
           <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
         </radialGradient>
 
-        {/* Rim strokes fade out before the brim tapers to its points */}
         <linearGradient id="rimDark" x1="0" x2="1">
           <stop offset="0%" stopColor="#000" stopOpacity="0" />
           <stop offset="26%" stopColor="#000" stopOpacity="0.16" />
@@ -39,7 +37,6 @@ export default function Totem() {
           <stop offset="100%" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
 
-        {/* Clipping tapers the shading: a wide stroke trimmed to the body */}
         <clipPath id="spireClip">
           <path d={SPIRE} />
         </clipPath>
@@ -48,10 +45,9 @@ export default function Totem() {
         </clipPath>
       </defs>
 
-      <ellipse cx="100" cy="153" rx="30" ry="7" fill="url(#pool)" />
+      <ellipse cx="100" cy="153" rx="30" ry="7" fill="url(#totem-pool)" />
 
       <g className="origin-[100px_148px] animate-[totem-wobble_2.8s_ease-in-out_infinite] motion-reduce:animate-none">
-        {/* Saucer, then the spire above it and the underside below */}
         <ellipse cx="100" cy="92" rx="70" ry="7" fill="var(--color-accent-text)" />
         <path d={SPIRE} fill="url(#spire)" />
         <path d={UNDER} fill="var(--color-accent)" />
@@ -94,7 +90,6 @@ export default function Totem() {
           />
         </g>
 
-        {/* Back edge catches light, near edge turns under into shadow */}
         <path d={FAR_RIM} fill="none" stroke="url(#rimLight)" strokeWidth="1.25" />
         <path d={NEAR_RIM} fill="none" stroke="url(#rimDark)" strokeWidth="1.5" />
       </g>
