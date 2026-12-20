@@ -1,24 +1,11 @@
-import { and, eq, lt } from "drizzle-orm";
-import type { Context } from "hono";
-
-import type { DB } from "@/db";
-import { publicOrigin } from "@/lib/login";
-import type { App } from "@/lib/session";
-import { emailTokens } from "@/schema";
-
 /**
- * Email, through Resend's HTTP API. One fetch, no SDK.
- *
- * Optional like Google is: without RESEND_API_KEY nothing is sent, the routes that need
- * mail say it is switched off, and in dev the link is printed to the wrangler console
- * instead, so the flows can still be clicked through locally.
+ * Email through Resend's HTTP API. Optional: without a key nothing is sent, and dev prints the link to the console.
  */
 export const mailEnabled = (env: CloudflareBindings) => !!env.RESEND_API_KEY && !!env.MAIL_FROM;
 
 interface Mail {
   to: string;
   subject: string;
-  /** Plain text first: it is what most of these will be read as, and it can't break. */
   text: string;
   html: string;
 }
@@ -30,7 +17,7 @@ async function sendMail(env: CloudflareBindings, mail: Mail) {
   }
   let res: Response;
   try {
-    res = await fetch("https://api.resend.com/emails", {
+    res = await fetch(`${env.RESEND_URL ?? "https://api.resend.com"}/emails`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -40,7 +27,7 @@ async function sendMail(env: CloudflareBindings, mail: Mail) {
       signal: AbortSignal.timeout(10_000),
     });
   } catch (cause) {
-    // Mail runs after the response in waitUntil, where a throw would go nowhere useful.
+    // Runs after the response, so log instead of throwing.
     console.error("resend unreachable", cause);
     return false;
   }
@@ -51,92 +38,82 @@ async function sendMail(env: CloudflareBindings, mail: Mail) {
   return true;
 }
 
-const LIFETIME = { reset: 60 * 60_000, verify: 7 * 24 * 60 * 60_000 } as const;
-type Purpose = keyof typeof LIFETIME;
-
-const sha256 = async (text: string) =>
-  Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
-
-/** A fresh link token. Any earlier unused one for the same purpose stops working. */
-async function issueToken(database: DB, userId: number, purpose: Purpose, email: string) {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-
-  await database
-    .delete(emailTokens)
-    .where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose)));
-  await database.insert(emailTokens).values({
-    tokenHash: await sha256(token),
-    userId,
-    purpose,
-    email,
-    expiresAt: new Date(Date.now() + LIFETIME[purpose]).toISOString(),
-  });
-  return token;
-}
-
-/** The token's row if it is real, unexpired and for this purpose — and spent either way. */
-export async function redeemToken(database: DB, token: unknown, purpose: Purpose) {
-  if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
-  const [row] = await database
-    .delete(emailTokens)
-    .where(eq(emailTokens.tokenHash, await sha256(token)))
-    .returning();
-  // Sweep while here: nothing else ever clears expired links.
-  await database.delete(emailTokens).where(lt(emailTokens.expiresAt, new Date().toISOString()));
-  if (!row || row.purpose !== purpose || Date.parse(row.expiresAt) < Date.now()) return null;
-  return row;
-}
-
 const escape = (text: string) =>
   text.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
-/** One plain layout for every message: a line, a button, the link spelled out. */
-function letter(lead: string, action: string, url: string, after: string) {
-  const text = `${lead}\n\n${action}: ${url}\n\n${after}\n\n— Reelm`;
-  const html = `<!doctype html><html><body style="margin:0;background:#0b0b0b;padding:32px 16px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
-<div style="max-width:440px;margin:0 auto;background:#151515;border:1px solid #2a2a2a;border-radius:10px;padding:28px">
-<p style="margin:0 0 20px;font-family:Georgia,serif;font-size:26px;color:#f2f2f0">Reelm<span style="color:#ff6a1f">.</span></p>
-<p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#c9c9c6">${escape(lead)}</p>
-<a href="${escape(url)}" style="display:inline-block;background:#ff6a1f;color:#1a0b02;text-decoration:none;font-size:14px;padding:11px 20px;border-radius:6px">${escape(action)}</a>
-<p style="margin:22px 0 0;font-size:12.5px;line-height:1.55;color:#8a8a86">${escape(after)}</p>
-<p style="margin:14px 0 0;font-size:11.5px;color:#5f5f5b;word-break:break-all">${escape(url)}</p>
+/** Shared layout. No background or color scheme, so each mail client handles light and dark. */
+function letter({
+  preview,
+  heading,
+  body,
+  action,
+  url,
+  after,
+}: {
+  preview: string;
+  heading: string;
+  body: string;
+  action: string;
+  url: string;
+  after: string;
+}) {
+  const text = `${heading}\n\n${body}\n\n${action}: ${url}\n\n${after}\n\nReelm`;
+  const serif = "'Instrument Serif',Georgia,'Times New Roman',serif";
+  const sans = "Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(heading)}</title></head>
+<body style="margin:0;padding:0">
+<div style="display:none;max-height:0;overflow:hidden">${escape(preview)}</div>
+<div style="max-width:460px;margin:0 auto;padding:40px 24px;font-family:${sans};color:#121212">
+<p style="margin:0 0 36px;font-family:${serif};font-size:22px;line-height:1">Reelm<span style="color:#ff6a1f">.</span></p>
+<h1 style="margin:0 0 14px;font-family:${serif};font-size:30px;font-weight:400;line-height:1.1;letter-spacing:-0.01em">${escape(heading)}</h1>
+<p style="margin:0 0 28px;font-size:15px;line-height:1.6;color:#5c5c5a">${escape(body)}</p>
+<a href="${escape(url)}" style="display:inline-block;background:#ff6a1f;color:#140702;text-decoration:none;font-size:14px;font-weight:500;padding:12px 22px;border-radius:6px">${escape(action)}</a>
+<p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#6a6a6d">${escape(after)}</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #dedede;font-size:12px;line-height:1.6;color:#8c8c8c">Button not working? Paste this into your browser:<br><a href="${escape(url)}" style="color:#8c8c8c;word-break:break-all">${escape(url)}</a></p>
 </div></body></html>`;
   return { text, html };
 }
 
-export async function sendReset(c: Context<App>, database: DB, userId: number, email: string) {
-  const token = await issueToken(database, userId, "reset", email);
-  const url = `${publicOrigin(c)}/reset?token=${token}`;
-  return sendMail(c.env, {
-    to: email,
+export const sendReset = (env: CloudflareBindings, to: string, url: string) =>
+  sendMail(env, {
+    to,
     subject: "Reset your Reelm password",
-    ...letter(
-      "Someone asked to reset the password for this address on Reelm. If it was you, the link below works for the next hour.",
-      "Choose a new password",
+    ...letter({
+      preview: "This link works for the next hour.",
+      heading: "Reset your password",
+      body: "Someone asked to reset the password for this address on Reelm. If it was you, choose a new one below. The link works for the next hour.",
+      action: "Choose a new password",
       url,
-      "If it wasn't you, ignore this email. Your password stays as it is.",
-    ),
+      after: "If it wasn't you, ignore this email. Your password stays as it is.",
+    }),
   });
-}
 
-export async function sendVerify(c: Context<App>, database: DB, userId: number, email: string) {
-  const token = await issueToken(database, userId, "verify", email);
-  const url = `${publicOrigin(c)}/api/auth/verify?token=${token}`;
-  return sendMail(c.env, {
-    to: email,
+export const sendVerify = (env: CloudflareBindings, to: string, url: string) =>
+  sendMail(env, {
+    to,
     subject: "Confirm your email for Reelm",
-    ...letter(
-      "Confirm this is your address, so you can reset your password if you ever need to and connect Google with the same email.",
-      "Confirm my email",
+    ...letter({
+      preview: "One click and your archive is open.",
+      heading: "Confirm your email",
+      body: "One click and you're in. Confirming also lets you reset your password and connect Google with this address.",
+      action: "Confirm my email",
       url,
-      "If you didn't sign up for Reelm, ignore this email and nothing happens.",
-    ),
+      after: "If you didn't sign up for Reelm, ignore this email and nothing happens.",
+    }),
   });
-}
+
+/** Sign-up looks the same for new and taken emails; this tells the owner. */
+export const sendExisting = (env: CloudflareBindings, to: string, url: string) =>
+  sendMail(env, {
+    to,
+    subject: "You already have a Reelm account",
+    ...letter({
+      preview: "Sign in instead. Your archive is where you left it.",
+      heading: "You already have an account",
+      body: "Someone tried to create a Reelm account with this address, but it already has one. Sign in with Google or your password. If you've forgotten the password, you can reset it from the sign-in page.",
+      action: "Sign in to Reelm",
+      url,
+      after: "If this wasn't you, ignore this email. Nothing has changed.",
+    }),
+  });

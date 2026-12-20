@@ -1,8 +1,11 @@
-# Reelm.
+# Reelm
 
-A private ledger for films and television: what you watched, what you made of it, and the
-hours it came to. It runs on one Cloudflare Worker, and you can ask Claude or ChatGPT about
-your own archive through its MCP server.
+Track the films and shows you watch: scores, notes, episode progress and the hours it all
+adds up to. Ask Claude or ChatGPT about your own watch history through its MCP server.
+Free, open source, and it runs on a single Cloudflare Worker.
+
+**[Try it at reelm.akdevv.workers.dev](https://reelm.akdevv.workers.dev)** or deploy your
+own copy:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/akdevv/reelm)
 
@@ -14,6 +17,9 @@ your own archive through its MCP server.
   a private note and, optionally, the day you watched it.
 - **Watching.** Every show you're part-way through, sorted into _ready to watch_, _waiting
   on new episodes_ (with the next air date) and _paused_. One tap logs the next episode.
+- **Something new.** Ask for a mood or a film you loved and get titles you haven't seen,
+  weighted by what you scored highest. Every title shows where it's streaming in your
+  country (via JustWatch).
 - **Stats.** Hours watched, genres by time and by score, score spread, biggest time sinks,
   and decades.
 - **Lists and friends.** Hand-made lists you can share with friends or open for them to
@@ -21,7 +27,10 @@ your own archive through its MCP server.
 - **MCP server.** Connect `https://<your-worker>/mcp` as a custom connector and ask
   _"what should I watch tonight from my watchlist?"_ about your own data. It uses OAuth,
   so there are no keys to paste.
-- **Sign in** with Google, GitHub, or an email and password, with password reset by email.
+- **Sign in** with Google, or an email and password, with optional password reset by email. Auth
+  is [Better Auth](https://www.better-auth.com), running in the Worker against D1.
+- **Your data, your call.** Export everything as JSON or CSV, import it back (or into your
+  own copy), and delete your account from Settings.
 - **Installable.** Add it to your home screen and it opens like an app, even offline.
 
 <p>
@@ -47,10 +56,11 @@ for shows people are watching.
 ## Deploy your own
 
 **One click:** press **Deploy to Cloudflare** above. Cloudflare copies the repo to your
-GitHub, creates the D1 database and KV namespace, and asks for one secret: a free
-[TMDB API key](https://www.themoviedb.org/settings/api). It builds, runs the migrations
-and deploys. Email and password sign-in works straight away. GitHub, Google and email
-reset are optional secrets you can add later in the Worker's settings.
+GitHub, creates the D1 database and KV namespace, and asks for two secrets: a free
+[TMDB API key](https://www.themoviedb.org/settings/api) and `BETTER_AUTH_SECRET`, any long
+random string. It builds, runs the migrations and deploys. Email and password sign-in
+works straight away. Google and email reset are optional secrets you can add later in
+the Worker's settings.
 
 **By hand:** [`notes/deploy.md`](notes/deploy.md) goes through it step by step. After the
 first time it's `pnpm run deploy`, or the **Deploy** workflow in GitHub Actions. CI runs
@@ -71,7 +81,7 @@ pnpm dev                          # web on :5173, API on :8787
 ```
 
 Open http://localhost:5173 and create an account with an email and password. To add
-GitHub or Google sign-in, or email, uncomment their lines in `.env`. In dev,
+Google sign-in, or email, uncomment their lines in `.env`. In dev,
 password-reset links are printed to the API console.
 
 ```bash

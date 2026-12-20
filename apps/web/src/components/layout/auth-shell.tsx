@@ -1,36 +1,76 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
-import PosterWall from "@/components/common/poster-wall";
+import { PosterDrift } from "@/components/common/poster-wall";
+import Logo from "@/components/layout/logo";
+import ThemeToggle from "@/components/layout/theme-toggle";
+import { cn } from "@/lib/cn";
 
 /**
- * The signed-out composition: one card, centred, on the moving wall.
- *
- * The card belongs because it is not a new object: the app already has a surface that
- * floats above other content — the dialog — and this is that recipe, at `raised` rather
- * than `surface` so it sits a step above the wall instead of matching it.
- *
- * No pool behind it and only a short shadow: a wide soft halo around a small card reads
- * as a smudge on the artwork rather than as depth. The separation comes from the card's
- * own value sitting below the wall's, which is quieter and truer than casting light.
+ * Layout for sign in, sign up and reset: the form on the left, a poster panel on the
+ * right (desktop only). The form hangs from a fixed line, so new fields grow it downward.
  */
-export default function AuthShell({ children }: { children: ReactNode }) {
+export default function AuthShell({
+  children,
+  compactOnMobile = false,
+}: {
+  children: ReactNode;
+  compactOnMobile?: boolean;
+}) {
   return (
-    <>
-      <PosterWall />
+    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="flex min-h-dvh min-w-0 flex-col px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-10 sm:pt-7">
+        <header className="flex items-center justify-between">
+          <Link
+            to="/"
+            className="group -m-1.5 flex items-center gap-2.5 rounded-sm p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <Logo className="h-4.75 w-7.75 flex-none text-accent transition-transform duration-200 ease-out group-hover:rotate-[-4deg] motion-reduce:transition-none" />
+            <span className="font-wordmark text-[25px] leading-none text-ink transition-opacity duration-150 ease-out group-hover:opacity-80">
+              Reelm<span className="text-accent-text">.</span>
+            </span>
+          </Link>
+          <ThemeToggle />
+        </header>
 
-      <section className="relative isolate z-[2] flex min-h-[calc(100dvh-13rem)] items-center justify-center py-10 max-sm:min-h-[calc(100dvh-9.5rem)] max-sm:py-6">
-        <div className="relative w-full max-w-96 animate-[arrive_620ms_var(--ease-out)_backwards] rounded-md border border-ink/8 bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--color-surface)_95%,var(--color-accent)),color-mix(in_oklab,var(--color-canvas)_97%,var(--color-accent)))] px-8 py-9 shadow-[0_10px_28px_-18px_rgba(0,0,0,0.55)] inset-ring-1 inset-ring-ink/4 max-sm:px-6 max-sm:py-8 light:border-line light:bg-[linear-gradient(to_bottom,var(--color-surface),color-mix(in_oklab,var(--color-surface)_97%,var(--color-accent)))] light:shadow-card light:inset-ring-0">
-          {/* The room's lamp is amber and it is above; the top edge of anything in here
-              catches a little of it. One pixel, at a twelfth strength — the difference
-              between an object under a light and a rectangle filled with colour. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-6 top-0 h-px bg-linear-to-r from-transparent via-accent/25 to-transparent light:via-accent/20"
-          />
-
-          {children}
+        <div
+          className={cn(
+            "flex flex-1 justify-center pt-[clamp(2.5rem,13vh,9rem)] pb-14",
+            compactOnMobile ? "max-sm:pt-5 max-sm:pb-0" : "max-sm:pt-[5vh] max-sm:pb-8",
+          )}
+        >
+          <div className="w-full max-w-[23rem]">{children}</div>
         </div>
-      </section>
-    </>
+
+        <p className={cn("text-center text-[12px] text-ink-3", compactOnMobile && "max-sm:hidden")}>
+          Your archive is yours. Export it any time.
+        </p>
+      </div>
+
+      <aside
+        aria-hidden="true"
+        className="relative isolate hidden overflow-hidden border-l border-line-soft bg-surface lg:block"
+      >
+        <PosterDrift className="h-[145%] w-[max(150%,105svh)] gap-3.5" imageClassName="" />
+
+        {/* Fade from the top so the panel's text reads over the posters. */}
+        <span className="absolute inset-0 bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--color-surface)_94%,transparent)_0%,color-mix(in_oklab,var(--color-surface)_88%,transparent)_36%,color-mix(in_oklab,var(--color-surface)_40%,transparent)_52%,transparent_66%)]" />
+
+        <div className="relative px-8 pt-10 sm:px-12 lg:pt-[clamp(3.5rem,11vh,7rem)] xl:px-16">
+          <p className="font-display text-[clamp(34px,3.4vw,56px)] leading-[0.98] tracking-[-0.025em] text-ink">
+            Every film.
+            <br />
+            Every episode.
+            <br />
+            <span className="text-ink-2">One archive</span>
+            <span className="text-accent-text">.</span>
+          </p>
+          <p className="mt-4 max-w-[40ch] text-[14px] leading-relaxed text-pretty text-ink-2">
+            Log what you watch, score it, keep shelves with friends, and ask your AI what to put on
+            tonight.
+          </p>
+        </div>
+      </aside>
+    </div>
   );
 }

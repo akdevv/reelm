@@ -5,15 +5,8 @@ import { ingestMeta } from "@/lib/meta";
 import { items, meta } from "@/schema";
 
 /**
- * Keeps air dates true for the shows people are part-way through.
- *
- * Meta is fetched once, when a title is added, and nothing refreshed it after — fine for
- * a film, wrong for a show that airs weekly, where "next episode Thursday" goes stale
- * the Friday after. So a cron walks the shows somebody is watching that TMDB still calls
- * running, oldest refresh first, a few at a time.
- *
- * A few at a time because one show costs one request plus one per season, and the free
- * plan allows 50 subrequests to an invocation. The budget stops short of that.
+ * Keeps air dates fresh for shows people are watching. A cron refreshes a few at a time, oldest first.
+ * A show costs one request plus one per season, and an invocation gets 50 subrequests.
  */
 const BUDGET = 40;
 const STALE_MS = 20 * 3_600_000;

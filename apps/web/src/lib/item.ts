@@ -2,7 +2,7 @@ import type { Status } from "@reelm/shared";
 import type { IconType } from "react-icons";
 import { LuBookmark, LuCircleSlash, LuEye, LuPlay } from "react-icons/lu";
 
-/** What the app knows about a title without asking TMDB: its status, and how long it runs. */
+/** What we know about a title without TMDB: status and length. */
 
 export const STATUS_LABELS: Record<Status, string> = {
   watchlist: "Watchlist",
@@ -11,7 +11,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   dropped: "Dropped",
 };
 
-/** One mark per status, so a glance at a chip lands before the word does. */
+/** One icon per status. */
 export const STATUS_ICONS: Record<Status, IconType> = {
   watchlist: LuBookmark,
   watching: LuPlay,
@@ -20,10 +20,8 @@ export const STATUS_ICONS: Record<Status, IconType> = {
 };
 
 /**
- * A film is on the list, seen, or abandoned; only a show can be part-way through.
- *
- * Watched leads, because it is both the default and the answer most titles get — the
- * first option in a row is where the eye starts, and it should start on the likely one.
+ * Films: watchlist, watched or dropped. Only shows can be in progress. Watched first, as
+ * the most common.
  */
 export const STATUSES_FOR = (type: "film" | "show"): Status[] =>
   type === "show"

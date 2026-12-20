@@ -26,8 +26,7 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
   const [cursor, setCursor] = useState(0);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // The title you chose off the list, waiting on what you have to say about it. Nothing
-  // is written until that second step is saved, so backing out leaves no half-row behind.
+  // The picked title. Nothing is saved until the second step.
   const [picked, setPicked] = useState<SearchResult | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -38,8 +37,7 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
   const results = data ?? [];
   const activeIndex = cursor < results.length ? cursor : 0;
 
-  // Which of these are already yours. Asked per page of results, so the answer stays
-  // small however big the archive is, and it never blocks the list from rendering.
+  // Which results you already have, asked per page of results.
   const keys = results.map((result) => result.tmdbKey).join(",");
   const { data: owned } = useApi(
     (signal) => api.items.have(keys ? keys.split(",") : [], signal),
@@ -57,7 +55,6 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
     onClose();
   };
 
-  /** Back to the list with the search intact — a mis-click should cost one keystroke. */
   const handleBack = () => {
     setPicked(null);
     setErrorMessage(null);
@@ -76,7 +73,6 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
     setPicked(result);
   };
 
-  /** One write, with your verdict already on it. */
   const handleSave = async (draft: Draft) => {
     if (saving || !picked) return;
     setSaving(true);
@@ -84,10 +80,9 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
     try {
       const item = await api.items.create({ tmdbKey: picked.tmdbKey, ...toInput(draft) });
 
-      // A show you have watched means you watched the episodes, not that a row says so —
-      // and the archive counts hours off the seasons. Marking them is what makes the
-      // status true. Seasons only exist after the create ingests TMDB's meta, hence the
-      // second read. ponytail: one call per season, no bulk endpoint. Fine at TV sizes.
+      // Mark every season watched so hours count. Seasons exist only after the create
+      // pulls TMDB data, hence the second read. ponytail: one call per season; add a bulk
+      // endpoint if it gets slow.
       if (item.type === "show" && draft.status === "watched") {
         const detail = await api.items.get(item.id);
         for (const season of detail.seasons ?? []) {
@@ -128,10 +123,8 @@ export default function AddTitleDialog({ open, onClose, onAdded }: AddTitleDialo
       open={open}
       onClose={handleClose}
       label={picked ? "Add this title" : "Add a title"}
-      // Wider on the second step: the backdrop and synopsis need the room, and the two
-      // form bays sit side by side rather than stacking into a column of chips.
-      className={`bg-surface/78 backdrop-blur-2xl transition-[width] duration-200 ease-out ${
-        picked ? "w-132 overflow-hidden" : "w-140"
+      className={`bg-surface/78 backdrop-blur-2xl transition-[width] duration-200 ease-out max-sm:mt-[max(1rem,env(safe-area-inset-top))] max-sm:mb-auto ${
+        picked ? "w-132 overflow-clip" : "w-140"
       }`}
     >
       {picked ? (

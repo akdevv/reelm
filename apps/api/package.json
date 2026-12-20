@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev -c ../../wrangler.jsonc --port 8787",
-    "deploy": "wrangler deploy -c ../../wrangler.jsonc --minify",
+    "dev": "mkdir -p ../web/dist && wrangler dev -c ../../wrangler.jsonc --port 8787",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB -c ../../wrangler.jsonc --local",
     "db:migrate": "wrangler d1 migrations apply DB -c ../../wrangler.jsonc --remote",
@@ -15,18 +14,19 @@
     "seed:people": "node scripts/seed-people.mjs"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^0.10.3",
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@cloudflare/workers-oauth-provider": "^0.10.6",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@reelm/shared": "workspace:*",
-    "drizzle-orm": "^0.45.2",
-    "hono": "^4.12.33",
-    "zod": "^4.5.4"
+    "better-auth": "1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.27",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.20.1",
-    "drizzle-kit": "^0.31.10",
+    "@cloudflare/vitest-pool-workers": "^0.20.3",
+    "drizzle-kit": "^0.31.11",
     "typescript": "~6.0.3",
-    "vitest": "^4.1.10",
-    "wrangler": "^4.118.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
   }
 }

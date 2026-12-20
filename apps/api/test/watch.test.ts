@@ -21,7 +21,7 @@ beforeEach(() =>
         title: "Severance",
         runtime: 50,
         seasonRows: [
-          // Season 0 is where TMDB parks the specials.
+          // Season 0 is specials.
           [0, 4, 100],
           [1, 3, 150],
           [2, 2, 100],
@@ -56,7 +56,7 @@ describe("POST /api/watch", () => {
   });
 
   it("does not let unwatched specials block completion", async () => {
-    // Season 0 has 4 episodes and none are logged above, yet the show is complete.
+    // Season 0 isn't logged, yet the show is complete.
     const itemId = await idOf("Severance");
     for (const [season, episodes] of [
       [1, 3],
@@ -190,7 +190,7 @@ describe("POST /api/watch/season", () => {
   });
 
   it("inserts a season far past D1's 100-variable statement cap", async () => {
-    // A specials season really can run to hundreds of episodes.
+    // Specials seasons can have hundreds of episodes.
     await seed(
       [{ title: "Long Runner", type: "show", tmdbKey: "tv:9", status: "watchlist" }],
       [{ tmdbKey: "tv:9", title: "Long Runner", runtime: 20, seasonRows: [[1, 300, 6000]] }],

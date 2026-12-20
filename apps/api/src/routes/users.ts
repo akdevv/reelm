@@ -13,18 +13,11 @@ const app = new Hono<App>();
 
 const LIMIT = 20;
 
-/** `%` and `_` are LIKE wildcards — a search for "a_b" means the literal. */
+/** Escape LIKE wildcards so "a_b" matches literally. */
 const like = (column: AnyColumn, q: string) =>
   sql`${column} like ${`%${q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`;
 
-/**
- * Find people. Substring, not prefix: handles are short and half-remembered — and the
- * name counts too, because you know what your friends are called more reliably than what
- * they push code under.
- *
- * Yourself is never in the results — you cannot be your own friend, and seeing your own
- * row with an Add button next to it reads as a bug.
- */
+/** Find people by handle or name (substring match). You're never in your own results. */
 app.get("/", async (c) => {
   const q = c.req.query("q")?.trim().toLowerCase() ?? "";
   if (!q) return c.json([] as UserCard[]);
@@ -40,7 +33,7 @@ app.get("/", async (c) => {
     .limit(LIMIT);
   if (!found.length) return c.json([] as UserCard[]);
 
-  // One read for every pair at once, rather than a lookup per row.
+  // One read for all pairs, not one per row.
   const rows = await rowsFor(database, me);
   const stateBy = new Map(rows.map((row) => [otherId(row, me), stateOf(row, me)]));
 
@@ -52,11 +45,8 @@ app.get("/", async (c) => {
 });
 
 /**
- * Who a handle belongs to.
- *
- * Public to anyone signed in, friend or not: name, handle, avatar, joined, and how big
- * the archive is. Everything that says what is *in* it — titles, scores, notes, history,
- * the stats fold — stays behind an accepted friendship and 404s until then.
+ * A user's public profile: name, handle, avatar, join date and archive size.
+ * What's in the archive stays behind an accepted friendship.
  */
 app.get("/:handle", async (c) => {
   const handle = c.req.param("handle").toLowerCase();

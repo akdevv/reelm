@@ -7,7 +7,6 @@ import Skeleton from "@/components/ui/skeleton";
 import Spinner from "@/components/ui/spinner";
 import { titlePath } from "@/lib/paths";
 
-/** Five rows of the right shape, so the list does not appear out of an empty box. */
 function SearchSkeleton() {
   return (
     <ul aria-busy="true" aria-label="Searching">
@@ -30,7 +29,6 @@ function SearchSkeleton() {
 
 const MESSAGE = "px-4 py-9 text-center text-[13px]";
 
-/** The poster and the two lines beside it, which every row has whether it is yours or not. */
 function Face({ result, on, dim }: { result: SearchResult; on: boolean; dim: boolean }) {
   return (
     <>
@@ -72,16 +70,8 @@ function Face({ result, on, dim }: { result: SearchResult; on: boolean; dim: boo
 }
 
 /**
- * What TMDB came back with, and the four things that can happen instead of that: an
- * error, a field nobody has typed in yet, a search still running, and a search that
- * matched nothing.
- *
- * A title already in the archive is a fifth case. Adding it again was never a duplicate —
- * the server hands back the row you have — but it looked like a save that did nothing, so
- * the row says whose it is and goes to it instead.
- *
- * The list keeps its own cursor because it is keyboard-first — the dialog opens on ⌘K and
- * the whole flow should be reachable without the pointer ever moving.
+ * TMDB results, plus error, empty, loading and no-match states. Titles you already have
+ * link to your copy. Keyboard-first, so the list keeps its own cursor.
  */
 export default function SearchResults({
   results,
@@ -99,9 +89,9 @@ export default function SearchResults({
   searching: boolean;
   error: string | null;
   activeIndex: number;
-  /** A save is in flight; the row that started it says so rather than going dead. */
+  /** The row being saved. */
   disabled: boolean;
-  /** `tmdbKey -> item id` for the titles already archived. */
+  /** `tmdbKey -> item id` for titles already archived. */
   owned: Record<string, number>;
   onHover: (index: number) => void;
   onPick: (result: SearchResult) => void;

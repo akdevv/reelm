@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parseCsv } from "@reelm/shared";
 import { api, get, post, reset, seed } from "./helpers";
 
-/** A legacy export: composite id, movie/tv types, snake_case keys. */
+/** An old-format export: composite id, movie/tv types, snake_case keys. */
 const legacy = (over: Record<string, unknown> = {}) => ({
   id: "tmdb:movie:550",
   type: "movie",
@@ -150,7 +150,7 @@ describe("POST /api/import — watch history", () => {
     ]);
 
     expect(body.skipped).toEqual([]);
-    // Season 1 only: season 2 is unwatched and season 0 is specials.
+    // Season 2 is unwatched and season 0 is specials.
     const watches = await get("/api/watch");
     expect(watches).toHaveLength(3);
     expect(new Set(watches.map((w: any) => w.season))).toEqual(new Set([1]));
@@ -287,7 +287,7 @@ describe("GET /api/export", () => {
   it("reports watched minutes per title", async () => {
     const rows = parseCsv(await csvText(await api("/api/export?format=csv")));
     expect(rows.find((r) => r.title.startsWith("Good"))!.minutes).toBe("161");
-    // 2 of season 1's 9 episodes at 450 minutes.
+    // 2 of season 1's 9 episodes, at 450 minutes for the season.
     expect(rows.find((r) => r.title === "Severance")!.minutes).toBe("100");
   });
 
@@ -312,7 +312,7 @@ describe("CSV import", () => {
   });
 
   it("never reads a CSV as 'watched every season'", async () => {
-    // CSV carries no per-episode history, so a show's partial progress has to survive.
+    // CSV has no per-episode history, so partial progress must survive.
     await seed(
       [
         {
@@ -374,11 +374,7 @@ describe("import scale", () => {
 });
 
 describe("import concurrency", () => {
-  /**
-   * Two imports of the same file can overlap: a retry, or a client that fires twice.
-   * Both delete a title's tags and both write them back, and before the tag insert
-   * ignored conflicts the loser took the whole request down with a 500.
-   */
+  /** Regression: two overlapping imports of the same file used to 500 on the tag insert. */
   it("survives the same batch arriving twice at once", async () => {
     const batch = [
       {
@@ -408,7 +404,6 @@ describe("import concurrency", () => {
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
 
-    // One item per title, and each tag written once, however the two runs interleaved.
     const items = await env.DB.prepare("select count(*) as n from item").all<{ n: number }>();
     expect(items.results[0].n).toBe(2);
     const tags = await env.DB.prepare("select count(*) as n from item_tag").all<{ n: number }>();

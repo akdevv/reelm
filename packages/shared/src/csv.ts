@@ -1,9 +1,6 @@
 /**
- * Parsing lives here rather than in the API because the browser needs it too: an import
- * is sent in batches, and splitting a CSV means understanding it first. A quoted field
- * can hold a newline, so this cannot be done by slicing on "\n".
- *
- * Handles quoted fields, doubled quotes and CRLF. Every value comes back a string.
+ * Shared because the browser splits CSVs into batches too. Quoted fields can hold newlines.
+ * Handles quotes, doubled quotes and CRLF. Every value is a string.
  */
 export function parseCsv(text: string) {
   const rows: string[][] = [];

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Connection } from "@reelm/shared";
 
 import { LuCheck, LuCopy } from "react-icons/lu";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
 import { markFor } from "@/components/profile/client-icon";
@@ -11,22 +12,15 @@ import Skeleton from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-/** Where an MCP client is pointed. Same origin as the app, so there is nothing to configure. */
+/** The MCP endpoint, on the app's own origin. */
 const MCP_URL = `${window.location.origin}/mcp`;
 
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * What is holding a key to your archive.
- *
- * Yours and only yours, wherever it is rendered: `GET /api/connections` reads the
- * session, never the `?user=` an archive read would honour, so a friend's connections
- * cannot appear here and yours cannot appear on their screen.
- *
- * Set as the same ruled rows as the rest of the page. Cards were tried and dropped: a
- * bordered tile per app made three apps look like a dashboard, and the row already says
- * everything a tile did.
+ * Apps connected to your archive. The API reads the session only, so this is always your
+ * own list.
  */
 export default function Connections() {
   const [stamp, setStamp] = useState(0);
@@ -47,8 +41,11 @@ export default function Connections() {
     setBusy(true);
     try {
       await api.connections.disconnect(pending.id);
+      toast.success(`Disconnected ${pending.name}`);
       setPending(null);
       setStamp((n) => n + 1);
+    } catch {
+      toast.error(`Couldn't disconnect ${pending.name}`);
     } finally {
       setBusy(false);
     }
@@ -78,9 +75,6 @@ export default function Connections() {
                 </span>
               </dt>
               <dd className="flex-none">
-                {/* Outline like every other control here. As a ghost it was bare text
-                    in a column of bordered buttons, which read as a link, not a switch
-                    that revokes access. */}
                 <Button variant="outline" size="sm" onClick={() => setPending(app)}>
                   Disconnect
                 </Button>
@@ -94,13 +88,7 @@ export default function Connections() {
         )}
       </dl>
 
-      {/* Outside the list, and carrying no rule of its own. As a row it picked up a
-          hairline top and bottom, which boxed a block that already has an edge and a
-          fill — three separators around one field. The list's last rule is enough.
-
-          The whole field is the button. A copy control beside a value you cannot click
-          is a smaller target for no reason, and this way the address never has to be
-          selected by hand. */}
+      {/* The whole field is the copy button. */}
       <button
         type="button"
         onClick={() => void copy()}
@@ -143,13 +131,7 @@ export default function Connections() {
   );
 }
 
-/**
- * Three ways to draw a client, in falling order of how much it says.
- *
- * Its own logo if it registered one, since that is the mark its users know. Otherwise a
- * shipped brand mark when the name is one we recognise. Otherwise its initial, which is
- * honest about knowing nothing rather than inventing a glyph.
- */
+/** A client's icon: its own logo, else a known brand mark, else its initial. */
 function Logo({ app }: { app: Connection }) {
   const [failed, setFailed] = useState(false);
   const mark = markFor(app.name);
@@ -170,8 +152,7 @@ function Logo({ app }: { app: Connection }) {
 
   return (
     <span className="grid size-7 flex-none place-items-center rounded-sm bg-raised text-[12px] font-medium text-ink-2">
-      {/* Drawn in the page's own ink rather than the brand's colour: a column of five
-          different corporate hues is a logo wall, not a list of what holds your key. */}
+      {/* Drawn in ink, not brand colours. */}
       {mark ? (
         <span className="text-ink">{mark}</span>
       ) : (

@@ -2,10 +2,7 @@ import type { ReactNode } from "react";
 
 export const n = (value: number) => value.toLocaleString();
 
-/**
- * Floor, never round: rounding the remainder up produces "27d 24h", which is a day
- * nobody has. Days only once the hours have stopped being imaginable.
- */
+/** Floor, never round: rounding gives "27d 24h". Days only past a certain size. */
 export const fmt = (minutes: number): string => {
   if (!minutes) return "0m";
   if (minutes >= 6000) {
@@ -18,16 +15,13 @@ export const fmt = (minutes: number): string => {
   return `${Math.round(minutes)}m`;
 };
 
-/**
- * Ranked lists compare rows against each other, so they hold one unit: 128h beside 71h,
- * never "5d 8h" beside "71h 55m", which the eye cannot rank without doing arithmetic.
- */
+/** Ranked lists use one unit throughout, so rows compare at a glance. */
 export const hrs = (minutes: number) =>
   minutes < 60 ? `${Math.round(minutes)}m` : `${n(Math.round(minutes / 60))}h`;
 
 export type Part = { text: string; unit: boolean };
 
-/** Splits "27d 4h" into numerals and units, so the hero can set them at different sizes. */
+/** Splits "27d 4h" into numbers and units, so they can be set at different sizes. */
 export const parts = (value: string): Part[] =>
   value
     .split(/([a-z]+)/i)
@@ -38,7 +32,7 @@ export type Row = {
   key: string;
   label: string;
   value: string;
-  /** 0–1 of the leader. The bar is relative because an absolute scale leaves every row stubby. */
+  /** 0–1 relative to the leader. */
   fraction: number;
 };
 

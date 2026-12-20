@@ -8,7 +8,7 @@ const MAX_VISIBLE_TAGS = 2;
 
 type RowProps = {
   item: ItemRow;
-  /** Whose archive this row is in — carried into the link so the page opens as theirs. */
+  /** Whose archive this row is in, so the link opens theirs. */
   user?: string;
 };
 

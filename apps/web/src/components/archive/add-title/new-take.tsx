@@ -16,13 +16,8 @@ import { useApi } from "@/lib/use-api";
 import type { Draft } from "@/lib/use-item-draft";
 
 /**
- * The second half of adding a title. Picking one off a search list already tells us what
- * it is; the only thing left is what *you* say about it — and asking for that here means a
- * title never lands in the archive as a bare row you have to go and open.
- *
- * TMDB fills in behind the pick, so the form is usable the instant it opens and only gets
- * richer: the search row already supplied the title and poster, and the synopsis, genres
- * and runtime arrive against a skeleton.
+ * Step two of adding a title: your status, score and note. TMDB details fill in as they
+ * load.
  */
 export default function NewTake({
   result,
@@ -37,8 +32,7 @@ export default function NewTake({
   onBack: () => void;
   onSave: (draft: Draft) => void;
 }) {
-  // Watched by default: you are usually filing something you have just seen, and the one
-  // status that needs no further answers is not the one worth optimising for.
+  // Watched by default: you usually add what you just saw.
   const [draft, setDraft] = useState<Draft>({
     status: "watched",
     liked: null,
@@ -70,8 +64,8 @@ export default function NewTake({
       <PosterWash path={result.posterPath} />
 
       <div className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-        <div className="flex items-start gap-4 p-5 max-sm:gap-3.5 max-sm:p-4 max-sm:pt-7">
-          <DialogClose floating label="Back to search" disabled={busy} onClick={onBack} />
+        <div className="flex items-start gap-4 p-5 max-sm:gap-3.5 max-sm:p-4">
+          <DialogClose floating back label="Back to search" disabled={busy} onClick={onBack} />
 
           <Poster
             path={result.posterPath}
@@ -81,12 +75,7 @@ export default function NewTake({
             className="w-24 flex-none rounded-sm shadow-card ring-1 ring-ink/10 max-sm:w-20"
           />
 
-          {/* Everything the title has to say lives in this one column beside the poster.
-              Running the synopsis full-width underneath left the poster's bottom half with
-              nothing next to it, and the header read as two ragged blocks instead of one.
-              Now the column fills the poster's height. */}
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 pr-8 [text-shadow:0_1px_3px_rgb(0_0_0/0.45)] light:[text-shadow:none]">
-            {/* The serif, as on the title's own page — this is a name, not a field value. */}
             <h2 className="font-display text-[27px] leading-[1.08] tracking-[-0.015em] text-balance text-ink max-sm:text-[22px]">
               {result.title}
             </h2>
@@ -116,8 +105,6 @@ export default function NewTake({
               ]}
             />
 
-            {/* Slashed mono, as the film page sets them — but a step quieter than the facts
-                above, or two grey mono lines stack into one grey block. */}
             {genres.length > 0 && (
               <p className="truncate font-mono text-[10px] tracking-[0.12em] text-ink-2/80 uppercase">
                 {genres.join("  /  ")}
@@ -139,8 +126,6 @@ export default function NewTake({
           </div>
         </div>
 
-        {/* Your half. One hairline and the tiles' own weight separate it — the tinted band
-            that used to be here read as a black bar wherever the wash ended above. */}
         <div className="border-t border-line-soft px-5 py-5 max-sm:px-4">
           <TakeForm
             kind={result.type}

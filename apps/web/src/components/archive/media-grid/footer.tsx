@@ -16,15 +16,7 @@ type FooterProps = {
 
 const MUTED = "font-mono text-[11px] text-ink-3 tabular-nums";
 
-/**
- * Whatever the bottom of the list has to say, in the one object that says it.
- *
- * Fully round, so it reads as a stop among a page of square-cornered cards, and quiet
- * enough to be the last thing on the page without becoming the loudest. Every state
- * wears it — the count, the progress, the failure — because they are the same sentence
- * in different moods, and three different shapes made the foot of the page flicker
- * between them as the rows came in.
- */
+/** The pill at the end of the list: count, progress or failure. */
 function Pill({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex flex-none animate-[rise_500ms_var(--ease-out)_backwards] items-center gap-2.5 rounded-full border border-line-soft bg-surface/60 py-2 pr-4 pl-4">
@@ -33,7 +25,6 @@ function Pill({ children }: { children: ReactNode }) {
   );
 }
 
-/** The 4px full stop between two halves of the pill's sentence. */
 function Dot() {
   return <span aria-hidden="true" className="size-1 flex-none rounded-full bg-line" />;
 }
@@ -41,9 +32,6 @@ function Dot() {
 function FooterLine({ children }: { children: ReactNode }) {
   return (
     <div className="flex w-full items-center gap-4">
-      {/* Strongest where they meet the pill and gone by the margins — a flat hairline
-          running wall to wall is a divider between two things, and there is nothing
-          under this one. */}
       <span aria-hidden="true" className="h-px flex-1 bg-linear-to-r from-transparent to-line" />
       {children}
       <span aria-hidden="true" className="h-px flex-1 bg-linear-to-l from-transparent to-line" />
@@ -65,7 +53,7 @@ function EndOfList({ total }: { total: number }) {
   );
 }
 
-/** Paused part-way: the sentinel is below the fold and the next page has not been asked for. */
+/** Paused: the sentinel is below the fold and the next page hasn't been asked for. */
 function Partial({ loaded, total }: { loaded: number; total: number }) {
   return (
     <Pill>
@@ -80,11 +68,7 @@ function Partial({ loaded, total }: { loaded: number; total: number }) {
   );
 }
 
-/**
- * Loading and failure keep their own shapes. The pill is for a list that has stopped —
- * a spinner in it read as a state that had settled, and a failure needs a box that can
- * hold a real retry button rather than a word in a sentence.
- */
+/** Loading and failure get their own shapes; failure needs a real retry button. */
 function LoadFailed({ message, onRetry }: { message: string | null; onRetry: () => void }) {
   return (
     <div
@@ -95,14 +79,9 @@ function LoadFailed({ message, onRetry }: { message: string | null; onRetry: () 
 
       <span className={MUTED}>{message ?? "couldn’t load more"}</span>
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onRetry}
-        className="h-7 gap-1.5 rounded-[5px] px-2 font-mono text-[11px]"
-      >
-        <LuRotateCw size={11} strokeWidth={2.4} aria-hidden="true" />
-        retry
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        <LuRotateCw size={13} strokeWidth={2.2} aria-hidden="true" />
+        Retry
       </Button>
     </div>
   );

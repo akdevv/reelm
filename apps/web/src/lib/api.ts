@@ -14,14 +14,15 @@ import type {
   ListDetail,
   ListInput,
   ListRow,
-  ImportResult,
+  FriendRecc,
+  ImportJob,
+  ReccSearch,
   LikedFilter,
   Meta,
   MetaSeason,
   Page,
   ReccRow,
   SearchResult,
-  SignInMethods,
   Sort,
   Stats,
   Status,
@@ -31,6 +32,9 @@ import type {
   WatchInput,
   WatchingRow,
 } from "@reelm/shared";
+import { createAuthClient } from "better-auth/client";
+import { lastLoginMethodClient } from "better-auth/client/plugins";
+
 import type { TmdbSeason, TmdbTitle } from "@/lib/tmdb";
 
 /** Fired when the server says the session is gone. `SessionProvider` listens. */
@@ -38,19 +42,81 @@ export const SESSION_LOST = "reelm:session-lost";
 
 export class ApiRequestError extends Error {
   readonly status: number;
+  /** Better Auth's error code, when it sends one. */
+  readonly code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
+    this.code = code;
   }
 }
 
 type QueryParams = Record<string, string | number | boolean | null | undefined>;
 type RequestOptions = Omit<RequestInit, "body"> & { query?: QueryParams; body?: unknown };
 type DataFormat = "json" | "csv";
-type PosterSize = "w185" | "w342" | "w500";
-export type Provider = "github" | "google";
+type PosterSize = "w92" | "w185" | "w342" | "w500";
+export type Provider = "google";
+
+/**
+ * Sign-in methods for Settings. `password` carries the login email and whether it's
+ * confirmed.
+ */
+export interface SignInMethods {
+  google: boolean;
+  password: { email: string; verified: boolean } | null;
+}
+
+/** Better Auth's client. Same origin, so no base URL; the Vite proxy covers dev. */
+const authClient = createAuthClient({
+  basePath: "/api/auth",
+  plugins: [lastLoginMethodClient()],
+});
+
+/**
+ * Better Auth returns `{ data, error }`; turn errors into throws like every other call.
+ */
+async function unwrap<T>(
+  call: Promise<{
+    data: T | null;
+    error: { message?: string; status: number; code?: string } | null;
+  }>,
+) {
+  let result;
+  try {
+    result = await call;
+  } catch {
+    throw new ApiRequestError("cannot reach the server", 0);
+  }
+  if (result.error)
+    throw new ApiRequestError(
+      result.error.message || `request failed (${result.error.status})`,
+      result.error.status,
+      result.error.code,
+    );
+  return result.data as T;
+}
+
+/** The session user, in the app's own shape. */
+async function sessionUser() {
+  const session = await unwrap(authClient.getSession());
+  return session?.user ?? null;
+}
+
+/** Unlink a sign-in method. Better Auth wants its own row id, not the provider name. */
+async function unlink(providerId: string) {
+  const accounts = await unwrap(authClient.listAccounts());
+  const account = accounts?.find((a) => a.providerId === providerId);
+  if (!account) throw new ApiRequestError("That isn't connected.", 400);
+  return unwrap(authClient.unlinkAccount({ accountId: account.id }));
+}
+
+/**
+ * Where to go after sign-in. Resumes an MCP consent if one was in progress. Always a path
+ * on this origin.
+ */
+export const landing = (next: string | null) => (next?.startsWith("/oauth/authorize") ? next : "/");
 
 const queryString = (query: QueryParams = {}) => {
   const params = new URLSearchParams(
@@ -79,9 +145,8 @@ async function request<T>(path: string, { query, body, headers, ...init }: Reque
 
   const payload = (await response.json().catch(() => null)) as unknown;
   if (!response.ok) {
-    // A session can die under any call, so one signal tells the app rather than each
-    // caller guessing. /auth/* is exempt: it answers "signed out" as data, not a 401.
-    if (response.status === 401 && !path.startsWith("/auth/")) {
+    // A session can expire under any call, so one event tells the app.
+    if (response.status === 401) {
       window.dispatchEvent(new Event(SESSION_LOST));
     }
     const { error } = (payload ?? {}) as ApiError;
@@ -100,40 +165,114 @@ export type ItemQuery = {
   genre?: string;
   q?: string;
   sort?: Sort;
-  /** Whose archive to read. Yours when absent; a friend's handle opens theirs. */
+  /** Whose archive to read: yours when absent, or a friend's handle. */
   user?: string;
 };
 
 export const api = {
   auth: {
-    /** Null rather than an error when signed out — "nobody" is a valid answer. */
-    me: (signal?: AbortSignal) => request<PublicUser | null>("/auth/me", { signal }),
-    logout: () => request<{ ok: true }>("/auth/logout", { method: "POST" }),
-    /** Full page loads, not fetch: the browser has to follow the provider's redirects. */
-    githubUrl: "/api/auth/github",
-    googleUrl: "/api/auth/google",
-    /** The same flows, run from Settings to add a provider rather than to sign in. */
-    linkUrl: (provider: Provider) => `/api/auth/${provider}?link=1`,
-    /** Both answer with where to go next — usually home, sometimes a parked MCP consent. */
-    signup: (input: { email: string; password: string; name?: string }) =>
-      request<{ redirect: string }>("/auth/signup", { method: "POST", body: input }),
-    login: (input: { email: string; password: string }) =>
-      request<{ redirect: string }>("/auth/login", { method: "POST", body: input }),
-    methods: (signal?: AbortSignal) => request<SignInMethods>("/auth/methods", { signal }),
-    /** Which optional pieces this server has switched on. */
+    /** Null, not an error, when signed out. */
+    me: async (): Promise<PublicUser | null> => {
+      const user = await sessionUser();
+      return user
+        ? {
+            id: user.id,
+            handle: (user as { handle?: string }).handle ?? "",
+            name: user.name || null,
+            avatarUrl: user.image ?? null,
+            createdAt: new Date(user.createdAt).toISOString(),
+          }
+        : null;
+    },
+    logout: () => unwrap(authClient.signOut()),
+    /** How they last signed in on this browser. Survives logout. */
+    lastMethod: (): "google" | "email" | null => {
+      const method = authClient.getLastUsedLoginMethod();
+      return method === "google" || method === "email" ? method : null;
+    },
+    /** Sign in with Google, then return to `next`. */
+    google: (next: string) =>
+      unwrap(
+        authClient.signIn.social({
+          provider: "google",
+          callbackURL: next,
+          errorCallbackURL: "/login",
+        }),
+      ),
+    /** Link Google to the signed-in account, from Settings. */
+    linkGoogle: () =>
+      unwrap(
+        authClient.linkSocial({
+          provider: "google",
+          callbackURL: "/settings",
+          errorCallbackURL: "/settings",
+        }),
+      ),
+    /**
+     * `signedIn` is false when the email must be confirmed first; the confirm link then
+     * signs them in at `next`.
+     */
+    signup: async (input: { email: string; password: string; name?: string; next: string }) => {
+      const data = await unwrap(
+        authClient.signUp.email({
+          email: input.email,
+          password: input.password,
+          name: input.name ?? "",
+          callbackURL: input.next,
+        }),
+      );
+      return { signedIn: !!data?.token };
+    },
+    /** `next` is where a fresh confirm link lands, if the email isn't confirmed yet. */
+    login: (input: { email: string; password: string; next: string }) =>
+      unwrap(
+        authClient.signIn.email({
+          email: input.email,
+          password: input.password,
+          callbackURL: input.next,
+        }),
+      ),
+    methods: async (): Promise<SignInMethods> => {
+      const [user, accounts] = await Promise.all([
+        sessionUser(),
+        unwrap(authClient.listAccounts()),
+      ]);
+      const has = (id: string) => !!accounts?.some((a) => a.providerId === id);
+      return {
+        google: has("google"),
+        password:
+          has("credential") && user ? { email: user.email, verified: user.emailVerified } : null,
+      };
+    },
+    /** Which optional features this server has on. */
     config: (signal?: AbortSignal) =>
-      request<{ github: boolean; google: boolean; mail: boolean }>("/auth/config", { signal }),
+      request<{ google: boolean; mail: boolean }>("/config", { signal }),
     forgot: (email: string) =>
-      request<{ ok: true }>("/auth/forgot", { method: "POST", body: { email } }),
-    resetPassword: (token: string, password: string) =>
-      request<{ redirect: string }>("/auth/reset", { method: "POST", body: { token, password } }),
-    sendVerify: () => request<{ ok: true }>("/auth/verify/send", { method: "POST" }),
-    setPassword: (input: { password: string; current?: string; email?: string }) =>
-      request<Pick<SignInMethods, "password">>("/auth/password", { method: "PUT", body: input }),
-    removePassword: () =>
-      request<Pick<SignInMethods, "password">>("/auth/password", { method: "DELETE" }),
-    unlink: (provider: Provider) =>
-      request<{ ok: true }>(`/auth/${provider}`, { method: "DELETE" }),
+      unwrap(authClient.requestPasswordReset({ email, redirectTo: "/reset" })),
+    resetPassword: (token: string, newPassword: string) =>
+      unwrap(authClient.resetPassword({ token, newPassword })),
+    sendVerify: async () => {
+      const user = await sessionUser();
+      if (!user) throw new ApiRequestError("sign in required", 401);
+      return unwrap(
+        authClient.sendVerificationEmail({
+          email: user.email,
+          callbackURL: "/settings?verified=1",
+        }),
+      );
+    },
+    /** First password on a Google-only account. */
+    addPassword: (password: string) =>
+      request<{ ok: true }>("/account/password", { method: "POST", body: { password } }),
+    /** Needs the current password, and signs out every other device. */
+    changePassword: (currentPassword: string, newPassword: string) =>
+      unwrap(
+        authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true }),
+      ),
+    removePassword: () => unlink("credential"),
+    /** Deletes everything: archive, lists, friendships and sessions. */
+    deleteAccount: () => unwrap(authClient.deleteUser()),
+    unlink: (provider: Provider) => unlink(provider),
   },
 
   items: {
@@ -141,7 +280,7 @@ export const api = {
       request<Page<ItemRow>>("/items", { query, signal }),
     get: (id: number, signal?: AbortSignal, user?: string) =>
       request<ItemDetail>(`/items/${id}`, { query: { user }, signal }),
-    /** `tmdbKey -> item id` for the ones you already have. Asked per page of results. */
+    /** `tmdbKey -> item id` for titles you already have. */
     have: (keys: string[], signal?: AbortSignal) =>
       keys.length
         ? request<Record<string, number>>("/items/have", {
@@ -149,7 +288,7 @@ export const api = {
             signal,
           })
         : Promise.resolve({} as Record<string, number>),
-    /** What you are part-way through, with where you are in it. */
+    /** Titles in progress, with where you are in each. */
     watching: (limit?: number, signal?: AbortSignal) =>
       request<WatchingRow[]>("/items/watching", { query: { limit }, signal }),
     tags: (signal?: AbortSignal, user?: string) =>
@@ -165,7 +304,7 @@ export const api = {
     add: (input: WatchInput) => request<Watch>("/watch", { method: "POST", body: input }),
     remove: (query: { itemId: number; season?: number; episode?: number }) =>
       request<{ deleted: number }>("/watch", { method: "DELETE", query }),
-    /** Date one watch after the fact, or clear it with null. */
+    /** Set or clear (null) the date of one watch. */
     date: (id: number, watchedOn: string | null) =>
       request<Watch>(`/watch/${id}`, { method: "PATCH", body: { watchedOn } }),
     season: (input: WatchInput) =>
@@ -178,14 +317,14 @@ export const api = {
   users: {
     get: (handle: string, signal?: AbortSignal) =>
       request<UserProfile>(`/users/${encodeURIComponent(handle)}`, { signal }),
-    /** Handles, by substring. Empty query, empty list — the server doesn't guess. */
+    /** Handles by substring. An empty query returns nothing. */
     search: (q: string, signal?: AbortSignal) =>
       request<UserCard[]>("/users", { query: { q }, signal }),
   },
 
   friends: {
     list: (signal?: AbortSignal) => request<FriendLists>("/friends", { signal }),
-    /** What your friends have filed lately. Empty until somebody accepts. */
+    /** What friends filed lately. */
     feed: (limit?: number, signal?: AbortSignal) =>
       request<FeedEntry[]>("/friends/feed", { query: { limit }, signal }),
     add: (handle: string) =>
@@ -195,7 +334,7 @@ export const api = {
         method: "PATCH",
         body: { status },
       }),
-    /** Unfriend, or take back a request you sent. */
+    /** Unfriend, or cancel a request you sent. */
     remove: (handle: string) =>
       request<{ state: FriendState }>(`/friends/${encodeURIComponent(handle)}`, {
         method: "DELETE",
@@ -203,7 +342,9 @@ export const api = {
   },
 
   lists: {
-    /** Yours, or a friend's when `user` is their handle. Private ones never travel. */
+    /**
+     * Yours, or a friend's when `user` is their handle. Private lists are never shared.
+     */
     all: (user?: string, signal?: AbortSignal) =>
       request<ListRow[]>("/lists", { query: { user }, signal }),
     get: (id: number, signal?: AbortSignal) => request<ListDetail>(`/lists/${id}`, { signal }),
@@ -211,7 +352,7 @@ export const api = {
     update: (id: number, input: ListInput) =>
       request<List>(`/lists/${id}`, { method: "PATCH", body: input }),
     remove: (id: number) => request<{ deleted: number }>(`/lists/${id}`, { method: "DELETE" }),
-    /** A title, not an item: a list holds tmdbKeys so it reads on anybody's account. */
+    /** Takes a tmdbKey, not an item id: lists hold titles, not archive rows. */
     add: (id: number, tmdbKey: string) =>
       request<{ listId: number; tmdbKey: string }>(`/lists/${id}/entries`, {
         method: "POST",
@@ -223,18 +364,24 @@ export const api = {
       }),
   },
 
-  /** Shelves of titles you don't have, one per loved title of yours they came from. */
+  /** Shelves of titles you don't have, one per title you loved. */
   reccs: (rows?: number, signal?: AbortSignal) =>
     request<ReccRow[]>("/reccs", { query: { rows }, signal }),
 
-  // The route understands "all" as well as a single status, and defaults to "watched".
+  reccsFor: {
+    /** What friends loved that you don't have, most-loved first. */
+    friends: (signal?: AbortSignal) => request<FriendRecc[]>("/reccs/friends", { signal }),
+    /** A mood ("crime thriller") or a title ("something like Up"). */
+    search: (q: string, signal?: AbortSignal) =>
+      request<ReccSearch>("/reccs/search", { query: { q }, signal }),
+  },
+
+  // Accepts "all" or one status; defaults to "watched".
   stats: (status?: Status | "all" | "", signal?: AbortSignal, user?: string) =>
     request<Stats>("/stats", { query: { status, user }, signal }),
 
   meta: {
     list: (signal?: AbortSignal) => request<Meta[]>("/meta", { signal }),
-    /** Which titles already have metadata. The import backfill diffs against this. */
-    keys: (signal?: AbortSignal) => request<string[]>("/meta/keys", { signal }),
     genres: (signal?: AbortSignal) =>
       request<{ tmdbKey: string; genre: string }[]>("/meta/genres", { signal }),
     keywords: (signal?: AbortSignal) =>
@@ -253,17 +400,29 @@ export const api = {
   },
 
   data: {
-    /**
-     * One batch of an import, never a whole file. D1 allows 1000 queries per request and
-     * the route spends about four per title, so a large file has to arrive in pieces or
-     * the Worker is killed part-way through with its earlier writes already committed.
-     *
-     * CSV is parsed in the browser and sent as JSON for the same reason: splitting a file
-     * means understanding it first.
-     */
-    importChunk: (items: unknown[]) =>
-      request<ImportResult>("/import", { method: "POST", body: items }),
     exportUrl: (format: DataFormat) => `/api/export?format=${format}`,
+  },
+
+  /**
+   * Imports run on the server: upload once, then `tick` moves it on a batch at a time.
+   * Uploading the same file again resumes it.
+   */
+  imports: {
+    start: (file: File) =>
+      file.text().then((text) =>
+        request<ImportJob>("/imports", {
+          method: "POST",
+          body: text,
+          headers: {
+            "content-type": file.name.toLowerCase().endsWith(".csv")
+              ? "text/csv"
+              : "application/json",
+          },
+        }),
+      ),
+    current: (signal?: AbortSignal) => request<ImportJob | null>("/imports/current", { signal }),
+    tick: () => request<ImportJob | null>("/imports/current/tick", { method: "POST" }),
+    dismiss: () => request<null>("/imports/current", { method: "DELETE" }),
   },
 
   tmdb: {

@@ -17,8 +17,7 @@ it("404s an unknown api route rather than falling through", async () => {
   expect((await api("/api/nope")).status).toBe(404);
 });
 
-/** Signed out, an unknown route is refused before it is looked up — no probing for
-    which endpoints exist. */
+/** Unknown routes 401 too when signed out, so endpoints can't be probed. */
 it("401s the api when signed out, whatever the path", async () => {
   expect((await anon("/api/nope")).status).toBe(401);
   expect((await anon("/api/items")).status).toBe(401);

@@ -7,14 +7,11 @@ import Skeleton from "@/components/ui/skeleton";
 import Spinner from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { Button } from "@/components/ui/button";
 
 /**
- * File a title you are looking at into a list.
- *
- * Your lists only — a title goes into an open list of a friend's from that list's own
- * page, where you can see what is already in it. The row for a list that already holds
- * this title says so and does nothing, rather than disappearing: an absent list reads as
- * a list you never made.
+ * Add the current title to one of your lists. Lists that already hold it say so instead
+ * of disappearing.
  */
 export default function AddToListDialog({
   open,
@@ -34,7 +31,7 @@ export default function AddToListDialog({
   const [name, setName] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Only while it is open: a dialog nobody has opened has no business fetching.
+  // Only fetch while open.
   const { data, loading } = useApi(
     (signal) => (open ? api.lists.all(undefined, signal) : Promise.resolve([])),
     [open, stamp],
@@ -63,7 +60,7 @@ export default function AddToListDialog({
     }
   };
 
-  /** A list made here is made *for* this title, so it lands in it in the same breath. */
+  /** A list made here gets this title straight away. */
   const create = async () => {
     const clean = name.trim();
     if (!clean || busy !== null) return;
@@ -155,16 +152,15 @@ export default function AddToListDialog({
                 if (event.key === "Escape") setCreating(false);
               }}
               placeholder="Name the list…"
-              className="min-w-0 flex-1 rounded-sm border border-line-soft bg-canvas px-2.5 py-2 text-[14px] text-ink outline-none transition-colors duration-150 ease-out placeholder:text-ink-3 focus:border-ink-3"
+              className="h-9 min-w-0 flex-1 rounded-sm border border-line-soft bg-canvas px-2.5 text-[14px] text-ink outline-none transition-colors duration-150 ease-out placeholder:text-ink-3 focus:border-ink-3"
             />
-            <button
-              type="button"
+            <Button
+              size="sm"
               disabled={!name.trim() || busy !== null}
               onClick={() => void create()}
-              className="flex-none cursor-pointer rounded-sm bg-accent px-3 py-2 text-[12.5px] font-medium text-accent-ink outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.97] disabled:opacity-50"
             >
               {busy === -1 ? "Making…" : "Make"}
-            </button>
+            </Button>
           </div>
         ) : (
           <button

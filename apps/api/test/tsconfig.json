@@ -1,6 +1,5 @@
 {
-  // Separate from the Worker project so vitest's Node-side config can't pull
-  // @types/node into it.
+  // Separate so vitest's Node types don't leak into the Worker project.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "types": ["@cloudflare/vitest-pool-workers/types"],
@@ -9,7 +8,6 @@
       "@/*": ["../src/*"]
     }
   },
-  // env.d.ts declares the secrets cf-typegen can't see; it is imported by nobody,
-  // so it has to be named or this project compiles src without it.
+  // Nothing imports env.d.ts, so it must be listed here.
   "include": ["./**/*.ts", "../worker-configuration.d.ts", "../src/env.d.ts"]
 }

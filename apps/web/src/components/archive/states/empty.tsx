@@ -4,7 +4,7 @@ import Wilson from "@/components/common/illustrations/wilson";
 import StateShell from "@/components/common/state-shell";
 import { Button } from "@/components/ui/button";
 
-/** The archive has nothing in it at all — not a filter result, actually nothing. */
+/** The archive is truly empty, not just filtered. */
 export default function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <StateShell

@@ -1,12 +1,10 @@
 import Skeleton from "@/components/ui/skeleton";
 
 /**
- * The shapes a title's page holds while it paints. It arrives in two passes — the archive
- * knows the title instantly, TMDB's cast and money arrive after — and these keep the
- * outline so the second pass never reflows.
+ * Placeholders for a title page. TMDB data arrives after the archive's, and these keep
+ * the layout from shifting.
  */
 
-/** The mark and the name every section opens with, at a glance's worth of detail. */
 export function HeadSkeleton() {
   return (
     <div aria-hidden="true" className="mb-3 flex items-center gap-2">
@@ -16,7 +14,6 @@ export function HeadSkeleton() {
   );
 }
 
-/** Faces and one line under each. The character name is detail the shape doesn't need. */
 export function CastSkeleton({ count = 8 }: { count?: number }) {
   return (
     <ul aria-hidden="true" className="flex gap-3 overflow-hidden">
@@ -30,7 +27,7 @@ export function CastSkeleton({ count = 8 }: { count?: number }) {
   );
 }
 
-/** Bare bays — they drop straight into the Details grid alongside the real facts. */
+/** Bare cells that sit in the Details grid next to real facts. */
 export function FactsSkeleton({ cells = 3 }: { cells?: number }) {
   return (
     <>
@@ -44,7 +41,7 @@ export function FactsSkeleton({ cells = 3 }: { cells?: number }) {
   );
 }
 
-/** The double bay for the director, then single ones — the grid the real one lands in. */
+/** A double cell for the director, then single ones. */
 export function CrewSkeleton({ cells = 3 }: { cells?: number }) {
   return (
     <div aria-hidden="true" className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">

@@ -3,7 +3,7 @@ import { LuLayoutGrid, LuList } from "react-icons/lu";
 import { writeView, type View } from "@/components/archive/toolbar/query";
 import Tabs from "@/components/ui/tabs";
 
-/** Posters or a list. Remembered, because it is a preference and not a filter. */
+/** Posters or list, remembered as a preference. */
 export default function ViewSwitch({
   value,
   onChange,

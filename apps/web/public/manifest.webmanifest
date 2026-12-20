@@ -1,7 +1,7 @@
 {
   "name": "Reelm",
   "short_name": "Reelm",
-  "description": "A private ledger for films and television.",
+  "description": "Track the films and shows you watch.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

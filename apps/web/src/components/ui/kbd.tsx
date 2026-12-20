@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 
-/**
- * A keycap. Three of these were drawn by hand at three sizes; the shape is shared and the
- * ground is not — one sits inside a filled button, one on the page, one in a dialog — so
- * the caller supplies the ground and nothing else.
- */
+/** A keycap. The caller sets the background. */
 export default function Kbd({
   className = "",
   children,

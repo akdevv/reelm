@@ -7,15 +7,7 @@ import { plural } from "@/lib/plural";
 
 const hours = (minutes: number) => Math.round(minutes / 60);
 
-/**
- * The tally, at the foot of the front page: the reason the archive exists, not the reason
- * you opened it.
- *
- * Set as the stats page's own rail rather than a second, plainer version of it — ruled top
- * and bottom, hairlines between, numerals in the serif every statistic in this app is set
- * in. A statistic is a reading, and the two pages should not disagree about what one
- * looks like.
- */
+/** Totals at the foot of the home page, styled like the stats page. */
 export default function TotalsRail({
   totals,
   loading,

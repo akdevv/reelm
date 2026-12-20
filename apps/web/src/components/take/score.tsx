@@ -2,15 +2,11 @@ import { useState } from "react";
 
 const STEPS = Array.from({ length: 10 }, (_, index) => index + 1);
 
-/** Bars climb with the number, so the shape reads as a scale before you read the digits. */
+/** Bars climb with the number. */
 const heightOf = (step: number, tallest: number) =>
   tallest * (0.34 + (0.66 * (step - 1)) / (STEPS.length - 1));
 
-/**
- * The number, plain. It was set in the display serif, which read as a pull-quote where
- * what it actually is is a reading off a dial — sans, tight, and tabular so it doesn't
- * shift width as you drag the slider through it.
- */
+/** The number, tabular so it doesn't shift width while dragging. */
 export function ScoreReadout({ value, size = "lg" }: { value: number | null; size?: "sm" | "lg" }) {
   return (
     <span className="flex items-baseline gap-0.5 leading-none font-semibold tracking-[-0.03em]">
@@ -29,13 +25,8 @@ export function ScoreReadout({ value, size = "lg" }: { value: number | null; siz
 }
 
 /**
- * The read-out, made pressable. On a title's own page a slider is right: the score is
- * already set and you are nudging it. Adding a title is the opposite — there is no value
- * yet and you know the one you want, so ten targets you hit once beat a handle you drag
- * to a position you then have to verify.
- *
- * Hover fills ahead of the pointer, so the bar you are about to commit to is drawn before
- * you commit to it.
+ * Ten tappable bars, for adding a title (there's no value to nudge yet). Hover previews
+ * the bar.
  */
 export function ScorePicker({
   value,
@@ -70,12 +61,12 @@ export function ScorePicker({
             onPointerEnter={() => setHover(step)}
             onFocus={() => setHover(step)}
             onBlur={() => setHover(null)}
-            // Pressing the score you already gave takes it back.
+            // Pressing the current score clears it.
             onClick={() => onChange(value === step ? null : step)}
             style={{ height: heightOf(step, 34) }}
             className="group/step relative flex-1 cursor-pointer rounded-[3px] outline-none disabled:cursor-default disabled:opacity-60"
           >
-            {/* The hit area is the full column; the mark inside it is what you see. */}
+            {/* The hit area is the full column. */}
             <span
               className={`absolute inset-0 rounded-[3px] transition-[background-color] duration-150 ease-out group-focus-visible/step:ring-2 group-focus-visible/step:ring-accent/50 motion-reduce:transition-none ${
                 on
@@ -92,7 +83,7 @@ export function ScorePicker({
   );
 }
 
-/** The read-out. Ten climbing bars, filled to the score — no interaction, by design. */
+/** Read-only: ten bars filled to the score. */
 export function ScoreBars({
   value,
   tallest = 21,
@@ -102,12 +93,12 @@ export function ScoreBars({
   value: number | null;
   tallest?: number;
   className?: string;
-  /** Give it one when the bars are the only place the score appears. */
+  /** Set when the bars are the only place the score appears. */
   "aria-label"?: string;
 }) {
   return (
-    // No width of its own: `w-full` here and `w-26` from a caller are the same utility in
-    // the same layer, and CSS order — not class order — would pick the winner.
+    // No width here: a caller's `w-26` would clash with `w-full` and CSS order would
+    // decide.
     <span
       role={label ? "img" : undefined}
       aria-label={label}

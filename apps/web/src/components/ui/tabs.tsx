@@ -3,35 +3,28 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 export type Tab<T extends string> = {
   value: T;
   label: ReactNode;
-  /** Sized here so every tab strip in the app marks itself the same way. */
   icon?: ReactNode;
-  /** For a tab whose label is only an icon, and which therefore has no accessible name. */
+  /** Accessible name for icon-only tabs. */
   title?: string;
 };
 
 type TabsProps<T extends string> = {
-  /** Names the group for a screen reader — the strip itself carries no visible heading. */
+  /** Names the group for screen readers. */
   label: string;
   value: T;
   options: Tab<T>[];
   onChange: (value: T) => void;
-  /** Colour the chosen tab's text with the accent instead of full ink. */
+  /** Colour the chosen tab's text with the accent. */
   accent?: boolean;
-  /** Stretch to the container: always, or only until there is room not to. */
+  /** Stretch to the container: always, or only on small screens. */
   fill?: boolean | "mobile";
+  /** Keep the phone height on wide screens too, for strips that lead a page. */
+  tall?: boolean;
 };
 
 type Pill = { left: number; width: number };
 
-/**
- * One strip, one choice. The archive's filters, the stats page's scope — the same object
- * everywhere, so switching what you are looking at always looks and behaves the same.
- *
- * The pill is a single element that measures the pressed tab and slides to it. Colouring
- * each tab's own background instead would only cross-fade in place, and the movement is
- * the part that says these are positions on one control rather than four separate
- * buttons that happen to sit together.
- */
+/** A segmented control. One pill measures the chosen tab and slides to it. */
 export default function Tabs<T extends string>({
   label,
   value,
@@ -39,6 +32,7 @@ export default function Tabs<T extends string>({
   onChange,
   accent,
   fill,
+  tall,
 }: TabsProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<Pill | null>(null);
@@ -64,7 +58,7 @@ export default function Tabs<T extends string>({
       setPill({ left: activeButton.offsetLeft, width: activeButton.offsetWidth });
     updatePill();
 
-    // A tab's width changes with the container, and the pill has to follow it there.
+    // Tab widths change with the container; the pill follows.
     const resizeObserver = new ResizeObserver(updatePill);
     resizeObserver.observe(activeButton);
     return () => resizeObserver.disconnect();
@@ -75,7 +69,7 @@ export default function Tabs<T extends string>({
       ref={groupRef}
       role="group"
       aria-label={label}
-      className={`relative flex items-stretch rounded-sm border border-line-soft bg-surface p-0.5 lg:h-8 ${groupSize}`}
+      className={`relative flex items-stretch rounded-sm border border-line-soft bg-surface p-0.5 ${tall ? "" : "lg:h-8"} ${groupSize}`}
     >
       <span
         aria-hidden="true"
@@ -96,11 +90,8 @@ export default function Tabs<T extends string>({
             onClick={() => onChange(option.value)}
             className={[
               optionSize,
-              // Four tabs carrying an icon and a word overran a 360px phone. The padding
-              // and half a point of type are what give, not the label: a strip of
-              // truncated words is worse than a tight one.
-              // ponytail: fits from 340px up; at 320 the last tab still runs ~5px into
-              // the strip's edge. Icon-only labels below 340 if that ever matters.
+              // Tighter padding so four icon+word tabs fit a 360px phone. ponytail: fits
+              // from 340px; go icon-only below that if needed.
               "relative inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] px-2.5 max-sm:gap-1 max-sm:px-1.5 text-[13px] max-sm:text-[12.5px] font-medium tracking-[-0.01em] whitespace-nowrap outline-none transition-[color,transform] duration-150 ease-out focus-visible:inset-ring-2 focus-visible:inset-ring-line active:scale-[0.97] motion-reduce:transition-none",
               isActive ? (accent ? "text-accent-text" : "text-ink") : "text-ink-3 hover:text-ink-2",
             ].join(" ")}

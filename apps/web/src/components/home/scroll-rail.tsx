@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-/** How much of each end dissolves once there is something past it. */
+/** How much of each end fades once there's more to scroll to. */
 const FADE = "72px";
 
 /**
- * A horizontal shelf that says where its ends are.
- *
- * A row that simply runs off the edge of the page leaves you guessing whether it is a
- * scroller or a clipped layout bug. A fade answers that — but only while there is more
- * to see: a permanent one is a vignette, and it lies at the end of the run.
- *
- * The fade is a mask on the content, not a canvas-coloured gradient painted over it. An
- * overlay only works while it exactly matches what is behind it, and it bands wherever
- * its midpoint lands; a mask dissolves the posters themselves, so the edge is clean at
- * any depth, over any background, in either theme.
+ * A horizontal shelf whose ends fade only while there's more past them. A mask, not an
+ * overlay, so it works on any background.
  */
 export default function ScrollRail({ children }: { children: ReactNode }) {
   const rail = useRef<HTMLUListElement>(null);
@@ -28,8 +20,7 @@ export default function ScrollRail({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Content arriving and the column resizing both change the answer, and neither is a
-  // scroll — the observer catches what the scroll handler cannot.
+  // Content loading and resizes change this too, not just scrolling.
   useEffect(() => {
     const el = rail.current;
     if (!el) return;
@@ -40,8 +31,6 @@ export default function ScrollRail({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   }, [measure, children]);
 
-  // Only the ends that have something past them are cut, so the first and last card sit
-  // flush against the column until you actually scroll away from them.
   const mask = `linear-gradient(to right, ${[
     edges.start ? `transparent 0, black ${FADE}` : "black 0",
     edges.end ? `black calc(100% - ${FADE}), transparent 100%` : "black 100%",

@@ -1,23 +1,22 @@
-export interface SeasonLength {
+interface SeasonLength {
   season: number;
   episodes: number;
   minutes: number | null;
 }
 
-export interface Watchable {
+interface Watchable {
   type: "film" | "show";
   status: string;
   /** Whole film, or one episode of a show. */
   runtime: number | null;
 }
 
-/** Time spent on one title. A part-watched season counts pro rata. */
+/** Time spent on one title. A part-watched season counts proportionally. */
 export function watchedMinutes(
   item: Watchable,
   seasons: SeasonLength[],
   seen: Map<number | null, number>,
 ) {
-  // A watchlist entry is time you haven't spent.
   if (item.type === "film") return item.status === "watched" ? (item.runtime ?? 0) : 0;
 
   const perEp = item.runtime ?? 0;
@@ -39,7 +38,7 @@ export function watchedMinutes(
   return total;
 }
 
-/** season -> distinct episodes logged. Rewatches are one episode, not two. */
+/** Season to distinct episodes watched. A rewatch counts once. */
 export function seenBySeason(watches: { season: number | null; episode: number | null }[]) {
   const distinct = new Map<number | null, Set<number | null>>();
   for (const w of watches) {

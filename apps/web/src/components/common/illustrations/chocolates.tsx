@@ -1,4 +1,3 @@
-/** Where the cups sit in the tray, in reading order. */
 const CUPS = [
   [52, 70],
   [84, 70],
@@ -8,18 +7,13 @@ const CUPS = [
   [116, 98],
 ];
 
-/**
- * An open box of chocolates with every cup empty, its lid set down behind it and one
- * wrapper left on the table.
- *
- * A list is a box you fill by hand, and you never know what you're gonna get.
- */
+/** An open, empty box of chocolates, for empty lists. */
 export default function Chocolates({
   className = "w-45 max-w-full",
   compact = false,
 }: {
   className?: string;
-  /** Cropped to the tray, for the sizes where the lid and the wrapper are just noise. */
+  /** Cropped to the tray for small sizes. */
   compact?: boolean;
 }) {
   return (
@@ -30,14 +24,12 @@ export default function Chocolates({
       aria-label="An open box of chocolates with every cup empty"
     >
       <defs>
-        {/* Contact pool: tight under the box, gone by the edges */}
         <radialGradient id="box-pool">
           <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.22" />
           <stop offset="60%" stopColor="var(--color-accent)" stopOpacity="0.06" />
           <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
         </radialGradient>
 
-        {/* The table edge fades out instead of stopping */}
         <linearGradient id="box-horizon" x1="0" x2="1">
           <stop offset="0%" stopColor="var(--color-line)" stopOpacity="0" />
           <stop offset="30%" stopColor="var(--color-line)" stopOpacity="1" />
@@ -45,7 +37,6 @@ export default function Chocolates({
           <stop offset="100%" stopColor="var(--color-line)" stopOpacity="0" />
         </linearGradient>
 
-        {/* What light there is falls across the near corner of the box */}
         <linearGradient id="box-lit" x1="0.1" y1="0" x2="0.9" y2="1">
           <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.12" />
           <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
@@ -59,33 +50,21 @@ export default function Chocolates({
         </>
       )}
 
-      {/* The lid, set down behind and slightly askew. No ribbon: at this size it read as
-          a bar of chocolate rather than as the lid it is. */}
-      <g transform="rotate(-9 150 62)" opacity={compact ? 0 : 1}>
-        <rect
-          x="120"
-          y="34"
-          width="62"
-          height="60"
-          rx="8"
-          fill="var(--color-raised)"
-          stroke="var(--color-line)"
-          strokeWidth="1.5"
-        />
-        <rect
-          x="127"
-          y="41"
-          width="48"
-          height="46"
-          rx="5"
-          fill="none"
-          stroke="var(--color-line)"
-          strokeWidth="1"
-          strokeOpacity="0.7"
-        />
-      </g>
+      {!compact && (
+        <g transform="rotate(-8 111 63)" stroke="var(--color-ink-3)" strokeOpacity="0.45">
+          <rect
+            x="41"
+            y="21"
+            width="140"
+            height="84"
+            rx="11"
+            fill="var(--color-raised)"
+            strokeWidth="1.8"
+          />
+          <rect x="48" y="28" width="126" height="70" rx="6" fill="none" />
+        </g>
+      )}
 
-      {/* The box itself, from above: rim, recessed tray, and six empty cups */}
       <rect
         x="14"
         y="42"
@@ -93,8 +72,9 @@ export default function Chocolates({
         height="84"
         rx="11"
         fill="var(--color-raised)"
-        stroke="var(--color-line)"
-        strokeWidth="1.7"
+        stroke="var(--color-ink-3)"
+        strokeOpacity="0.55"
+        strokeWidth="1.8"
       />
       <rect x="14" y="42" width="140" height="84" rx="11" fill="url(#box-lit)" />
       <rect
@@ -108,35 +88,36 @@ export default function Chocolates({
         strokeWidth="1.1"
       />
 
-      <g fill="var(--color-canvas)" stroke="var(--color-line)" strokeWidth="1.2">
+      <g
+        fill="var(--color-raised)"
+        stroke="var(--color-ink-3)"
+        strokeOpacity="0.4"
+        strokeWidth="1.4"
+      >
         {CUPS.map(([cx, cy]) => (
           <ellipse key={`cup-${cx}-${cy}`} cx={cx} cy={cy} rx="14" ry="10.5" />
         ))}
       </g>
 
-      {/* The fluting of the paper cases — all that is left of what was in them */}
-      <g stroke="var(--color-ink)" strokeOpacity="0.08" strokeWidth="1.4" fill="none">
+      <g fill="var(--color-canvas)">
         {CUPS.map(([cx, cy]) => (
           <ellipse key={`fold-${cx}-${cy}`} cx={cx} cy={cy} rx="9" ry="6.5" />
         ))}
       </g>
 
-      {/* One wrapper, crumpled, still on the table */}
-      <g transform="translate(176 114)" opacity={compact ? 0 : 1}>
-        <path
-          d="M-12 4c-2-6 3-11 8-10 4 1 4 5 8 5 5 0 8 4 5 7-4 4-18 4-21-2Z"
-          fill="var(--color-accent)"
-          fillOpacity="0.8"
-        />
-        <path
-          d="M-6 -2c3 2 7 2 10 0"
-          stroke="var(--color-canvas)"
-          strokeOpacity="0.35"
-          strokeWidth="1.4"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </g>
+      {!compact && (
+        <g transform="translate(176 115) rotate(-18)" fill="var(--color-accent)">
+          <path d="M-6 0-15-5-14 0-15 5ZM6 0 15-5 14 0 15 5Z" />
+          <rect x="-7" y="-6" width="14" height="12" rx="5" />
+          <path
+            d="M-3-3h5"
+            stroke="white"
+            strokeOpacity="0.4"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
     </svg>
   );
 }

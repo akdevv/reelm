@@ -1,11 +1,6 @@
 /**
- * Password hashing on Web Crypto, because that is what a Worker has.
- *
- * PBKDF2-SHA256 rather than bcrypt or argon2: those would need a WASM build and its CPU
- * bill on every login, where PBKDF2 runs natively. 100,000 iterations is the ceiling the
- * Workers runtime allows, so it is also the floor worth using. The count travels inside
- * the stored string, so raising it later only needs `needsRehash` to say yes — old
- * hashes keep verifying and are upgraded at the next sign-in.
+ * PBKDF2-SHA256 on Web Crypto: native in Workers, unlike bcrypt or argon2.
+ * 100,000 iterations is the Workers maximum. The count is stored in the hash, so it can change later.
  */
 
 const ALGORITHM = "pbkdf2-sha256";
@@ -13,10 +8,9 @@ const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 256;
 
-/** Long enough to stop the obvious, short enough to stop nobody's real password. */
-const MIN_LENGTH = 8;
-/** PBKDF2 hashes whatever it is handed. A megabyte "password" is a CPU attack, not a login. */
-const MAX_LENGTH = 128;
+export const MIN_LENGTH = 8;
+/** Caps the CPU spent hashing a huge "password". */
+export const MAX_LENGTH = 128;
 
 const encoder = new TextEncoder();
 
@@ -35,7 +29,7 @@ async function derive(password: string, salt: Uint8Array, iterations: number) {
   return new Uint8Array(bits);
 }
 
-/** Compares every byte whatever the first difference, so timing says nothing. */
+/** Constant-time compare. */
 function equal(a: Uint8Array, b: Uint8Array) {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -58,33 +52,4 @@ export async function verifyPassword(password: string, stored: string) {
   } catch {
     return false;
   }
-}
-
-export const needsRehash = (stored: string) => stored.split("$")[1] !== String(ITERATIONS);
-
-/**
- * Spends what a real check would, for an address with no account. Without it a login
- * that answers fast for unknown emails tells anyone which ones are registered.
- */
-let dummy: Promise<string> | undefined;
-export async function burnTime(password: string) {
-  // Made on first use: a Worker may not ask for random bytes at global scope.
-  dummy ??= hashPassword("reelm-timing-equaliser");
-  await verifyPassword(password, await dummy);
-}
-
-/** Null when it is fine, otherwise the sentence to show. */
-export function passwordProblem(password: unknown) {
-  if (typeof password !== "string") return "Enter a password.";
-  if (password.length < MIN_LENGTH) return `Use at least ${MIN_LENGTH} characters.`;
-  if (password.length > MAX_LENGTH) return `Keep it under ${MAX_LENGTH} characters.`;
-  return null;
-}
-
-/** Trimmed and lowercased, or null when it is not an address at all. */
-export function normaliseEmail(email: unknown) {
-  if (typeof email !== "string") return null;
-  const value = email.trim().toLowerCase();
-  // Deliberately loose. The only real test of an address is mail arriving at it.
-  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : null;
 }

@@ -12,24 +12,13 @@ const VISIBLE = 12;
 const CAST_ICON = <LuUsers size={14} strokeWidth={2} />;
 
 /**
- * Opening the cast turns one scrolling row into six stacked ones, and everything below
- * on the page moves. Left alone that is a jump-cut: the crew, the tags, the footer all
- * teleport. So the box that holds them is walked from its old height to its new one and
- * the page follows it down, which is the only reason this animates at all.
- *
- * Height is a layout property and cannot be handed to the compositor, so this is done
- * once, on a container, with the sheet curve the rest of the app uses — not with a
- * transition that could retrigger on every reflow.
+ * Expanding the cast animates the container's height so the content below moves smoothly
+ * instead of jumping. Done once on the container with the sheet curve.
  */
 const EXPAND = { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
 const COLLAPSE = { duration: 240, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
 
-/**
- * A headshot that admits when TMDB has none, rather than leaving a grey hole. The hover
- * is deliberately almost nothing — a face is not a button, and twelve of them lighting
- * up as the pointer crosses the rail would be twelve things happening for no reason.
- * All it does is push the frame's edge and the name one step forward.
- */
+/** A headshot, or a placeholder when TMDB has none. Hover is deliberately subtle. */
 function Face({ person, reveal }: { person: TmdbCast; reveal: number | null }) {
   const src = tmdbImage(person.profile_path, "w185");
   const [failed, setFailed] = useState(false);
@@ -56,7 +45,6 @@ function Face({ person, reveal }: { person: TmdbCast; reveal: number | null }) {
           />
         )}
 
-        {/* One pixel of light on the inside edge, the same as every panel on the page. */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-md inset-ring-1 inset-ring-ink/8"
@@ -75,28 +63,27 @@ function Face({ person, reveal }: { person: TmdbCast; reveal: number | null }) {
   );
 }
 
-/** Billing order, twelve deep, with the rest one click away. */
+/** Billing order, twelve deep; the rest are one click away. */
 export default function Cast({ tmdb, loading }: { tmdb: TmdbTitle | null; loading: boolean }) {
   const [all, setAll] = useState(false);
   const cast = tmdb?.credits?.cast ?? [];
 
-  // The rail fades at its right edge to say there is more of it, and stops saying so
-  // once there isn't — a permanent fade is just a vignette, and lies at the end.
+  // The right edge fades only while there's more to scroll.
   const rail = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState(false);
 
   const measure = useCallback(() => {
     const el = rail.current;
-    // ponytail: scroll and mount only. A ResizeObserver here if the column ever
-    // resizes without a scroll — today it can't without the page reflowing anyway.
+    // ponytail: checks on scroll and mount only. Add a ResizeObserver if the column ever
+    // resizes without a scroll.
     if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
   }, []);
 
   useEffect(measure, [measure, all, cast.length]);
 
   const box = useRef<HTMLDivElement>(null);
-  // Read on the click, before React paints the other state. Null means "not a toggle" —
-  // the first render must not animate from nothing to something.
+  // Read on click, before React paints. Null means not a toggle, so the first render
+  // doesn't animate.
   const from = useRef<number | null>(null);
   const running = useRef<Animation | null>(null);
 
@@ -116,12 +103,10 @@ export default function Cast({ tmdb, loading }: { tmdb: TmdbTitle | null; loadin
     const end = el.getBoundingClientRect().height;
     if (Math.abs(end - start) < 1) return;
 
-    // Toggled again mid-flight: the height read above is wherever the box had got to, so
-    // the new run picks it up from there rather than snapping back to open or shut.
+    // Toggled mid-animation: start from the current height.
     running.current?.cancel();
 
-    // Clipped while it moves, so the rows it hasn't made room for yet don't spill over
-    // the crew below; both are put back however the animation ends.
+    // Clip while animating; restored however it ends.
     el.style.overflow = "hidden";
 
     const anim = el.animate(
@@ -130,8 +115,7 @@ export default function Cast({ tmdb, loading }: { tmdb: TmdbTitle | null; loadin
     );
     running.current = anim;
 
-    // Only the run that is still current may clean up — a cancelled one rejecting late
-    // would otherwise unclip the box while its replacement is still moving.
+    // Only the current run may clean up, or a cancelled one could unclip the next.
     const done = () => {
       if (running.current !== anim) return;
       running.current = null;
@@ -173,7 +157,7 @@ export default function Cast({ tmdb, loading }: { tmdb: TmdbTitle | null; loadin
         )
       }
     >
-      {/* A rail while it is twelve, a grid once it is everyone — scrolling 60 faces is worse. */}
+      {/* A rail for twelve, a grid for everyone. */}
       <div ref={box} className="relative">
         <ul
           ref={rail}
@@ -188,16 +172,13 @@ export default function Cast({ tmdb, loading }: { tmdb: TmdbTitle | null; loadin
             <Face
               key={`${person.id}-${index}`}
               person={person}
-              // The twelve that were already there stay put; the ones the click revealed
-              // come up under the box as it opens, a beat apart, and stop after ten so a
-              // sixty-name cast doesn't turn into a queue.
+              // Newly revealed faces rise in, staggered, capped at ten.
               reveal={all && index >= VISIBLE ? Math.min(index - VISIBLE, 10) : null}
             />
           ))}
         </ul>
 
-        {/* Reaches past the rail's own bleed so the last card runs cleanly off the edge
-            instead of stopping dead against the column. */}
+        {/* Runs past the rail's bleed so the last card goes off the edge cleanly. */}
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-0 -right-1 w-20 bg-linear-to-l from-canvas via-canvas/85 to-transparent transition-opacity duration-200 ease-out max-sm:w-14 ${
