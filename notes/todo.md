@@ -6,8 +6,9 @@ Everything shipped has been dropped from this file; the git history is the recor
 
 ## Now
 
-1. **Deploy the auth and platform branches.** Two new migrations (0006, 0007), optional
-   Google and Resend secrets. Steps in deploy.md.
+1. **Launch.** Google sign-in secrets, then the rest of the checklist in
+   [launch.md](launch.md) §0. Password reset waits on email (needs a domain
+   for Resend). Steps in deploy.md.
 
 ## Later
 
