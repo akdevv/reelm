@@ -13,9 +13,8 @@ command sequence you will repeat on every deploy.
 
 ## Before you start
 
-You need a Cloudflare account, a TMDB API key, and the ability to make a GitHub OAuth
-app. Your local `.env` (repo root) already holds the three values you will need, though
-two of them get replaced in step 2.
+You need a Cloudflare account and a TMDB API key. A Google Cloud project is optional, for
+Google sign-in.
 
 ## 1. Claim the subdomain
 
@@ -26,33 +25,30 @@ That middle segment is what makes the address `reelm.akdevv.workers.dev` rather 
 random string. Do it before the first deploy. Changing it later breaks every link you
 have handed out.
 
-## 2. Make a second GitHub OAuth app
+## 2. Make an auth secret
 
-A GitHub OAuth app holds exactly one callback URL, and `src/routes/auth.ts` never sends a
-`redirect_uri`, so GitHub uses the registered one exactly as written. Pointing your
-existing app at production would break local login.
+Better Auth signs session cookies with `BETTER_AUTH_SECRET`. Make one for production and
+a different one for `.env`:
 
-So make a second one. GitHub, Settings, Developer settings, OAuth Apps, New OAuth App:
+```bash
+openssl rand -base64 32
+```
 
-- Homepage URL: `https://reelm.akdevv.workers.dev`
-- Authorization callback URL: `https://reelm.akdevv.workers.dev/api/auth/callback`
-
-Keep the client id and secret to hand. Your `.env` keeps the localhost pair, so
-`pnpm dev` carries on working.
+Changing it later signs everybody out, so keep it somewhere safe.
 
 ## 2b. Make a Google OAuth client (optional)
 
-Skip this and the Google button says it is switched off; GitHub and email keep working.
+Skip this and the Google button is hidden; email and password keep working.
 
 Google Cloud console, APIs & Services:
 
 1. OAuth consent screen: External, app name `reelm`, your email as support contact.
    Scopes are the three defaults (`openid`, `email`, `profile`), so no review is needed.
    Publish it, or only test users you list can sign in.
-2. Credentials, Create credentials, OAuth client ID, type Web application. Unlike GitHub,
-   one Google client holds several callbacks, so add both:
-   - `https://reelm.akdevv.workers.dev/api/auth/google/callback`
-   - `http://localhost:5173/api/auth/google/callback`
+2. Credentials, Create credentials, OAuth client ID, type Web application. One client
+   holds several callbacks, so add both:
+   - `https://reelm.akdevv.workers.dev/api/auth/callback/google`
+   - `http://localhost:5173/api/auth/callback/google`
 
 Put the client id and secret in `.env` as `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`, along with `PUBLIC_ORIGIN = "http://localhost:5173"`. That last
@@ -94,7 +90,7 @@ pnpm --filter @reelm/api exec wrangler d1 create reelm
 pnpm db:migrate
 ```
 
-This is `wrangler d1 migrations apply DB --remote`. Eight migrations, and it prints each
+This is `wrangler d1 migrations apply DB --remote`. Two migrations (`0000_init`, `0001_import_jobs`), and it prints each
 one. Without `--remote` it writes to the local copy and production stays empty, which is
 why there is a separate `db:migrate:local`.
 
@@ -121,20 +117,19 @@ and adding a title both fail until step 7.
 
 ## 7. Upload the secrets
 
-Secrets are stored on the Worker, so they can only be set once it exists. Three prompts,
-one value each. Nothing is echoed back.
+Secrets are stored on the Worker, so they can only be set once it exists. One prompt per
+secret, one value each. Nothing is echoed back.
 
 ```bash
 pnpm --filter @reelm/api exec wrangler secret put TMDB_API_KEY
-pnpm --filter @reelm/api exec wrangler secret put GITHUB_CLIENT_ID
-pnpm --filter @reelm/api exec wrangler secret put GITHUB_CLIENT_SECRET
+pnpm --filter @reelm/api exec wrangler secret put BETTER_AUTH_SECRET
 # Only if you made a Google client in step 2b.
 pnpm --filter @reelm/api exec wrangler secret put GOOGLE_CLIENT_ID
 pnpm --filter @reelm/api exec wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
-TMDB is the same key as local. The two GitHub values are the ones from step 2, not the
-ones in `.env`.
+TMDB is the same key as local. `BETTER_AUTH_SECRET` is the production one from step 2,
+not the one in `.env`.
 
 Check they all landed:
 
@@ -218,9 +213,9 @@ error tracker there is.
 
 ## When something breaks
 
-**Login bounces to `/login?error=state`.** The callback URL on the OAuth app does not
-match, or the `gh_state` cookie was dropped. Check the app from step 2 has the exact
-callback URL including `/api/auth/callback`.
+**Google sign-in bounces to `/login?error=...`.** Better Auth puts its error code in the
+URL. `state_mismatch` means the state cookie was dropped: usually the site was opened on
+a different address from the one Google sent the browser back to.
 
 **Google says `redirect_uri_mismatch`.** The callback on the Google client is not the
 address the browser is on. In dev, check `PUBLIC_ORIGIN` is set; in production, check it
