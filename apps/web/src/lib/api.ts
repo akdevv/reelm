@@ -405,7 +405,7 @@ export const api = {
 
   /**
    * Imports run on the server: upload once, then `tick` moves it on a batch at a time.
-   * Uploading the same file again resumes it.
+   * Uploading the same file again resumes it. A cancelled or failed one can be resumed for a while.
    */
   imports: {
     start: (file: File) =>
@@ -422,6 +422,8 @@ export const api = {
       ),
     current: (signal?: AbortSignal) => request<ImportJob | null>("/imports/current", { signal }),
     tick: () => request<ImportJob | null>("/imports/current/tick", { method: "POST" }),
+    cancel: () => request<ImportJob | null>("/imports/current/cancel", { method: "POST" }),
+    resume: () => request<ImportJob | null>("/imports/current/resume", { method: "POST" }),
     dismiss: () => request<null>("/imports/current", { method: "DELETE" }),
   },
 

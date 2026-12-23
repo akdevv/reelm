@@ -90,7 +90,7 @@ pnpm --filter @reelm/api exec wrangler d1 create reelm
 pnpm db:migrate
 ```
 
-This is `wrangler d1 migrations apply DB --remote`. Two migrations (`0000_init`, `0001_import_jobs`), and it prints each
+This is `wrangler d1 migrations apply DB --remote`. Three migrations (`0000_init`, `0001_import_jobs`, `0002_import_resume`), and it prints each
 one. Without `--remote` it writes to the local copy and production stays empty, which is
 why there is a separate `db:migrate:local`.
 

@@ -1,12 +1,12 @@
 import { and, asc, eq, isNull, lt, notInArray, or } from "drizzle-orm";
 
 import type { DB } from "@/db";
-import { ingestMeta } from "@/lib/meta";
+import { ingestMeta, requestsFor } from "@/lib/meta";
 import { items, meta } from "@/schema";
 
 /**
  * Keeps air dates fresh for shows people are watching. A cron refreshes a few at a time, oldest first.
- * A show costs one request plus one per season, and an invocation gets 50 subrequests.
+ * An invocation gets 50 subrequests, and most shows cost one.
  */
 const BUDGET = 40;
 const STALE_MS = 20 * 3_600_000;
@@ -33,7 +33,7 @@ export async function refreshAiring(database: DB, apiKey: string) {
   let spent = 0;
   const done: string[] = [];
   for (const show of due) {
-    const cost = 1 + (show.seasons ?? 1);
+    const cost = requestsFor(show.seasons);
     if (spent + cost > BUDGET) break;
     spent += cost;
     if (await ingestMeta(database, apiKey, show.tmdbKey)) done.push(show.tmdbKey);

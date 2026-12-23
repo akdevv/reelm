@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 
+import { markFor } from "@/lib/client-marks";
 import { authFor, type App } from "@/lib/session";
 
 /**
@@ -91,6 +92,7 @@ const page = (opts: {
   }
   .tile { position: relative; }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile svg { width: 26px; height: 26px; color: var(--ink); }
   .tile .over { position: absolute; inset: 0; }
   .tile.reelm { background: #0f0f0f; }
   .tile.reelm img { width: 32px; height: 32px; object-fit: contain; }
@@ -142,7 +144,7 @@ const page = (opts: {
   <div class="pair">
     <span class="tile reelm"><img src="/icon.svg" alt="reelm" width="32" height="32"></span>
     <span class="link" aria-hidden="true"></span>
-    <span class="tile">${monogram(opts.client)}${
+    <span class="tile">${markFor(opts.client) ?? monogram(opts.client)}${
       logo
         ? `<img class="over" src="${logo}" alt="" width="52" height="52" referrerpolicy="no-referrer" onerror="this.remove()">`
         : ""

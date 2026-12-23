@@ -278,7 +278,7 @@ export const listEntries = sqliteTable(
   (table) => [primaryKey({ columns: [table.listId, table.tmdbKey] })],
 );
 
-const IMPORT_PHASES = ["rows", "art", "done", "failed"] as const;
+const IMPORT_PHASES = ["rows", "art", "done", "failed", "cancelled"] as const;
 
 /**
  * A server-side import, one per account. `tick` in lib/import.ts works through it in batches.
@@ -308,8 +308,18 @@ export const importJobs = sqliteTable("import_job", {
   failures: integer("failures").notNull().default(0),
   error: text("error"),
   leaseUntil: integer("lease_until").notNull().default(0),
+  /** Set when an import stops early: it can be resumed until then, and the cron deletes it after. */
+  expiresAt: integer("expires_at"),
   createdAt: text("created_at").notNull().default(now),
   updatedAt: text("updated_at").notNull().default(now),
+});
+
+/** One row: how much of this second's TMDB allowance imports have used. See lib/tmdb-budget.ts. */
+export const tmdbBudget = sqliteTable("tmdb_budget", {
+  id: integer("id").primaryKey(),
+  second: integer("second").notNull(),
+  used: integer("used").notNull(),
+  pausedUntil: integer("paused_until").notNull().default(0),
 });
 
 /** The uploaded file in slices of `IMPORT_SLICE` rows. Deleted once written. */
