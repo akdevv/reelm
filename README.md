@@ -62,9 +62,20 @@ random string. It builds, runs the migrations and deploys. Email and password si
 works straight away. Google and email reset are optional secrets you can add later in
 the Worker's settings.
 
-**By hand:** [`notes/deploy.md`](notes/deploy.md) goes through it step by step. After the
-first time it's `pnpm run deploy`, or the **Deploy** workflow in GitHub Actions. CI runs
-on every push.
+**By hand:** create your own database and KV namespace, and put their ids in
+`wrangler.jsonc`. Deploy once, then add the two secrets:
+
+```bash
+pnpm --filter @reelm/api exec wrangler login
+pnpm --filter @reelm/api exec wrangler d1 create reelm
+pnpm --filter @reelm/api exec wrangler kv namespace create OAUTH_KV
+pnpm run deploy
+pnpm --filter @reelm/api exec wrangler secret put TMDB_API_KEY
+pnpm --filter @reelm/api exec wrangler secret put BETTER_AUTH_SECRET
+```
+
+After the first time it's `pnpm run deploy`, or the **Deploy** workflow in GitHub Actions.
+CI runs on every push.
 
 It fits in Cloudflare's free plan for personal use.
 
