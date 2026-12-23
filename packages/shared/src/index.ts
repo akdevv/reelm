@@ -304,15 +304,18 @@ export interface ImportResult {
 }
 
 /**
- * GET /api/imports/current. Editing is paused during `rows`; `art` fetches posters and runtimes.
+ * GET /api/imports/current. Editing is paused during `rows`; artwork is fetched alongside, and
+ * `art` finishes it. `failed` and `cancelled` can be resumed until `expiresAt`.
  */
 export interface ImportJob extends ImportResult {
   id: number;
-  phase: "rows" | "art" | "done" | "failed";
+  phase: "rows" | "art" | "done" | "failed" | "cancelled";
   total: number;
   done: number;
   art: { total: number; done: number; failed: number };
   error: string | null;
+  /** Milliseconds since the epoch. Null unless the import stopped early. */
+  expiresAt: number | null;
 }
 
 /** GET /api/reccs/friends. */

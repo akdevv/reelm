@@ -87,6 +87,7 @@ export const reset = async () => {
     [
       "import_chunk",
       "import_job",
+      "tmdb_budget",
       "watch",
       "item_tag",
       "item",
@@ -245,7 +246,20 @@ export function stubTmdb(overrides: Record<string, unknown> = {}) {
 
       if (path in routes) {
         const body = routes[path];
-        return body === null ? new Response("nope", { status: 404 }) : Response.json(body);
+        if (typeof body === "function") return body() as Response;
+        if (body === null) return new Response("nope", { status: 404 });
+        // TMDB folds `append_to_response=season/1` into the show itself.
+        const seasons = (url.searchParams.get("append_to_response") ?? "")
+          .split(",")
+          .filter((part) => part.startsWith("season/"))
+          .flatMap((part) => {
+            const data =
+              routes[`${path}/${part}`] ??
+              (path === "/tv/1399" &&
+                (fixtures.tv1399Seasons as Record<string, unknown>)[part.slice(7)]);
+            return data ? [[part, data]] : [];
+          });
+        return Response.json({ ...(body as object), ...Object.fromEntries(seasons) });
       }
       throw new Error(`unstubbed TMDB call: ${path}`);
     }),

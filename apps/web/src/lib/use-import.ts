@@ -12,6 +12,12 @@ interface ImportState {
   uploading: boolean;
   uploadError: string | null;
   start: (file: File) => void;
+  /** Stop a running import. It can be resumed for 15 minutes. */
+  cancel: () => void;
+  resume: () => void;
+  /** Waiting on a cancel or resume. */
+  busy: boolean;
+  /** Clear a finished or stopped import; a stopped one can't be resumed after. */
   dismiss: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -37,5 +43,12 @@ export function progressOf(job: ImportJob) {
       percent: job.total ? Math.round((job.done / job.total) * 100) : 0,
       label: `Importing ${job.done} of ${job.total}`,
     };
-  return { percent: 100, label: job.phase === "done" ? "Import finished" : "Import stopped" };
+  if (job.phase === "done") return { percent: 100, label: "Import finished" };
+  // Stopped: how far it got, over titles or artwork.
+  const [done, total] =
+    job.done < job.total ? [job.done, job.total] : [job.art.done, job.art.total];
+  return {
+    percent: total ? Math.round((done / total) * 100) : 0,
+    label: job.phase === "cancelled" ? "Import cancelled" : "Import stopped",
+  };
 }

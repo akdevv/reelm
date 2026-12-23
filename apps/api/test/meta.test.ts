@@ -74,10 +74,28 @@ describe("ingest — show", () => {
     expect(seasons.some((s) => s.season === 0)).toBe(true);
   });
 
-  it("makes one call per season on top of the detail call", async () => {
+  it("gets a show and all its seasons in one call", async () => {
     const { calls } = stubTmdb();
     await refresh("tv:1399");
-    expect(calls.filter((c) => c.includes("/season/"))).toHaveLength(9); // 8 + specials
+    expect(calls).toEqual(["/tv/1399"]);
+  });
+
+  it("asks again only for seasons past the first seventeen", async () => {
+    const { calls } = stubTmdb({
+      "/tv/7": {
+        id: 7,
+        name: "Long Runner",
+        seasons: Array.from({ length: 30 }, (_, n) => ({ season_number: n, episode_count: 1 })),
+      },
+      "/tv/7/season/3": { episodes: [{ runtime: 30 }] },
+      "/tv/7/season/29": { episodes: [{ runtime: 45 }] },
+    });
+    await refresh("tv:7");
+    expect(calls).toEqual(["/tv/7", "/tv/7"]);
+    const seasons: any[] = await get("/api/meta/seasons");
+    expect(seasons).toHaveLength(30);
+    expect(seasons.find((s) => s.season === 3).minutes).toBe(30);
+    expect(seasons.find((s) => s.season === 29).minutes).toBe(45);
   });
 
   it("replaces season rows instead of duplicating them on a second refresh", async () => {

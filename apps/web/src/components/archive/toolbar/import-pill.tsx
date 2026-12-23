@@ -39,7 +39,8 @@ export default function ImportPill() {
           </span>
         )}
       </button>
-      {!running && (
+      {/* A stopped import is resumed or discarded from the dialog. */}
+      {job.phase === "done" && (
         <Button variant="ghost" size="icon-sm" onClick={dismiss} aria-label="Dismiss">
           <LuX size={14} aria-hidden="true" />
         </Button>

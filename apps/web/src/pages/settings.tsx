@@ -96,8 +96,8 @@ export default function Settings() {
           </dl>
 
           <p className="mt-3 text-[12.5px] text-ink-3">
-            Titles you already have are updated, never added twice. If an import stops, choose the
-            same file again and it carries on from where it got to.
+            Titles you already have are updated, never added twice. You can close the tab while it
+            runs. If you cancel, you have 15 minutes to pick it up where it stopped.
           </p>
 
           <input

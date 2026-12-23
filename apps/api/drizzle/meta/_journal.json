@@ -15,6 +15,13 @@
       "when": 1796783409593,
       "tag": "0001_import_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797993684701,
+      "tag": "0002_import_resume",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,17 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { db } from "@/db";
-import { currentJob, ImportConflict, startImport, tick, toImportJob } from "@/lib/import";
+import {
+  cancelImport,
+  currentJob,
+  ImportConflict,
+  ImportTooBig,
+  isActive,
+  resumeImport,
+  startImport,
+  tick,
+  toImportJob,
+} from "@/lib/import";
 import { viewer } from "@/lib/owner";
 import type { App } from "@/lib/session";
 import { importJobs } from "@/schema";
@@ -20,6 +30,8 @@ app.post("/", async (c) => {
     return c.json(toImportJob(job), 202);
   } catch (cause) {
     if (cause instanceof ImportConflict) return c.json({ error: cause.message }, 409);
+    if (cause instanceof ImportTooBig)
+      return c.json({ error: "That file is too big. The limit is 10 MB." }, 413);
     const message = cause instanceof Error ? cause.message : "";
     return c.json(
       {
@@ -43,16 +55,29 @@ app.post("/current/tick", async (c) => {
   const database = db(c.env.DB);
   const job = await currentJob(database, viewer(c).id);
   if (!job) return c.json(null);
-  const after = await tick(database, c.env.TMDB_API_KEY, job.id);
+  const work = tick(database, c.env.TMDB_API_KEY, job.id);
+  // Closing or refreshing the tab drops the request; this lets the step finish anyway.
+  c.executionCtx.waitUntil(work.catch(() => {}));
+  const after = await work;
   return c.json(after ? toImportJob(after) : null);
 });
 
-/** Clear a finished or stopped job. A running one stays. */
+/** Stop, keeping what's in. It can be resumed for 15 minutes. */
+app.post("/current/cancel", async (c) => {
+  const job = await cancelImport(db(c.env.DB), viewer(c).id);
+  return c.json(job ? toImportJob(job) : null);
+});
+
+app.post("/current/resume", async (c) => {
+  const job = await resumeImport(db(c.env.DB), viewer(c).id);
+  return c.json(job ? toImportJob(job) : null);
+});
+
+/** Clear a finished or stopped job, and its file. A running one stays. */
 app.delete("/current", async (c) => {
   const database = db(c.env.DB);
   const job = await currentJob(database, viewer(c).id);
-  if (job && (job.phase === "done" || job.phase === "failed"))
-    await database.delete(importJobs).where(eq(importJobs.id, job.id));
+  if (job && !isActive(job)) await database.delete(importJobs).where(eq(importJobs.id, job.id));
   return c.json(null);
 });
 
