@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RiGrokAiFill, RiOpenaiFill } from "react-icons/ri";
 import {
   SiAnthropic,
   SiClaude,
@@ -24,13 +25,17 @@ const SIZE = 14;
 
 /**
  * A client's logo, matched on the name it registered. Built once (elements, not
- * components) so nothing remounts. Longest match first, so "Claude Code" isn't Claude. No
- * OpenAI mark: Simple Icons removed it, so ChatGPT shows its initial.
+ * components) so nothing remounts. Longest match first, so "Claude Code" isn't Claude.
+ * OpenAI and Grok come from Remix Icon, because Simple Icons doesn't have them. The consent
+ * page has its own copy of the main ones in apps/api/src/lib/client-marks.ts.
  */
 const MARKS: [string, ReactNode][] = [
   ["claude code", <SiClaudecode key="claudecode" size={SIZE} aria-hidden="true" />],
   ["claude", <SiClaude key="claude" size={SIZE} aria-hidden="true" />],
   ["anthropic", <SiAnthropic key="anthropic" size={SIZE} aria-hidden="true" />],
+  ["chatgpt", <RiOpenaiFill key="chatgpt" size={SIZE} aria-hidden="true" />],
+  ["openai", <RiOpenaiFill key="openai" size={SIZE} aria-hidden="true" />],
+  ["grok", <RiGrokAiFill key="grok" size={SIZE} aria-hidden="true" />],
   ["cursor", <SiCursor key="cursor" size={SIZE} aria-hidden="true" />],
   ["gemini", <SiGooglegemini key="gemini" size={SIZE} aria-hidden="true" />],
   ["perplexity", <SiPerplexity key="perplexity" size={SIZE} aria-hidden="true" />],

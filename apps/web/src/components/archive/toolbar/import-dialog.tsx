@@ -6,10 +6,11 @@ import { progressOf, useImport } from "@/lib/use-import";
 
 /** Import progress. Closing it doesn't stop the import; the pill keeps showing it. */
 export default function ImportDialog() {
-  const { job, open, setOpen, uploading, uploadError, dismiss } = useImport();
+  const { job, open, setOpen, uploading, uploadError, cancel, resume, busy, dismiss } = useImport();
   const running = job?.phase === "rows" || job?.phase === "art";
   const progress = job ? progressOf(job) : null;
   const failed = job?.phase === "failed" || !!uploadError;
+  const stopped = !uploadError && (job?.phase === "failed" || job?.phase === "cancelled");
 
   return (
     <Dialog
@@ -70,13 +71,21 @@ export default function ImportDialog() {
           </p>
         )}
 
-        {(uploadError || job?.phase === "failed") && (
+        {job && stopped && (
+          <p className="mt-3 text-[12px] leading-relaxed text-ink-2">
+            {job.done} of {job.total} titles are in your archive and will stay there.
+            {job.expiresAt &&
+              ` You can resume until ${new Date(job.expiresAt).toLocaleTimeString(undefined, {
+                hour: "numeric",
+                minute: "2-digit",
+              })}. After that, import the file again; nothing is added twice.`}
+          </p>
+        )}
+
+        {failed && (
           <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-danger">
             <LuCircleAlert size={14} className="mt-px flex-none" aria-hidden="true" />
-            <span>
-              {uploadError ?? job?.error}
-              {!uploadError && job && job.done > 0 && ` ${job.done} of ${job.total} were written.`}
-            </span>
+            <span>{uploadError ?? job?.error}</span>
           </p>
         )}
 
@@ -98,10 +107,24 @@ export default function ImportDialog() {
       </div>
 
       <DialogFooter>
-        {running ? (
-          <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-            Keep browsing
-          </Button>
+        {running && !uploadError ? (
+          <>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={cancel}>
+              Cancel import
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
+              Keep browsing
+            </Button>
+          </>
+        ) : stopped ? (
+          <>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={dismiss}>
+              Discard
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={resume}>
+              Resume
+            </Button>
+          </>
         ) : (
           <Button variant="secondary" size="sm" disabled={uploading} onClick={dismiss}>
             Done

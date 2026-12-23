@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ImportJob } from "@reelm/shared";
+import { toast } from "sonner";
 
 import ImportDialog from "@/components/archive/toolbar/import-dialog";
 import ImportPill from "@/components/archive/toolbar/import-pill";
@@ -8,7 +9,7 @@ import { ARCHIVE_CHANGED, ImportContext } from "@/lib/use-import";
 
 /** Gaps between ticks. Artwork is paced so TMDB never sees a burst. */
 const ROWS_GAP = 150;
-const ART_GAP = 700;
+const ART_GAP = 400;
 /** Retry gap after a failed tick. */
 const RETRY_GAP = 5_000;
 
@@ -23,6 +24,7 @@ export default function ImportProvider({ children }: { children: ReactNode }) {
   const [job, setJob] = useState<ImportJob | null>(null);
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const phase = useRef<ImportJob["phase"] | null>(null);
 
@@ -86,6 +88,27 @@ export default function ImportProvider({ children }: { children: ReactNode }) {
       .finally(() => setUploading(false));
   }, []);
 
+  const change = useCallback((action: () => Promise<ImportJob | null>, failure: string) => {
+    setBusy(true);
+    action()
+      .then((next) => {
+        phase.current = next?.phase ?? null;
+        setJob(next);
+        window.dispatchEvent(new Event(ARCHIVE_CHANGED));
+      })
+      .catch(() => toast.error(failure))
+      .finally(() => setBusy(false));
+  }, []);
+
+  const cancel = useCallback(
+    () => change(api.imports.cancel, "Couldn't cancel the import. Try again."),
+    [change],
+  );
+  const resume = useCallback(
+    () => change(api.imports.resume, "Couldn't resume the import. Try again."),
+    [change],
+  );
+
   const dismiss = useCallback(() => {
     setOpen(false);
     setUploadError(null);
@@ -103,6 +126,9 @@ export default function ImportProvider({ children }: { children: ReactNode }) {
         uploading,
         uploadError,
         start,
+        cancel,
+        resume,
+        busy,
         dismiss,
         open,
         setOpen,

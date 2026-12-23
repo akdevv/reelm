@@ -75,6 +75,32 @@ describe("mcp endpoint", () => {
     expect(html).toContain("Allow");
   });
 
+  it("draws the logo of an AI app it knows, and an initial for one it doesn't", async () => {
+    await seed([]);
+    const consent = async (client_name: string) => {
+      const client = await SELF.fetch("http://test/oauth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          client_name,
+          redirect_uris: ["https://example.com/callback"],
+          token_endpoint_auth_method: "none",
+        }),
+      });
+      const { client_id } = await client.json<{ client_id: string }>();
+      const res = await api(
+        `/oauth/authorize?response_type=code&client_id=${client_id}` +
+          "&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback" +
+          "&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256",
+        { redirect: "manual" },
+      );
+      return /<span class="tile">(.*?)<\/span>/s.exec(await res.text())?.[1];
+    };
+    for (const name of ["ChatGPT", "Claude", "Gemini", "Grok", "Mistral", "DeepSeek"])
+      expect(await consent(name), name).toMatch(/^<svg/);
+    expect(await consent("Zebra")).toBe("Z");
+  });
+
   it("still hands everything else to the app", async () => {
     expect((await SELF.fetch("http://test/health")).status).toBe(200);
   });

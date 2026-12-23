@@ -107,16 +107,18 @@ const RETRY_WAIT_MS = 500;
 /**
  * One GET against TMDB. Null when there's nothing or it can't be reached.
  * Retries once on a dropped connection, 429 or 5xx, honoring Retry-After.
+ * `onLimited` hears about a 429 that isn't retried, with the wait TMDB asked for (0 if none).
  */
 export async function fetchTmdb<T = TmdbPayload>(
   apiKey: string,
   path: string,
   retry = true,
+  onLimited?: (waitMs: number) => void,
 ): Promise<T | null> {
   const name = path.split("?")[0];
   const again = async (waitMs: number): Promise<T | null> => {
     await new Promise((resolve) => setTimeout(resolve, waitMs));
-    return fetchTmdb<T>(apiKey, path, false);
+    return fetchTmdb<T>(apiKey, path, false, onLimited);
   };
 
   let res: Response;
@@ -131,8 +133,9 @@ export async function fetchTmdb<T = TmdbPayload>(
   }
   if (!res.ok) {
     console.error(`tmdb ${res.status} for ${name}`);
+    const after = Number(res.headers.get("retry-after"));
+    if (res.status === 429 && !retry) onLimited?.(after > 0 ? after * 1000 : 0);
     if (retry && RETRY_STATUS.has(res.status)) {
-      const after = Number(res.headers.get("retry-after"));
       return again(after > 0 ? Math.min(after * 1000, 3_000) : RETRY_WAIT_MS);
     }
     return null;

@@ -125,6 +125,42 @@ test.describe("your data", () => {
   });
 });
 
+test.describe("import", () => {
+  test("cancel, resume, refresh: every title still arrives, once", async ({ page }) => {
+    await member(page);
+    // The fake TMDB doesn't know these, so artwork retries keep the import running a while.
+    const items = Array.from({ length: 30 }, (_, i) => ({
+      tmdbKey: `movie:${9000 + i}`,
+      type: "film",
+      title: `Import ${i}`,
+      year: 2001,
+      status: "watched",
+    }));
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "reelm.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ items })),
+    });
+
+    const dialog = page.getByRole("dialog", { name: "Importing your archive" });
+    await dialog.getByRole("button", { name: "Cancel import" }).click();
+    await expect(dialog.getByText("Import cancelled.")).toBeVisible();
+
+    // Still there after a refresh, and resumable without the file.
+    await page.reload();
+    await page.getByRole("button", { name: "Import cancelled" }).click();
+    await dialog.getByRole("button", { name: "Resume" }).click();
+    await expect(dialog.getByRole("button", { name: "Cancel import" })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Import finished" })).toBeVisible({
+      timeout: 40_000,
+    });
+    const res = await page.request.get("/api/items");
+    expect(((await res.json()) as { total: number }).total).toBe(30);
+  });
+});
+
 test.describe("signed out", () => {
   for (const path of ["/archive", "/lists", "/friends", "/settings", "/stats", "/watching"]) {
     test(`${path} sends you to the landing page`, async ({ page }) => {
