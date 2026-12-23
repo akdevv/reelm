@@ -1,12 +1,13 @@
-![Reelm. Everything you've watched. Now ask it something.](docs/screenshots/banner.webp)
+<div align="center">
 
-# Reelm
+<a href="https://reelm.akdevv.workers.dev"><img src="docs/readme/logo.svg" alt="Reelm" height="52" /></a>
 
-A film and TV tracker that Claude and ChatGPT can read. Log what you watch, score it, keep
-your place in every show, then ask "what's on my watchlist under two hours?" and get an
-answer from your own archive.
+A film and TV tracker that Claude and ChatGPT can read.<br />
+Log what you watch, then ask it what to watch next.
 
-**[Try it](https://reelm.akdevv.workers.dev)** or [host your own](#host-your-own). It's free either way.
+[Try it](https://reelm.akdevv.workers.dev) · [Connect your AI](#ask-your-archive) · [Host your own](#host-your-own)
+
+</div>
 
 ![The archive on desktop, and shows in progress on a phone](docs/screenshots/archive.webp)
 
